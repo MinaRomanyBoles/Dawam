@@ -1,0 +1,484 @@
+import 'dart:async';
+
+import 'package:dawam/app/company_flow_coordinator.dart';
+import 'package:dawam/app/di.dart';
+import 'package:dawam/core/config/app_config.dart';
+import 'package:dawam/core/network/app_failure.dart';
+import 'package:dawam/core/network/connectivity_monitor.dart';
+import 'package:dawam/core/network/supabase_gateway.dart';
+import 'package:dawam/features/alerts/domain/alert_models.dart';
+import 'package:dawam/features/alerts/domain/alerts_repository.dart';
+import 'package:dawam/features/attendance/domain/location_gateway.dart';
+import 'package:dawam/features/attendance/domain/punch_models.dart';
+import 'package:dawam/features/attendance/domain/punch_repository.dart';
+import 'package:dawam/features/auth/domain/auth_repository.dart';
+import 'package:dawam/features/auth/domain/biometric_gateway.dart';
+import 'package:dawam/features/auth/domain/session_models.dart';
+import 'package:dawam/features/dashboard/domain/dashboard_models.dart';
+import 'package:dawam/features/dashboard/domain/dashboard_repository.dart';
+import 'package:dawam/features/employees/domain/employee_models.dart';
+import 'package:dawam/features/employees/domain/employee_repository.dart';
+import 'package:dawam/features/organizations/domain/org_models.dart';
+import 'package:dawam/features/organizations/domain/organization_repository.dart';
+import 'package:dawam/features/periods/domain/period_models.dart';
+import 'package:dawam/features/periods/domain/period_repository.dart';
+import 'package:dawam/features/reports/domain/report_models.dart';
+import 'package:dawam/features/reports/domain/report_repository.dart';
+import 'package:dawam/features/reviews/domain/review_models.dart';
+import 'package:dawam/features/reviews/domain/review_repository.dart';
+import 'package:dawam/features/schedules/domain/schedule_models.dart';
+import 'package:dawam/features/schedules/domain/schedule_repository.dart';
+import 'package:dawam/features/sessions/domain/branch_session_repository.dart';
+import 'package:dawam/features/sessions/domain/session_models.dart';
+import 'package:dawam/features/settings/domain/preferences_repository.dart';
+
+class FakeConnectivity implements ConnectivityMonitor {
+  FakeConnectivity({this.onlineValue = true});
+  bool onlineValue;
+  final _controller = StreamController<bool>.broadcast();
+
+  @override
+  Stream<bool> get online => _controller.stream;
+
+  @override
+  Future<bool> isOnline() async => onlineValue;
+
+  void setOnline(bool value) {
+    onlineValue = value;
+    _controller.add(value);
+  }
+}
+
+class FakeAuthRepository implements AuthRepository {
+  ManagerIdentity? user;
+
+  @override
+  Future<ManagerIdentity?> currentUser() async => user;
+
+  @override
+  Future<ManagerIdentity> signIn({
+    required String email,
+    required String password,
+  }) async {
+    user = ManagerIdentity(userId: 'u1', email: email, emailConfirmed: true);
+    return user!;
+  }
+
+  @override
+  Future<void> register({
+    required String fullName,
+    required String email,
+    required String password,
+  }) async {}
+
+  @override
+  Future<void> resendVerification(String email) async {}
+
+  @override
+  Future<void> sendRecovery(String email) async {}
+
+  @override
+  Future<void> signInWithGoogle() async {}
+
+  @override
+  Future<void> handleAuthCallback(Uri uri) async {}
+
+  @override
+  Future<void> handleRecoveryCallback(Uri uri) async {}
+
+  @override
+  Future<void> signOut() async {
+    user = null;
+  }
+}
+
+class FakeBiometricGateway implements BiometricGateway {
+  bool result = true;
+
+  @override
+  Future<bool> canCheck() async => true;
+
+  @override
+  Future<bool> authenticate({required String reason}) async => result;
+}
+
+class FakePreferencesRepository implements PreferencesRepository {
+  LanguagePreference preference = LanguagePreference.device;
+
+  @override
+  Future<LanguagePreference> loadLanguage() async => preference;
+
+  @override
+  Future<void> saveLanguage(LanguagePreference preference) async {
+    this.preference = preference;
+  }
+}
+
+class FakePunchRepository implements PunchRepository {
+  @override
+  Future<PreparePunchResult> prepare({
+    required String requestId,
+    required String employeeCode,
+    required String pin,
+    required PunchAction action,
+    String? branchToken,
+  }) async {
+    throw const ConfigFailure();
+  }
+
+  @override
+  Future<PunchReceipt> record({
+    required String requestId,
+    required String challenge,
+    String? branchToken,
+    LocationReading? location,
+  }) async {
+    throw const ConfigFailure();
+  }
+
+  @override
+  Future<PunchReceipt?> recover({
+    required String requestId,
+    required String employeeCode,
+    required String pin,
+    required PunchAction action,
+  }) async {
+    throw const ConfigFailure();
+  }
+}
+
+class FakeLocationGateway implements LocationGateway {
+  @override
+  Future<bool> ensurePermission() async => true;
+
+  @override
+  Future<LocationReading> readOnce() async {
+    return LocationReading(
+      lat: 30,
+      lng: 31,
+      accuracyM: 8,
+      measuredAt: DateTime.now().toUtc(),
+    );
+  }
+}
+
+class EmptyOrgRepository implements OrganizationRepository {
+  @override
+  Future<List<CompanySummary>> listCompanies() async => const [];
+
+  @override
+  Future<CompanySummary> createCompany({
+    required String name,
+    String? firstBranch,
+    String? department,
+  }) async => CompanySummary(id: 'c1', name: name, branchCount: 0);
+
+  @override
+  Future<List<BranchSummary>> listBranches(String companyId) async => const [];
+
+  @override
+  Future<List<DepartmentSummary>> listDepartments(String companyId) async =>
+      const [];
+
+  @override
+  Future<BranchSummary> saveBranch({
+    required String companyId,
+    String? branchId,
+    required String name,
+    double? latitude,
+    double? longitude,
+    List<String> departments = const [],
+  }) async => BranchSummary(id: branchId ?? 'b1', name: name);
+}
+
+class EmptyEmployeeRepository implements EmployeeRepository {
+  @override
+  Future<List<EmployeeSummary>> list(
+    String companyId, {
+    String query = '',
+  }) async => const [];
+
+  @override
+  Future<EmployeeSummary> getById(String companyId, String employeeId) async =>
+      const EmployeeSummary(
+        id: 'e1',
+        code: 'DW-1',
+        name: 'Test',
+        branchName: 'HQ',
+      );
+
+  @override
+  Future<CreatedEmployee> create({
+    required String companyId,
+    required String name,
+    required String branchId,
+    String? departmentId,
+    required DateTime hireDate,
+  }) async => CreatedEmployee(
+    employee: EmployeeSummary(
+      id: 'e1',
+      code: 'DW-1',
+      name: name,
+      branchName: branchId,
+    ),
+    pinOnce: '123456',
+  );
+
+  @override
+  Future<String> resetPin(String companyId, String employeeId) async =>
+      '123456';
+
+  @override
+  Future<ImportPreview> previewImport({
+    required String companyId,
+    required String fileName,
+    required List<int> bytes,
+  }) async => ImportPreview(
+    previewId: 'p1',
+    fileName: fileName,
+    validRows: 0,
+    errors: const [],
+  );
+
+  @override
+  Future<void> commitImport({
+    required String companyId,
+    required String previewId,
+  }) async {}
+
+  @override
+  Future<void> transfer({
+    required String companyId,
+    required String employeeId,
+    required String branchId,
+    required DateTime effectiveOn,
+  }) async {}
+
+  @override
+  Future<void> terminate(String companyId, String employeeId) async {}
+
+  @override
+  Future<void> rehire(
+    String companyId,
+    String employeeId,
+    String branchId,
+  ) async {}
+}
+
+class EmptyScheduleRepository implements ScheduleRepository {
+  @override
+  Future<ScheduleSummary> load(String companyId, {String? branchId}) async {
+    return const ScheduleSummary(
+      branchName: 'HQ',
+      effectiveOn: '2026-12-01',
+      inherited: true,
+      startHm: '09:00',
+      endHm: '17:00',
+      restWeekday: DateTime.friday,
+    );
+  }
+
+  @override
+  Future<void> saveSchedule({
+    required String companyId,
+    required String startHm,
+    required String endHm,
+    required DateTime effectiveOn,
+  }) async {}
+
+  @override
+  Future<String?> saveException({
+    required String companyId,
+    required ScheduleException exception,
+    required bool resolveConflict,
+  }) async => null;
+}
+
+class EmptySessionRepository implements BranchSessionRepository {
+  @override
+  Future<BranchSessionSnapshot> load(String companyId, String branchId) async {
+    return BranchSessionSnapshot(
+      branchId: branchId,
+      branchName: 'HQ',
+      state: BranchSessionState.active,
+      continuous: true,
+      requiresQr: false,
+      requiresLocation: false,
+    );
+  }
+
+  @override
+  Future<BranchSessionSnapshot> control({
+    required String companyId,
+    required String branchId,
+    required String action,
+    bool? continuous,
+    bool? requiresQr,
+    bool? requiresLocation,
+    DateTime? until,
+  }) => load(companyId, branchId);
+
+  @override
+  Future<String> rotateQr(String companyId, String branchId) async =>
+      'dawam://branch?token=live';
+
+  @override
+  Future<String?> resolveBranchLink(Uri uri) async =>
+      uri.queryParameters['token'];
+}
+
+class EmptyDashboardRepository implements DashboardRepository {
+  @override
+  Future<DashboardSnapshot> read(String companyId) async {
+    return DashboardSnapshot(
+      managerName: 'Sara',
+      companyName: 'Co',
+      branchName: 'HQ',
+      present: 0,
+      absent: 0,
+      incomplete: 0,
+      alertCount: 0,
+      reviewCount: 0,
+      updatedAt: DateTime.utc(2026, 12, 24, 7),
+      recent: const [],
+    );
+  }
+}
+
+class EmptyAlertsRepository implements AlertsRepository {
+  @override
+  Future<List<AlertItem>> list(String companyId) async => const [];
+}
+
+class EmptyReviewRepository implements ReviewRepository {
+  @override
+  Future<MonthSummary> monthSummary(
+    String companyId,
+    String employeeId,
+  ) async =>
+      const MonthSummary(recordedMinutes: 0, presentDays: 0, lateMinutes: 0);
+
+  @override
+  Future<ReviewDetail> load(String companyId, String reviewId) async {
+    return ReviewDetail(
+      id: 'r1',
+      employeeName: 'Test',
+      employeeCode: 'DW-1',
+      shiftLabel: '09:00 – 17:00',
+      checkInHm: '09:05',
+      version: 1,
+      workday: DateTime.utc(2026, 3, 2),
+      candidateLocalDates: [DateTime.utc(2026, 3, 2)],
+    );
+  }
+
+  @override
+  Future<DateTime> amend({
+    required String companyId,
+    required String reviewId,
+    required DateTime localDate,
+    required String newExitHm,
+    Duration? chosenOffset,
+    required String reason,
+    required int expectedVersion,
+  }) async => DateTime.utc(2026, 3, 2, 15);
+
+  @override
+  Future<void> resolve({
+    required String companyId,
+    required String reviewId,
+    required Map<String, dynamic> decision,
+    required String reason,
+  }) async {}
+}
+
+class EmptyReportRepository implements ReportRepository {
+  ReportRun? last;
+
+  @override
+  Future<ReportRun?> readLast(String companyId, ReportFilters filters) async =>
+      last;
+
+  @override
+  Future<ReportRun> refresh(String companyId, ReportFilters filters) async {
+    last = ReportRun(
+      id: 'run1',
+      calculatedAt: DateTime.utc(2026, 12, 24, 7),
+      stale: false,
+      rows: const [],
+    );
+    return last!;
+  }
+
+  @override
+  Future<String> exportCsv(String companyId, String runId) async =>
+      'code,name\n';
+}
+
+class EmptyPeriodRepository implements PeriodRepository {
+  @override
+  Future<List<PeriodCheck>> check(String companyId, String month) async =>
+      const [];
+
+  @override
+  Future<void> close({
+    required String companyId,
+    required String branchId,
+    required String month,
+  }) async {}
+
+  @override
+  Future<ClosedMonthSummary> closedRecord({
+    required String companyId,
+    required String branchId,
+    required String month,
+  }) async {
+    return ClosedMonthSummary(
+      branchId: branchId,
+      monthLabel: month,
+      closedAt: DateTime.utc(2027, 1, 1),
+      closedBy: 'Sara',
+      employeeCount: 0,
+      punchCount: 0,
+    );
+  }
+
+  @override
+  Future<void> reopen({
+    required String companyId,
+    required String branchId,
+    required String month,
+    required String reason,
+  }) async {}
+}
+
+AppDependencies fakeDependencies({
+  FakeConnectivity? connectivity,
+  FakeAuthRepository? auth,
+  PunchRepository? punchRepository,
+  LocationGateway? locationGateway,
+  ReviewRepository? reviewRepository,
+  ReportRepository? reportRepository,
+}) {
+  const config = AppConfig(supabaseUrl: '', supabaseAnonKey: '');
+  return AppDependencies(
+    config: config,
+    gateway: SupabaseGateway(config),
+    connectivity: connectivity ?? FakeConnectivity(),
+    authRepository: auth ?? FakeAuthRepository(),
+    biometricGateway: FakeBiometricGateway(),
+    organizationRepository: EmptyOrgRepository(),
+    employeeRepository: EmptyEmployeeRepository(),
+    scheduleRepository: EmptyScheduleRepository(),
+    sessionRepository: EmptySessionRepository(),
+    punchRepository: punchRepository ?? FakePunchRepository(),
+    locationGateway: locationGateway ?? FakeLocationGateway(),
+    dashboardRepository: EmptyDashboardRepository(),
+    alertsRepository: EmptyAlertsRepository(),
+    reviewRepository: reviewRepository ?? EmptyReviewRepository(),
+    reportRepository: reportRepository ?? EmptyReportRepository(),
+    periodRepository: EmptyPeriodRepository(),
+    preferencesRepository: FakePreferencesRepository(),
+    companyFlowCoordinator: CompanyFlowCoordinator(),
+  );
+}

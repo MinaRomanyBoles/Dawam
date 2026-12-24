@@ -1,0 +1,31 @@
+import 'package:dawam/core/network/fail_closed.dart';
+import 'package:dawam/features/attendance/data/punch_transport.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+void main() {
+  test('fetch failures after a possible send are uncertain', () {
+    const error = FunctionsFetchException(
+      details: 'Connection closed before full header was received',
+    );
+    expect(PunchTransport.isUncertain(error), isTrue);
+    expect(isUncertainTransport(error), isTrue);
+  });
+
+  test('structured location_outside remains a definitive rejection', () {
+    const error = FunctionsHttpException(
+      status: 400,
+      details: {'ok': false, 'error': 'location_outside', 'distance_m': 50.01},
+    );
+    expect(PunchTransport.isUncertain(error), isFalse);
+    expect(PunchTransport.isStructuredPunchBody(error.details), isTrue);
+  });
+
+  test('unstructured dropped function bodies are uncertain', () {
+    const error = FunctionException(
+      status: 400,
+      details: 'Connection closed before full header was received',
+    );
+    expect(PunchTransport.isUncertain(error), isTrue);
+  });
+}
