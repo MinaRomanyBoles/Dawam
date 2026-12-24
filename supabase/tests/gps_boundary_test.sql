@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(14);
+SELECT plan(15);
 
 INSERT INTO auth.users (
   instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -159,11 +159,17 @@ SELECT is(
 
 SELECT set_config('request.jwt.claims', '{"sub":"f1111111-f111-f111-f111-f11111111111","role":"authenticated"}', true);
 SET LOCAL ROLE authenticated;
-SELECT ok(
-  (SELECT count(*)::int FROM public.location_evidence) >= 1,
-  'owning manager can read rejection evidence'
+SELECT throws_ok(
+  $$SELECT count(*) FROM public.location_evidence$$,
+  '42501',
+  NULL,
+  'owning manager cannot read raw location evidence'
 );
 RESET ROLE;
+SELECT ok(
+  (SELECT count(*)::int FROM public.location_evidence WHERE company_id = 'f1111111-1111-1111-1111-111111111111') >= 1,
+  'rejection evidence remains stored for privileged review'
+);
 SET LOCAL ROLE anon;
 SELECT throws_ok(
   $$SELECT lat FROM public.location_evidence$$,
