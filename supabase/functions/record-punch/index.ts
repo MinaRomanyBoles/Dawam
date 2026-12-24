@@ -11,6 +11,15 @@ function json(status: number, body: Record<string, unknown>) {
   });
 }
 
+function unknown(requestId: string) {
+  return json(503, {
+    ok: false,
+    unknown: true,
+    error: "unknown_outcome",
+    request_id: requestId,
+  });
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
@@ -19,14 +28,15 @@ Deno.serve(async (req) => {
     return json(405, { ok: false, error: "verification_failed" });
   }
 
+  let requestId = "";
   try {
     const payload = await req.json();
-    const requestId = payload?.request_id;
+    requestId = typeof payload?.request_id === "string" ? payload.request_id : "";
     const challenge = payload?.challenge;
     const branchToken = payload?.branch_token ?? null;
     const location = payload?.location ?? null;
 
-    if (typeof requestId !== "string" || typeof challenge !== "string") {
+    if (typeof requestId !== "string" || requestId.length === 0 || typeof challenge !== "string") {
       return json(400, { ok: false, error: "verification_failed" });
     }
 
@@ -37,34 +47,55 @@ Deno.serve(async (req) => {
       return json(500, { ok: false, error: "unavailable" });
     }
 
-    const rpc = await fetch(`${url}/rest/v1/rpc/employee_record_punch`, {
-      method: "POST",
-      headers: {
-        apikey: serviceKey,
-        Authorization: `Bearer ${serviceKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        p_request_id: requestId,
-        p_challenge: challenge,
-        p_branch_token: branchToken,
-        p_lat: location?.lat ?? null,
-        p_lng: location?.lng ?? null,
-        p_accuracy_m: location?.accuracy_m ?? null,
-        p_measured_at: location?.measured_at ?? null,
-      }),
-    });
-
-    if (!rpc.ok) {
-      console.error("record-punch rpc failed", rpc.status);
-      return json(400, { ok: false, error: "verification_failed" });
+    let rpc: Response;
+    try {
+      rpc = await fetch(`${url}/rest/v1/rpc/employee_record_punch`, {
+        method: "POST",
+        headers: {
+          apikey: serviceKey,
+          Authorization: `Bearer ${serviceKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          p_request_id: requestId,
+          p_challenge: challenge,
+          p_branch_token: branchToken,
+          p_lat: location?.lat ?? null,
+          p_lng: location?.lng ?? null,
+          p_accuracy_m: location?.accuracy_m ?? null,
+          p_measured_at: location?.measured_at ?? null,
+        }),
+      });
+    } catch (_transport) {
+      console.error("record-punch rpc transport failed");
+      return unknown(requestId);
     }
 
-    const result = await rpc.json();
-    const status = result?.ok ? 200 : 400;
-    return json(status, result);
+    if (!rpc.ok) {
+      console.error("record-punch rpc http failed", rpc.status);
+      return unknown(requestId);
+    }
+
+    let result: Record<string, unknown>;
+    try {
+      result = await rpc.json();
+    } catch (_read) {
+      console.error("record-punch rpc body unreadable");
+      return unknown(requestId);
+    }
+
+    if (result?.ok === true) {
+      return json(200, result);
+    }
+    if (typeof result?.error === "string" && result.error !== "unknown_outcome") {
+      return json(400, result);
+    }
+    return unknown(requestId);
   } catch (_err) {
     console.error("record-punch failed");
+    if (requestId) {
+      return unknown(requestId);
+    }
     return json(400, { ok: false, error: "verification_failed" });
   }
 });

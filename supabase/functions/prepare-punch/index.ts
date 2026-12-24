@@ -45,25 +45,41 @@ Deno.serve(async (req) => {
     }
 
     const rpcName = recover ? "employee_recover_punch" : "employee_prepare_punch";
-    const rpc = await fetch(`${url}/rest/v1/rpc/${rpcName}`, {
-      method: "POST",
-      headers: {
-        apikey: serviceKey,
-        Authorization: `Bearer ${serviceKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        p_request_id: requestId,
-        p_employee_code: employeeCode,
-        p_pin: pin,
-        p_action: action,
-        ...(recover ? {} : { p_branch_token: branchToken }),
-      }),
-    });
+    let rpc: Response;
+    try {
+      rpc = await fetch(`${url}/rest/v1/rpc/${rpcName}`, {
+        method: "POST",
+        headers: {
+          apikey: serviceKey,
+          Authorization: `Bearer ${serviceKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          p_request_id: requestId,
+          p_employee_code: employeeCode,
+          p_pin: pin,
+          p_action: action,
+          ...(recover ? {} : { p_branch_token: branchToken }),
+        }),
+      });
+    } catch (_transport) {
+      console.error("prepare-punch rpc transport failed");
+      return json(503, {
+        ok: false,
+        unknown: true,
+        error: "unknown_outcome",
+        request_id: requestId,
+      });
+    }
 
     if (!rpc.ok) {
       console.error("prepare-punch rpc failed", rpc.status);
-      return json(400, { ok: false, error: "verification_failed" });
+      return json(503, {
+        ok: false,
+        unknown: true,
+        error: "unknown_outcome",
+        request_id: requestId,
+      });
     }
 
     const result = await rpc.json();
@@ -80,6 +96,6 @@ Deno.serve(async (req) => {
     return json(status, result);
   } catch (_err) {
     console.error("prepare-punch failed");
-    return json(400, { ok: false, error: "verification_failed" });
+    return json(503, { ok: false, unknown: true, error: "unknown_outcome" });
   }
 });
