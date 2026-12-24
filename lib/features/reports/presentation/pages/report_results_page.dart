@@ -1,0 +1,112 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../../core/design/aurora_widgets.dart';
+import '../../../../core/l10n/l10n.dart';
+import '../../domain/report_models.dart';
+import '../../domain/report_repository.dart';
+
+class ReportResultsPage extends StatefulWidget {
+  const ReportResultsPage({super.key, required this.companyId});
+  final String companyId;
+
+  @override
+  State<ReportResultsPage> createState() => _ReportResultsPageState();
+}
+
+class _ReportResultsPageState extends State<ReportResultsPage> {
+  ReportRun? _run;
+  Object? _error;
+  String? _exportMessage;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final run = await context.read<ReportRepository>().readLast(
+        widget.companyId,
+        const ReportFilters(),
+      );
+      setState(() => _run = run);
+    } catch (error) {
+      setState(() => _error = error);
+    }
+  }
+
+  Future<void> _export() async {
+    final run = _run;
+    if (run == null) return;
+    final csv = await context.read<ReportRepository>().exportCsv(
+      widget.companyId,
+      run.id,
+    );
+    final path = await FilePicker.platform.saveFile(
+      fileName: 'dawam-report.csv',
+      bytes: Uint8List.fromList(utf8.encode(csv)),
+    );
+    setState(() {
+      _exportMessage = path == null
+          ? context.l10n.csvCancelled
+          : context.l10n.csvSaved;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return AuroraScaffold(
+      header: AuroraHeader(
+        title: l10n.reportResults,
+        onBack: () => context.go('/manager/${widget.companyId}/reports'),
+      ),
+      body: _error != null
+          ? SystemStateView(
+              kind: SystemStateKind.error,
+              title: l10n.errorTitle,
+              body: _error.toString(),
+            )
+          : _run == null
+          ? SystemStateView(
+              kind: SystemStateKind.empty,
+              title: l10n.noSavedResult,
+              body: l10n.emptyReportBody,
+              actionLabel: l10n.refreshReport,
+              onAction: () =>
+                  context.go('/manager/${widget.companyId}/reports'),
+            )
+          : ListView(
+              children: [
+                for (final row in _run!.rows)
+                  GlassCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(row.employeeName),
+                        LtrText(row.employeeCode),
+                        Text('${l10n.actual}: ${row.recorded}'),
+                        Text('${l10n.delay}: ${row.late}'),
+                        Text('${l10n.gaps}: ${row.gaps}'),
+                        Text('${l10n.shortfall}: ${row.shortfall}'),
+                        Text('${l10n.overtime}: ${row.overtime}'),
+                      ],
+                    ),
+                  ),
+                if (_exportMessage != null) Text(_exportMessage!),
+              ],
+            ),
+      footer: PrimaryButton(
+        label: l10n.saveCsv,
+        onPressed: _run == null ? null : _export,
+      ),
+    );
+  }
+}
