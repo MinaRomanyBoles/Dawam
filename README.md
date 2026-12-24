@@ -1,6 +1,17 @@
-# دوام | دليل ما قبل البرمجة
+# دوام | الحضور والانصراف على Android
 
-**الإصدار 1.0 · 24 ديسمبر 2026** — وثائق تطبيق حضور وانصراف على Android. تضم الوثائق متطلبات المنتج ومواصفاته التقنية ورسوماته القابلة للتحرير قبل التنفيذ.
+**حالة المشروع في 24 ديسمبر 2026** · اكتملت وثائق المنتج وتصميم الواجهات. الخطوة التالية إعداد خطة تنفيذ المراحل 2–4 بصيغة Markdown واعتمادها من صاحب المشروع قبل بدء البرمجة.
+
+**[قائمة المهام المتبقية](TODO.md)** · **[فهرس شاشات Stitch وقياساتها](docs/05-Design/stitch/README.md)** · [ترتيب التنفيذ](docs/06-Delivery/Implementation-Plan.md)
+
+## ما تم إنجازه
+
+- [x] توثيق المتطلبات وقواعد الوقت و48 قرارًا معماريًا، وإعداد تصميم قاعدة البيانات وERD وUML و36 حالة قبول.
+- [x] تصميم 40 شاشة في Google Stitch بنسختين لكل شاشة، عربية RTL وإنجليزية LTR، وفق Aurora Glass.
+- [x] تصميم مساري الموظف والمدير وحالات التحميل والفراغ والخطأ وانقطاع الاتصال والنتيجة غير المؤكدة.
+- [x] مراجعة اللغتين وتجربة المسارات الرئيسية في النموذج التفاعلي واعتماد التصميم مرجعًا للإصدار الأول.
+
+تستخدم المعاينة بيانات تجريبية. يضم المستودع حاليًا الوثائق فقط. إعداد Flutter وSupabase وتشغيل اختبارات القبول على التطبيق ضمن العمل المتبقي.
 
 ## ملخص القرارات
 
@@ -20,8 +31,8 @@
 | 02 · البنية | [بنية النظام](docs/02-Architecture/System-Architecture.md) · [المجلدات](docs/02-Architecture/Folder-Structure.md) · [عقود الاتصال](docs/02-Architecture/Contracts.md) |
 | 03 · البيانات | [قاموس الجداول](docs/03-Database/Database-Design.md) · [ERD](docs/03-Database/ERD.md) · [الصلاحيات والخصوصية](docs/03-Database/Access.md) |
 | 04 · السلوك | [مخططات UML](docs/04-UML/UML.md) |
-| 05 · الواجهات | [خريطة الشاشات](docs/05-Design/Screen-Map.md) · [مرجع Aurora Glass](docs/05-Design/Aurora-Glass.md) |
-| 06 · التسليم | [الجاهزية والافتراضات](docs/06-Delivery/Readiness.md) · [خطة التنفيذ](docs/06-Delivery/Implementation-Plan.md) · [اختبارات القبول](docs/06-Delivery/Acceptance.md) |
+| 05 · الواجهات | [خريطة الشاشات](docs/05-Design/Screen-Map.md) · [مرجع Aurora Glass](docs/05-Design/Aurora-Glass.md) · [قياسات Stitch لكل شاشة](docs/05-Design/stitch/README.md) |
+| 06 · التسليم | [المهام](TODO.md) · [الجاهزية والافتراضات](docs/06-Delivery/Readiness.md) · [خطة التنفيذ](docs/06-Delivery/Implementation-Plan.md) · [اختبارات القبول](docs/06-Delivery/Acceptance.md) |
 
 ## استخدام الوثائق
 

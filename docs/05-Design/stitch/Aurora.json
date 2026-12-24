@@ -1,0 +1,69 @@
+{
+  "source": "Dawam • Aurora Glass • Stitch",
+  "colors": {"primary":"#4D50D9","primary-container":"#E1E0FF","secondary":"#53596F","secondary-container":"#E0EBFF","surface":"#F3F5FF","surface-container":"#ECEFFE","outline":"#8C92A8","success":"#0F9F76","warning":"#D97706","error":"#D91B49","background":"#F3F5FF","error-container":"#FFE4E6","orb-lavender":"#ECE5FF","orb-periwinkle":"#E0EBFF","outline-variant":"#DCE0F3","primary-end":"#6650C4","shadow":"#505896","success-container":"#DCFCE7","surface-container-high":"#E2E6FC","surface-container-low":"#F8F9FF","surface-container-lowest":"#FFFFFF","warning-container":"#FEF3C7"},
+  "spacingPx": {"gutter-xs":8,"gutter-sm":12,"gutter-md":16,"page-margin":20,"section":24,"safe-bottom":32},
+  "radiiPx": {"sm":12,"default":16,"md":18,"lg":24,"full":9999},
+  "typography": [{"role":"Display LG","family":"IBM Plex Sans Arabic","weight":700,"fontSizePx":32,"lineHeightPx":40},{"role":"Headline LG","family":"IBM Plex Sans Arabic","weight":700,"fontSizePx":28,"lineHeightPx":36},{"role":"Headline SM","family":"IBM Plex Sans Arabic","weight":700,"fontSizePx":20,"lineHeightPx":28},{"role":"Title MD","family":"IBM Plex Sans Arabic","weight":600,"fontSizePx":18,"lineHeightPx":26},{"role":"Body MD","family":"IBM Plex Sans Arabic","weight":400,"fontSizePx":16,"lineHeightPx":24},{"role":"Label LG","family":"IBM Plex Sans Arabic","weight":600,"fontSizePx":14,"lineHeightPx":20},{"role":"Label SM","family":"IBM Plex Sans Arabic","weight":600,"fontSizePx":12,"lineHeightPx":16},{"role":"Mono Code","family":"Inter","weight":600,"fontSizePx":15,"lineHeightPx":20}],
+  "frames": [
+    {
+      "name": "Button",
+      "size": [285,102],
+      "elements": [
+        {"i":0,"parent":-1,"tag":"body","xywh":[0,0,285,102],"style":"s0"},
+        {"i":1,"parent":0,"tag":"div","xywh":[21.14,16,242.72,70],"style":"s1"},
+        {"i":2,"parent":1,"tag":"div","xywh":[29.14,24,226.72,54],"style":"s2"},
+        {"i":3,"parent":2,"tag":"button","xywh":[29.14,24,118.94,54],"style":"s3","type":"button"},
+        {"i":4,"parent":3,"tag":"span","xywh":[53.14,41,70.94,20],"style":"s4","text":"تأكيد الحضور"},
+        {"i":5,"parent":2,"tag":"button","xywh":[164.08,24,91.78,54],"style":"s5","disabled":true,"type":"button"},
+        {"i":6,"parent":5,"tag":"span","xywh":[188.08,41,43.78,20],"style":"s6","text":"غير متاح"}
+      ]
+    },
+    {
+      "name": "Card",
+      "size": [285,102],
+      "elements": [
+        {"i":0,"parent":-1,"tag":"body","xywh":[0,0,285,102],"style":"s0"},
+        {"i":1,"parent":0,"tag":"div","xywh":[15.16,0,254.67,102],"style":"s1"},
+        {"i":2,"parent":1,"tag":"div","xywh":[21.16,6,242.67,90],"style":"s2"},
+        {"i":3,"parent":2,"tag":"article","xywh":[21.16,6,242.67,90],"style":"s7"},
+        {"i":4,"parent":3,"tag":"header","xywh":[36.91,21.75,211.17,34.5],"style":"s8"},
+        {"i":5,"parent":4,"tag":"h3","xywh":[36.91,21.75,211.17,19.5],"style":"s9","text":"فرع النزهة"},
+        {"i":6,"parent":4,"tag":"p","xywh":[36.91,41.25,211.17,15],"style":"s10","text":"النطاق المسموح: 50 م"},
+        {"i":7,"parent":3,"tag":"div","xywh":[36.91,62.25,211.17,18],"style":"s11"},
+        {"i":8,"parent":7,"tag":"p","xywh":[36.91,62.25,211.17,18],"style":"s12","text":"تم قياس المسافة بدقة 18 م داخل نطاق الفرع."}
+      ]
+    },
+    {
+      "name": "Input Field",
+      "size": [285,102],
+      "elements": [
+        {"i":0,"parent":-1,"tag":"body","xywh":[0,0,285,102],"style":"s0"},
+        {"i":1,"parent":0,"tag":"div","xywh":[34.33,0,216.34,102],"style":"s1"},
+        {"i":2,"parent":1,"tag":"div","xywh":[40.91,6.58,203.18,88.84],"style":"s2"},
+        {"i":3,"parent":2,"tag":"label","xywh":[40.91,6.58,203.18,88.84],"style":"s13"},
+        {"i":4,"parent":3,"tag":"span","xywh":[40.91,6.58,203.18,16.45],"style":"s14","text":"الرقم الوظيفي"},
+        {"i":5,"parent":3,"tag":"input","xywh":[40.91,29.61,203.18,46.07],"style":"s15","placeholder":"DW-1042","type":"text"},
+        {"i":6,"parent":3,"tag":"span","xywh":[40.91,82.26,203.18,13.16],"style":"s16","text":"يُحدَّد الفرع تلقائيًا"}
+      ]
+    }
+  ],
+  "styles": {
+    "s0": {"alignItems":"center","color":"rgb(83, 89, 111)","direction":"ltr","display":"flex","flexDirection":"row","fontFamily":"\"IBM Plex Sans Arabic\", sans-serif","fontSize":"16px","fontWeight":"400","justifyContent":"center","lineHeight":"24px","overflow":"hidden","textAlign":"start"},
+    "s1": {"alignItems":"center","direction":"ltr","display":"flex","flexDirection":"row","flexWrap":"wrap","gap":"12px","justifyContent":"center","maxWidth":"max(100%, 480px)","padding":"8px"},
+    "s2": {"alignItems":"center","direction":"ltr","display":"flex","flexDirection":"row","flexWrap":"wrap","gap":"16px"},
+    "s3": {"alignItems":"center","backgroundImage":"linear-gradient(to left, rgb(77, 80, 217), rgb(102, 80, 196))","borderRadius":"18px","boxShadow":"rgba(80, 88, 150, 0.15) 0px 10px 15px -3px, rgba(80, 88, 150, 0.15) 0px 4px 6px -4px","color":"rgb(255, 255, 255)","direction":"ltr","display":"flex","flexDirection":"row","fontFamily":"\"IBM Plex Sans Arabic\", sans-serif","fontSize":"16px","fontWeight":"400","gap":"8px","justifyContent":"center","lineHeight":"24px","minHeight":"54px","padding":"0px 24px","textAlign":"center"},
+    "s4": {"color":"rgb(255, 255, 255)","direction":"ltr","display":"block","fontFamily":"\"IBM Plex Sans Arabic\", sans-serif","fontSize":"14px","fontWeight":"600","lineHeight":"20px","textAlign":"center"},
+    "s5": {"alignItems":"center","backgroundColor":"rgba(77, 80, 217, 0.4)","borderRadius":"18px","color":"rgba(255, 255, 255, 0.8)","direction":"ltr","display":"flex","flexDirection":"row","fontFamily":"\"IBM Plex Sans Arabic\", sans-serif","fontSize":"16px","fontWeight":"400","gap":"8px","justifyContent":"center","lineHeight":"24px","minHeight":"54px","padding":"0px 24px","textAlign":"center"},
+    "s6": {"color":"rgba(255, 255, 255, 0.8)","direction":"ltr","display":"block","fontFamily":"\"IBM Plex Sans Arabic\", sans-serif","fontSize":"14px","fontWeight":"600","lineHeight":"20px","textAlign":"center"},
+    "s7": {"backdropFilter":"blur(12px)","backgroundColor":"rgba(255, 255, 255, 0.7)","border":"1px solid rgb(255, 255, 255)","borderRadius":"24px","boxShadow":"rgba(80, 88, 150, 0.1) 0px 10px 15px -3px, rgba(80, 88, 150, 0.1) 0px 4px 6px -4px","direction":"ltr","display":"block","maxWidth":"384px","padding":"20px"},
+    "s8": {"direction":"ltr","display":"block","margin":"0px 0px 8px"},
+    "s9": {"color":"rgb(16, 19, 34)","direction":"ltr","display":"block","fontFamily":"\"IBM Plex Sans Arabic\", sans-serif","fontSize":"18px","fontWeight":"600","lineHeight":"26px","textAlign":"start"},
+    "s10": {"color":"rgb(83, 89, 111)","direction":"ltr","display":"block","fontFamily":"\"IBM Plex Sans Arabic\", sans-serif","fontSize":"14px","fontWeight":"600","lineHeight":"20px","textAlign":"start"},
+    "s11": {"direction":"ltr","display":"block"},
+    "s12": {"color":"rgb(24, 27, 45)","direction":"ltr","display":"block","fontFamily":"\"IBM Plex Sans Arabic\", sans-serif","fontSize":"16px","fontWeight":"400","lineHeight":"24px","textAlign":"start"},
+    "s13": {"direction":"ltr","display":"flex","flexDirection":"column","gap":"8px","maxWidth":"384px"},
+    "s14": {"color":"rgb(16, 19, 34)","direction":"ltr","display":"block","fontFamily":"\"IBM Plex Sans Arabic\", sans-serif","fontSize":"14px","fontWeight":"600","lineHeight":"20px","textAlign":"start"},
+    "s15": {"backgroundColor":"rgb(255, 255, 255)","border":"1px solid rgb(220, 224, 243)","borderRadius":"16px","color":"rgb(16, 19, 34)","direction":"ltr","display":"block","fontFamily":"Inter, sans-serif","fontSize":"15px","fontWeight":"600","lineHeight":"20px","overflow":"clip","padding":"0px 16px","textAlign":"start"},
+    "s16": {"color":"rgb(83, 89, 111)","direction":"ltr","display":"block","fontFamily":"\"IBM Plex Sans Arabic\", sans-serif","fontSize":"12px","fontWeight":"600","lineHeight":"16px","textAlign":"start"}
+  }
+}
