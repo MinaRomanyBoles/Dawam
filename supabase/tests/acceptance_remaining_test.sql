@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(45);
+SELECT plan(53);
 
 INSERT INTO auth.users (
   instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -71,6 +71,12 @@ SELECT throws_ok(
 CREATE TEMP TABLE t05_prep AS
 SELECT public.employee_prepare_punch('34000000-0000-0000-0000-000000000001', '880001', '123456', 'IN') AS prep;
 
+SELECT is(
+  (SELECT branch_id FROM private.punch_challenges WHERE request_id = '34000000-0000-0000-0000-000000000001'),
+  '34cccccc-cccc-cccc-cccc-ccccccccccc1'::uuid,
+  'T04 disabled QR still binds the employee code to the assigned branch'
+);
+
 SELECT set_config('request.jwt.claims', '{"sub":"34aaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa1","role":"authenticated"}', true);
 SELECT set_config('request.jwt.claim.sub', '34aaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa1', true);
 SET LOCAL ROLE authenticated;
@@ -137,6 +143,43 @@ SELECT is(
   5,
   'T06 failed import inserts no employees'
 );
+
+INSERT INTO public.employees (company_id, id, employee_code, name)
+SELECT
+  '34bbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1',
+  gen_random_uuid(),
+  lpad((881000 + g)::text, 6, '0'),
+  'Cap ' || g
+FROM generate_series(1, 95) AS g;
+
+SET LOCAL ROLE authenticated;
+CREATE TEMP TABLE t06_cap AS
+SELECT public.preview_import(
+  '34bbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1',
+  '[{"name":"Over Cap","employee_code":"881200"}]'::jsonb
+) AS body;
+SELECT ok(
+  (SELECT body->'errors' @> '[{"row":0,"error":"active_employee_cap"}]'::jsonb FROM t06_cap),
+  'T06 preview rejects a batch that would exceed 100 active employees'
+);
+SELECT is(
+  (public.commit_import(
+    '34bbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1',
+    '[{"name":"Over Cap","employee_code":"881200"}]'::jsonb,
+    (SELECT body->>'preview_key' FROM t06_cap)
+  )->>'ok')::boolean,
+  false,
+  'T06 commit refuses a capacity failure'
+);
+RESET ROLE;
+SELECT is(
+  (SELECT count(*)::int FROM public.employees WHERE company_id = '34bbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1' AND archived_at IS NULL),
+  100,
+  'T06 capacity failure inserts no extra employee'
+);
+DELETE FROM public.employees
+WHERE company_id = '34bbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1'
+  AND employee_code BETWEEN '881001' AND '881095';
 
 CREATE TEMP TABLE t07_shift AS
 SELECT (private.ensure_shift('34bbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1', '34dddddd-dddd-dddd-dddd-ddddddddddd2', now())).id AS shift_id;
@@ -488,6 +531,38 @@ SELECT throws_ok(
   'P0001',
   'mission_conflict',
   'T25 a mission that conflicts with rest is rejected before save'
+);
+
+RESET ROLE;
+INSERT INTO public.assignments (company_id, id, employee_id, branch_id, active_dates, entry_reason) VALUES
+('34bbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb2', '34eeeeee-eeee-eeee-eeee-eeeeeeeeeee6', '34dddddd-dddd-dddd-dddd-ddddddddddd6', '34cccccc-cccc-cccc-cccc-ccccccccccc3', daterange('2026-01-01', NULL, '[)'), 'hire');
+
+CREATE TEMP TABLE t27_shift AS
+SELECT (private.ensure_shift(
+  '34bbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb2',
+  '34dddddd-dddd-dddd-dddd-ddddddddddd6',
+  private.cairo_ts('2026-03-09', '12:00')
+)).*;
+
+SELECT is(
+  (SELECT day_kind FROM t27_shift),
+  'missing_schedule',
+  'T27 a missing schedule opens a review day instead of a work shift'
+);
+SELECT is(
+  (SELECT count(*)::int FROM public.reviews WHERE shift_id = (SELECT id FROM t27_shift) AND kind = 'missing_schedule' AND status = 'open'),
+  1,
+  'T27 a missing schedule opens one review'
+);
+SELECT private.rebuild_shift('34bbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb2', (SELECT id FROM t27_shift));
+SELECT is(
+  (SELECT status FROM public.operational_days WHERE shift_id = (SELECT id FROM t27_shift)),
+  'review',
+  'T27 missing schedule stays under review'
+);
+SELECT ok(
+  (SELECT status IS DISTINCT FROM 'absent' FROM public.operational_days WHERE shift_id = (SELECT id FROM t27_shift)),
+  'T27 missing schedule does not assume absence'
 );
 
 CREATE TEMP TABLE t32_run AS
