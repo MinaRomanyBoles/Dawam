@@ -11,6 +11,7 @@ abstract class BranchSessionRepository {
     bool? requiresLocation,
     DateTime? until,
   });
+  Future<String> issueQr(String companyId, String branchId);
   Future<String> rotateQr(String companyId, String branchId);
   Future<String?> resolveBranchLink(Uri uri);
 }

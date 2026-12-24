@@ -38,6 +38,13 @@ class SupabasePunchRepository with FailClosed implements PunchRepository {
           existingReceipt: receipt,
         );
       }
+      if (PunchTransport.isUnknownOutcomeBody(data)) {
+        throw const AppFailure(
+          FailureKind.unknownOutcome,
+          'The server response was not received.',
+          code: 'unknown_outcome',
+        );
+      }
       if (data['ok'] == false) {
         throw AppFailure(
           FailureKind.validation,
@@ -77,6 +84,13 @@ class SupabasePunchRepository with FailClosed implements PunchRepository {
             'measured_at': location.measuredAt.toIso8601String(),
           },
       });
+      if (PunchTransport.isUnknownOutcomeBody(data)) {
+        throw const AppFailure(
+          FailureKind.unknownOutcome,
+          'The server response was not received.',
+          code: 'unknown_outcome',
+        );
+      }
       if (data['accepted'] != true) {
         throw PunchErrorMapper.toFailure(
           PunchErrorMapper.fromFunctionFailure(status: 400, details: data),

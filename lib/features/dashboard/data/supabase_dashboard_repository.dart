@@ -16,74 +16,32 @@ class SupabaseDashboardRepository implements DashboardRepository {
   Future<DashboardSnapshot> read(String companyId) async {
     final data = await _rpc.rpc('read_dashboard', {'p_company_id': companyId});
     final row = _rpc.asMap(data);
-    final companies = await _rpc.selectEq('companies', {'id': companyId});
-    final branches = await _rpc.select('branches', companyId: companyId);
-    final intervals = await _rpc.select('intervals', companyId: companyId);
-    final reviews = await _rpc.select('reviews', companyId: companyId);
-    final punches = await _rpc.select('punches', companyId: companyId);
-    final employees = await _rpc.select('employees', companyId: companyId);
-    final days = await _rpc.select('operational_days', companyId: companyId);
-    final todayKey = CairoTime.formatDate(DateTime.now().toUtc());
     final user = _gateway.requireClient().auth.currentUser;
     final metadata = user?.userMetadata ?? const <String, dynamic>{};
     final managerName =
         (metadata['full_name'] ?? metadata['display_name'] ?? user?.email ?? '')
             .toString();
-    final activeBranches = branches
-        .where((branch) => branch['archived_at'] == null)
-        .toList();
-    punches.sort(
-      (a, b) => (b['occurred_at']?.toString() ?? '').compareTo(
-        a['occurred_at']?.toString() ?? '',
-      ),
-    );
-    String nameFor(String? employeeId) {
-      for (final employee in employees) {
-        if (employee['id'].toString() == employeeId) {
-          return employee['name']?.toString() ?? '';
-        }
-      }
-      return '';
-    }
-
+    final recent = _rpc.asList(row['recent']);
     return DashboardSnapshot(
       managerName: managerName,
-      companyName: companies.isEmpty
-          ? ''
-          : companies.first['name']?.toString() ?? '',
-      branchName: activeBranches.isEmpty
-          ? ''
-          : activeBranches.first['name']?.toString() ?? '',
-      present: intervals.where((item) => item['state'] == 'open').length,
-      absent: days
-          .where(
-            (item) =>
-                item['workday']?.toString() == todayKey &&
-                item['status']?.toString() == 'absent',
-          )
-          .length,
-      incomplete: intervals
-          .where(
-            (item) =>
-                item['state'] == 'missing_in' || item['state'] == 'missing_out',
-          )
-          .length,
+      companyName: row['company_name']?.toString() ?? '',
+      branchName: row['scope_label']?.toString() ?? '',
+      present: (row['present'] as num?)?.toInt() ?? 0,
+      absent: (row['absent'] as num?)?.toInt() ?? 0,
+      incomplete: (row['incomplete'] as num?)?.toInt() ?? 0,
       alertCount: (row['open_alerts'] as num?)?.toInt() ?? 0,
-      reviewCount: reviews.where((item) => item['status'] == 'open').length,
+      reviewCount: (row['review_count'] as num?)?.toInt() ?? 0,
       updatedAt:
           DateTime.tryParse(row['generated_at']?.toString() ?? '')?.toUtc() ??
           DateTime.now().toUtc(),
-      recent: punches.take(8).map((item) {
+      recent: recent.map((item) {
         final occurred = DateTime.tryParse(
           item['occurred_at']?.toString() ?? '',
         );
-        final hm = occurred == null
-            ? ''
-            : '${occurred.toUtc().hour.toString().padLeft(2, '0')}:${occurred.toUtc().minute.toString().padLeft(2, '0')}';
         return DashboardActivity(
-          employeeName: nameFor(item['employee_id']?.toString()),
+          employeeName: item['employee_name']?.toString() ?? '',
           label: item['action']?.toString() ?? '',
-          timeHm: hm,
+          timeHm: occurred == null ? '' : CairoTime.formatHm(occurred.toUtc()),
         );
       }).toList(),
     );

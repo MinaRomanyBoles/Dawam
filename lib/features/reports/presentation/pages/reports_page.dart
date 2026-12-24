@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../app/company_flow_coordinator.dart';
 import '../../../../core/design/aurora_widgets.dart';
 import '../../../../core/design/manager_nav.dart';
 import '../../../../core/l10n/l10n.dart';
@@ -24,6 +25,9 @@ class _ReportsPageState extends State<ReportsPage> {
   bool _loading = true;
   bool _refreshing = false;
   String? _refreshError;
+  final _from = TextEditingController();
+  final _to = TextEditingController();
+  final _status = TextEditingController();
 
   @override
   void initState() {
@@ -31,17 +35,73 @@ class _ReportsPageState extends State<ReportsPage> {
     _loadLast();
   }
 
+  @override
+  void dispose() {
+    _from.dispose();
+    _to.dispose();
+    _status.dispose();
+    super.dispose();
+  }
+
+  String _resultQuery(String runId) {
+    final params = <String, String>{
+      'runId': runId,
+      'kind': _filters.kind,
+      if (_filters.branchId != null) 'branchId': _filters.branchId!,
+      if (_filters.departmentId != null) 'departmentId': _filters.departmentId!,
+      if (_filters.employeeId != null) 'employeeId': _filters.employeeId!,
+      if (_filters.from != null) 'from': _filters.from!,
+      if (_filters.to != null) 'to': _filters.to!,
+      if (_filters.status != null) 'status': _filters.status!,
+    };
+    return params.entries
+        .map((entry) => '${entry.key}=${Uri.encodeQueryComponent(entry.value)}')
+        .join('&');
+  }
+
+  void _applyFieldFilters() {
+    _filters = ReportFilters(
+      kind: _filters.kind,
+      branchId: _filters.branchId,
+      departmentId: _filters.departmentId,
+      employeeId: _filters.employeeId,
+      from: _from.text.trim().isEmpty ? null : _from.text.trim(),
+      to: _to.text.trim().isEmpty ? null : _to.text.trim(),
+      status: _status.text.trim().isEmpty ? null : _status.text.trim(),
+    );
+  }
+
   Future<void> _loadLast() async {
+    final coordinator = context.read<CompanyFlowCoordinator>();
+    final started = coordinator.generation;
     try {
       final last = await context.read<ReportRepository>().readLast(
         widget.companyId,
         _filters,
       );
+      if (!mounted ||
+          coordinator.acceptIfCurrent(
+                companyId: widget.companyId,
+                startedGeneration: started,
+                value: true,
+              ) ==
+              null) {
+        return;
+      }
       setState(() {
         _last = last;
         _loading = false;
       });
     } catch (error) {
+      if (!mounted) return;
+      if (coordinator.acceptIfCurrent(
+            companyId: widget.companyId,
+            startedGeneration: started,
+            value: true,
+          ) ==
+          null) {
+        return;
+      }
       setState(() {
         _error = error;
         _loading = false;
@@ -50,6 +110,9 @@ class _ReportsPageState extends State<ReportsPage> {
   }
 
   Future<void> _refresh() async {
+    _applyFieldFilters();
+    final coordinator = context.read<CompanyFlowCoordinator>();
+    final started = coordinator.generation;
     setState(() {
       _refreshing = true;
       _refreshError = null;
@@ -59,11 +122,26 @@ class _ReportsPageState extends State<ReportsPage> {
         widget.companyId,
         _filters,
       );
-      setState(() => _last = run);
-      if (mounted) {
-        context.go('/manager/${widget.companyId}/reports/result');
-      }
+      final accepted = coordinator.acceptIfCurrent(
+        companyId: widget.companyId,
+        startedGeneration: started,
+        value: run,
+      );
+      if (!mounted || accepted == null) return;
+      setState(() => _last = accepted);
+      context.go(
+        '/manager/${widget.companyId}/reports/result?${_resultQuery(accepted.id)}',
+      );
     } catch (error) {
+      if (!mounted) return;
+      if (coordinator.acceptIfCurrent(
+            companyId: widget.companyId,
+            startedGeneration: started,
+            value: true,
+          ) ==
+          null) {
+        return;
+      }
       setState(() => _refreshError = context.l10n.refreshFailedKeepLast);
     } finally {
       if (mounted) setState(() => _refreshing = false);
@@ -104,8 +182,17 @@ class _ReportsPageState extends State<ReportsPage> {
                         ),
                         selected: _filters.kind == kind,
                         onSelected: (_) {
+                          _applyFieldFilters();
                           setState(() {
-                            _filters = ReportFilters(kind: kind);
+                            _filters = ReportFilters(
+                              kind: kind,
+                              branchId: _filters.branchId,
+                              departmentId: _filters.departmentId,
+                              employeeId: _filters.employeeId,
+                              from: _filters.from,
+                              to: _filters.to,
+                              status: _filters.status,
+                            );
                             _loading = true;
                           });
                           _loadLast();
@@ -113,6 +200,12 @@ class _ReportsPageState extends State<ReportsPage> {
                       ),
                   ],
                 ),
+                const SizedBox(height: 12),
+                AuroraField(label: l10n.fromDate, controller: _from, ltr: true),
+                const SizedBox(height: 8),
+                AuroraField(label: l10n.toDate, controller: _to, ltr: true),
+                const SizedBox(height: 8),
+                AuroraField(label: l10n.daily, controller: _status, ltr: true),
                 const SizedBox(height: 12),
                 if (_last == null)
                   SystemStateView(
@@ -126,9 +219,12 @@ class _ReportsPageState extends State<ReportsPage> {
                     l10n.lastComputed(CairoTime.formatHm(_last!.calculatedAt)),
                   ),
                   TextButton(
-                    onPressed: () => context.go(
-                      '/manager/${widget.companyId}/reports/result',
-                    ),
+                    onPressed: () {
+                      _applyFieldFilters();
+                      context.go(
+                        '/manager/${widget.companyId}/reports/result?${_resultQuery(_last!.id)}',
+                      );
+                    },
                     child: Text(l10n.reportResults),
                   ),
                 ],

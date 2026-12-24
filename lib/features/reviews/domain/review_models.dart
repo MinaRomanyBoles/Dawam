@@ -15,6 +15,8 @@ class ReviewDetail {
     this.shiftId,
     this.employeeId,
     this.kind = 'missing_out',
+    this.targetAction = 'OUT',
+    this.occurredAtUtc,
   });
 
   final String id;
@@ -32,6 +34,8 @@ class ReviewDetail {
   final String? shiftId;
   final String? employeeId;
   final String kind;
+  final String targetAction;
+  final DateTime? occurredAtUtc;
 }
 
 class MonthSummary {

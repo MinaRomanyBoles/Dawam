@@ -278,8 +278,17 @@ GoRouter createRouter({
       ),
       GoRoute(
         path: '/manager/:companyId/reports/result',
-        builder: (context, state) =>
-            ReportResultsPage(companyId: state.pathParameters['companyId']!),
+        builder: (context, state) => ReportResultsPage(
+          companyId: state.pathParameters['companyId']!,
+          runId: state.uri.queryParameters['runId'],
+          kind: state.uri.queryParameters['kind'] ?? 'summary',
+          branchId: state.uri.queryParameters['branchId'],
+          departmentId: state.uri.queryParameters['departmentId'],
+          employeeId: state.uri.queryParameters['employeeId'],
+          from: state.uri.queryParameters['from'],
+          to: state.uri.queryParameters['to'],
+          status: state.uri.queryParameters['status'],
+        ),
       ),
       GoRoute(
         path: '/manager/:companyId/periods',
@@ -291,6 +300,7 @@ GoRouter createRouter({
         builder: (context, state) => ReviewClosurePage(
           companyId: state.pathParameters['companyId']!,
           branchId: state.uri.queryParameters['branchId'] ?? '',
+          month: state.uri.queryParameters['month'] ?? '',
         ),
       ),
       GoRoute(

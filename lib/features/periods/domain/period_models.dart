@@ -6,6 +6,7 @@ class PeriodCheck {
     required this.blockers,
     required this.ready,
     required this.closedMonths,
+    this.previewVersion,
   });
 
   final String branchId;
@@ -14,6 +15,7 @@ class PeriodCheck {
   final List<String> blockers;
   final bool ready;
   final List<ClosedMonthSummary> closedMonths;
+  final int? previewVersion;
 }
 
 class ClosedMonthSummary {
@@ -24,6 +26,8 @@ class ClosedMonthSummary {
     required this.closedBy,
     required this.employeeCount,
     required this.punchCount,
+    this.closureId,
+    this.revision,
   });
 
   final String branchId;
@@ -32,4 +36,6 @@ class ClosedMonthSummary {
   final String closedBy;
   final int employeeCount;
   final int punchCount;
+  final String? closureId;
+  final int? revision;
 }

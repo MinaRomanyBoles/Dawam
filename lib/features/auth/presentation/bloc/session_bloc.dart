@@ -52,6 +52,7 @@ class SessionBloc extends Bloc<SessionEvent, SessionState> {
 
   final AuthRepository _auth;
   final BiometricGateway _biometrics;
+  String? _handledLink;
 
   Future<void> _onStarted(
     SessionStarted event,
@@ -74,7 +75,8 @@ class SessionBloc extends Bloc<SessionEvent, SessionState> {
         );
         return;
       }
-      emit(SessionState(status: AuthStatus.authenticated, identity: user));
+      // A restored process must unlock before manager data is shown.
+      emit(SessionState(status: AuthStatus.locked, identity: user));
     } catch (error) {
       emit(
         SessionState(
@@ -148,6 +150,28 @@ class SessionBloc extends Bloc<SessionEvent, SessionState> {
     if (uri.host != 'auth') {
       return;
     }
+    final key = uri.toString();
+    if (_handledLink == key) {
+      return;
+    }
+    final hasProof =
+        uri.queryParameters.containsKey('code') ||
+        uri.queryParameters.containsKey('access_token') ||
+        uri.fragment.contains('access_token') ||
+        uri.fragment.contains('code=');
+    if (!hasProof) {
+      emit(
+        state.copyWith(
+          busy: false,
+          errorMessage: 'invalid_auth_link',
+          status: state.identity == null
+              ? AuthStatus.unauthenticated
+              : state.status,
+        ),
+      );
+      return;
+    }
+    _handledLink = key;
     emit(state.copyWith(busy: true, errorMessage: null));
     try {
       if (uri.path.startsWith('/callback')) {

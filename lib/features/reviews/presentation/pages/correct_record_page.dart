@@ -238,7 +238,9 @@ class _CorrectRecordPageState extends State<CorrectRecordPage> {
               ],
               const SizedBox(height: 12),
               AuroraField(
-                label: l10n.newExitTime,
+                label: detail.kind == 'missing_in'
+                    ? l10n.newEntryTime
+                    : l10n.newExitTime,
                 controller: _exit,
                 ltr: true,
                 onChanged: (_) => setState(() => _offset = null),

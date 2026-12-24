@@ -42,6 +42,17 @@ class SupabaseBranchSessionRepository implements BranchSessionRepository {
       }
     }
     final branch = branches.isEmpty ? <String, dynamic>{} : branches.first;
+    Map<String, dynamic> current = const {};
+    try {
+      current = _rpc.asMap(
+        await _rpc.rpc('current_qr', {
+          'p_company_id': companyId,
+          'p_branch_id': branchId,
+        }),
+      );
+    } catch (_) {
+      current = const {};
+    }
     final stateName = session == null
         ? 'inactive'
         : session['state'] == 'stopped'
@@ -64,6 +75,10 @@ class SupabaseBranchSessionRepository implements BranchSessionRepository {
         session?['created_at']?.toString() ?? '',
       )?.toUtc(),
       qrPayload: _qrPayloads['$companyId:$branchId'],
+      qrIssued: current['issued'] == true,
+      qrIssuedAt: DateTime.tryParse(
+        current['issued_at']?.toString() ?? '',
+      )?.toUtc(),
     );
   }
 
@@ -90,8 +105,21 @@ class SupabaseBranchSessionRepository implements BranchSessionRepository {
   }
 
   @override
-  Future<String> rotateQr(String companyId, String branchId) async {
-    final data = await _rpc.rpc('rotate_qr', {
+  Future<String> issueQr(String companyId, String branchId) {
+    return _storeToken(companyId, branchId, 'issue_qr');
+  }
+
+  @override
+  Future<String> rotateQr(String companyId, String branchId) {
+    return _storeToken(companyId, branchId, 'rotate_qr');
+  }
+
+  Future<String> _storeToken(
+    String companyId,
+    String branchId,
+    String rpcName,
+  ) async {
+    final data = await _rpc.rpc(rpcName, {
       'p_company_id': companyId,
       'p_branch_id': branchId,
     });

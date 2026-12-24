@@ -98,21 +98,23 @@ class _ManagerSignInPageState extends State<ManagerSignInPage> {
       footer: Column(
         children: [
           PrimaryButton(label: l10n.signIn, busy: _busy, onPressed: _submit),
-          const SizedBox(height: 12),
-          SecondaryButton(
-            label: l10n.continueGoogle,
-            onPressed: () async {
-              try {
-                await context.read<AuthRepository>().signInWithGoogle();
-              } on AppFailure catch (failure) {
-                setState(
-                  () => _error = failure.kind == FailureKind.config
-                      ? l10n.configMissing
-                      : l10n.genericAuthError,
-                );
-              }
-            },
-          ),
+          if (const bool.fromEnvironment('GOOGLE_AUTH_ENABLED')) ...[
+            const SizedBox(height: 12),
+            SecondaryButton(
+              label: l10n.continueGoogle,
+              onPressed: () async {
+                try {
+                  await context.read<AuthRepository>().signInWithGoogle();
+                } on AppFailure catch (failure) {
+                  setState(
+                    () => _error = failure.kind == FailureKind.config
+                        ? l10n.configMissing
+                        : l10n.genericAuthError,
+                  );
+                }
+              },
+            ),
+          ],
           TextButton(
             onPressed: () => context.go('/auth/register'),
             child: Text('${l10n.noAccount} ${l10n.createManagerAccount}'),

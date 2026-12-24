@@ -10,6 +10,8 @@ class BranchSessionSnapshot {
     required this.requiresLocation,
     this.startedAt,
     this.qrPayload,
+    this.qrIssued = false,
+    this.qrIssuedAt,
   });
 
   final String branchId;
@@ -20,6 +22,8 @@ class BranchSessionSnapshot {
   final bool requiresLocation;
   final DateTime? startedAt;
   final String? qrPayload;
+  final bool qrIssued;
+  final DateTime? qrIssuedAt;
 
   bool get blocksCheckout => state == BranchSessionState.paused;
 }

@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/design/aurora_widgets.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/network/app_failure.dart';
+import '../../domain/period_models.dart';
 import '../../domain/period_repository.dart';
 
 class ReviewClosurePage extends StatefulWidget {
@@ -12,10 +13,12 @@ class ReviewClosurePage extends StatefulWidget {
     super.key,
     required this.companyId,
     required this.branchId,
+    required this.month,
   });
 
   final String companyId;
   final String branchId;
+  final String month;
 
   @override
   State<ReviewClosurePage> createState() => _ReviewClosurePageState();
@@ -24,10 +27,32 @@ class ReviewClosurePage extends StatefulWidget {
 class _ReviewClosurePageState extends State<ReviewClosurePage> {
   bool _busy = false;
   String? _error;
+  PeriodCheck? _check;
 
-  String get _month {
-    final now = DateTime.now();
-    return '${now.year}-${now.month.toString().padLeft(2, '0')}';
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final checks = await context.read<PeriodRepository>().check(
+        widget.companyId,
+        widget.month,
+      );
+      PeriodCheck? match;
+      for (final item in checks) {
+        if (item.branchId == widget.branchId) {
+          match = item;
+          break;
+        }
+      }
+      if (!mounted) return;
+      setState(() => _check = match);
+    } catch (error) {
+      if (mounted) setState(() => _error = error.toString());
+    }
   }
 
   Future<void> _close() async {
@@ -36,11 +61,11 @@ class _ReviewClosurePageState extends State<ReviewClosurePage> {
       await context.read<PeriodRepository>().close(
         companyId: widget.companyId,
         branchId: widget.branchId,
-        month: _month,
+        month: widget.month,
       );
       if (mounted) {
         context.go(
-          '/manager/${widget.companyId}/periods/closed?branchId=${widget.branchId}&month=$_month',
+          '/manager/${widget.companyId}/periods/closed?branchId=${widget.branchId}&month=${widget.month}',
         );
       }
     } on AppFailure catch (failure) {
@@ -53,6 +78,7 @@ class _ReviewClosurePageState extends State<ReviewClosurePage> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final check = _check;
     return AuroraScaffold(
       header: AuroraHeader(
         title: l10n.reviewClosure,
@@ -64,10 +90,12 @@ class _ReviewClosurePageState extends State<ReviewClosurePage> {
             l10n.checklistTitle,
             style: Theme.of(context).textTheme.titleMedium,
           ),
-          Text(l10n.shiftsComplete),
-          Text(l10n.noMissingExits),
-          Text(l10n.lateDecisionsResolved),
-          Text(l10n.noOpenPeriods),
+          if (check == null)
+            Text(l10n.loading)
+          else if (check.ready)
+            Text(l10n.shiftsComplete)
+          else
+            for (final blocker in check.blockers) Text(blocker),
           if (_error != null) Text(_error!),
         ],
       ),
@@ -76,7 +104,7 @@ class _ReviewClosurePageState extends State<ReviewClosurePage> {
           PrimaryButton(
             label: l10n.confirmMonthClosure,
             busy: _busy,
-            onPressed: _close,
+            onPressed: check?.ready == true ? _close : null,
           ),
           TextButton(
             onPressed: () => context.go('/manager/${widget.companyId}/periods'),

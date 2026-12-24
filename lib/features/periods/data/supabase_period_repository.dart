@@ -1,5 +1,7 @@
+import '../../../core/network/app_failure.dart';
 import '../../../core/network/rpc_client.dart';
 import '../../../core/network/supabase_gateway.dart';
+import '../../../core/time/cairo_time.dart';
 import '../domain/period_models.dart';
 import '../domain/period_repository.dart';
 
@@ -8,9 +10,21 @@ class SupabasePeriodRepository implements PeriodRepository {
 
   final RpcClient _rpc;
 
+  String monthStart(String month) {
+    final value = month.trim();
+    if (RegExp(r'^\d{4}-\d{2}$').hasMatch(value)) {
+      return '$value-01';
+    }
+    if (RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(value)) {
+      return '${value.substring(0, 7)}-01';
+    }
+    final cairo = CairoTime.formatDate(DateTime.now().toUtc());
+    return '${cairo.substring(0, 7)}-01';
+  }
+
   @override
   Future<List<PeriodCheck>> check(String companyId, String month) async {
-    final monthStart = '$month-01';
+    final start = monthStart(month);
     final branches = await _rpc.select('branches', companyId: companyId);
     final periods = await _rpc.select('branch_periods', companyId: companyId);
     final closures = await _rpc.select('closures', companyId: companyId);
@@ -20,30 +34,44 @@ class SupabasePeriodRepository implements PeriodRepository {
         await _rpc.rpc('check_close', {
           'p_company_id': companyId,
           'p_branch_id': branch['id'],
-          'p_month_start': monthStart,
+          'p_month_start': start,
         }),
       );
+      if (chk['ok'] is! bool) {
+        throw const AppFailure(
+          FailureKind.server,
+          'Close check did not return a verdict.',
+          code: 'close_check_invalid',
+        );
+      }
       final closed = <ClosedMonthSummary>[];
       for (final period in periods) {
         if (period['branch_id'].toString() != branch['id'].toString()) {
           continue;
         }
+        if (period['month_start']?.toString().substring(0, 7) !=
+            start.substring(0, 7)) {
+          continue;
+        }
         for (final closure in closures) {
           if (closure['period_id'].toString() == period['id'].toString() &&
               closure['reopened_at'] == null) {
+            final closedAt = DateTime.tryParse(
+              closure['closed_at']?.toString() ?? '',
+            )?.toUtc();
+            if (closedAt == null) {
+              continue;
+            }
             closed.add(
               ClosedMonthSummary(
                 branchId: branch['id'].toString(),
-                monthLabel:
-                    period['month_start']?.toString().substring(0, 7) ?? month,
-                closedAt:
-                    DateTime.tryParse(
-                      closure['closed_at']?.toString() ?? '',
-                    )?.toUtc() ??
-                    DateTime.now().toUtc(),
+                monthLabel: start.substring(0, 7),
+                closedAt: closedAt,
                 closedBy: closure['closed_by']?.toString() ?? '',
-                employeeCount: 0,
-                punchCount: 0,
+                employeeCount: _snapshotCount(closure, 'employees'),
+                punchCount: _snapshotCount(closure, 'punches'),
+                closureId: closure['id']?.toString(),
+                revision: (closure['revision'] as num?)?.toInt(),
               ),
             );
           }
@@ -53,7 +81,7 @@ class SupabasePeriodRepository implements PeriodRepository {
         PeriodCheck(
           branchId: branch['id'].toString(),
           branchName: branch['name']?.toString() ?? '',
-          monthLabel: month,
+          monthLabel: start.substring(0, 7),
           blockers:
               (chk['blockers'] as List?)
                   ?.map((item) => item.toString())
@@ -61,10 +89,19 @@ class SupabasePeriodRepository implements PeriodRepository {
               const [],
           ready: chk['ok'] == true,
           closedMonths: closed,
+          previewVersion: (chk['source_version'] as num?)?.toInt(),
         ),
       );
     }
     return results;
+  }
+
+  int _snapshotCount(Map<String, dynamic> closure, String key) {
+    final snapshot = closure['snapshot'];
+    if (snapshot is Map && snapshot[key] is num) {
+      return (snapshot[key] as num).toInt();
+    }
+    return 0;
   }
 
   @override
@@ -73,24 +110,59 @@ class SupabasePeriodRepository implements PeriodRepository {
     required String branchId,
     required String month,
   }) async {
-    final monthStart = '$month-01';
-    await _rpc.rpc('check_close', {
-      'p_company_id': companyId,
-      'p_branch_id': branchId,
-      'p_month_start': monthStart,
-    });
-    final periods = await _rpc.selectEq('branch_periods', {
-      'company_id': companyId,
-      'branch_id': branchId,
-      'month_start': monthStart,
-    });
-    final version = periods.isEmpty ? null : periods.first['source_version'];
-    await _rpc.rpc('close_month', {
-      'p_company_id': companyId,
-      'p_branch_id': branchId,
-      'p_month_start': monthStart,
-      'p_expected_version': version,
-    });
+    final start = monthStart(month);
+    final preview = _rpc.asMap(
+      await _rpc.rpc('check_close', {
+        'p_company_id': companyId,
+        'p_branch_id': branchId,
+        'p_month_start': start,
+      }),
+    );
+    if (preview['ok'] != true) {
+      throw AppFailure(
+        FailureKind.conflict,
+        'Month close was refused.',
+        code: 'close_blocked',
+      );
+    }
+    final version = preview['source_version'];
+    if (version == null) {
+      throw const AppFailure(
+        FailureKind.server,
+        'Period preview is missing.',
+        code: 'period_missing',
+      );
+    }
+    final closed = _rpc.asMap(
+      await _rpc.rpc('close_month', {
+        'p_company_id': companyId,
+        'p_branch_id': branchId,
+        'p_month_start': start,
+        'p_expected_version': version,
+      }),
+    );
+    if (closed['ok'] != true ||
+        closed['closure_id'] == null ||
+        closed['revision'] == null) {
+      throw const AppFailure(
+        FailureKind.conflict,
+        'Month close was refused.',
+        code: 'close_refused',
+      );
+    }
+    final record = await closedRecord(
+      companyId: companyId,
+      branchId: branchId,
+      month: start.substring(0, 7),
+    );
+    if (record.closureId != closed['closure_id'].toString() ||
+        record.revision != (closed['revision'] as num).toInt()) {
+      throw const AppFailure(
+        FailureKind.server,
+        'Closed snapshot did not match the committed revision.',
+        code: 'close_mismatch',
+      );
+    }
   }
 
   @override
@@ -99,41 +171,56 @@ class SupabasePeriodRepository implements PeriodRepository {
     required String branchId,
     required String month,
   }) async {
-    final monthStart = '$month-01';
+    final start = monthStart(month);
     final periods = await _rpc.selectEq('branch_periods', {
       'company_id': companyId,
       'branch_id': branchId,
-      'month_start': monthStart,
+      'month_start': start,
     });
     if (periods.isEmpty) {
-      return ClosedMonthSummary(
-        branchId: branchId,
-        monthLabel: month,
-        closedAt: DateTime.now().toUtc(),
-        closedBy: '',
-        employeeCount: 0,
-        punchCount: 0,
+      throw const AppFailure(
+        FailureKind.server,
+        'Closed month was not found.',
+        code: 'closure_missing',
       );
     }
     final closures = await _rpc.selectEq('closures', {
       'company_id': companyId,
       'period_id': periods.first['id'],
     });
-    closures.sort(
-      (a, b) => ((b['revision'] as num?) ?? 0).compareTo(
-        (a['revision'] as num?) ?? 0,
-      ),
-    );
-    final closure = closures.isEmpty ? <String, dynamic>{} : closures.first;
+    final active = closures.where((row) => row['reopened_at'] == null).toList()
+      ..sort(
+        (a, b) => ((b['revision'] as num?) ?? 0).compareTo(
+          (a['revision'] as num?) ?? 0,
+        ),
+      );
+    if (active.isEmpty) {
+      throw const AppFailure(
+        FailureKind.server,
+        'No active closure revision.',
+        code: 'closure_inactive',
+      );
+    }
+    final closure = active.first;
+    final closedAt = DateTime.tryParse(
+      closure['closed_at']?.toString() ?? '',
+    )?.toUtc();
+    if (closedAt == null || closure['id'] == null) {
+      throw const AppFailure(
+        FailureKind.server,
+        'Closure record is incomplete.',
+        code: 'closure_incomplete',
+      );
+    }
     return ClosedMonthSummary(
       branchId: branchId,
-      monthLabel: month,
-      closedAt:
-          DateTime.tryParse(closure['closed_at']?.toString() ?? '')?.toUtc() ??
-          DateTime.now().toUtc(),
+      monthLabel: start.substring(0, 7),
+      closedAt: closedAt,
       closedBy: closure['closed_by']?.toString() ?? '',
-      employeeCount: 0,
-      punchCount: 0,
+      employeeCount: _snapshotCount(closure, 'employees'),
+      punchCount: _snapshotCount(closure, 'punches'),
+      closureId: closure['id'].toString(),
+      revision: (closure['revision'] as num?)?.toInt(),
     );
   }
 
@@ -144,23 +231,47 @@ class SupabasePeriodRepository implements PeriodRepository {
     required String month,
     required String reason,
   }) async {
+    if (reason.trim().isEmpty) {
+      throw const AppFailure(
+        FailureKind.validation,
+        'A reopen reason is required.',
+        code: 'reason_required',
+      );
+    }
+    final start = monthStart(month);
     final periods = await _rpc.selectEq('branch_periods', {
       'company_id': companyId,
       'branch_id': branchId,
-      'month_start': '$month-01',
+      'month_start': start,
     });
+    if (periods.isEmpty) {
+      throw const AppFailure(
+        FailureKind.server,
+        'Period was not found.',
+        code: 'period_missing',
+      );
+    }
     final closures = await _rpc.selectEq('closures', {
       'company_id': companyId,
       'period_id': periods.first['id'],
     });
-    final open = closures.firstWhere(
-      (row) => row['reopened_at'] == null,
-      orElse: () => closures.first,
+    final active = closures.where((row) => row['reopened_at'] == null).toList();
+    if (active.isEmpty) {
+      throw const AppFailure(
+        FailureKind.conflict,
+        'No active closure can be reopened.',
+        code: 'closure_inactive',
+      );
+    }
+    active.sort(
+      (a, b) => ((b['revision'] as num?) ?? 0).compareTo(
+        (a['revision'] as num?) ?? 0,
+      ),
     );
     await _rpc.rpc('reopen_month', {
       'p_company_id': companyId,
-      'p_closure_id': open['id'],
-      'p_reason': reason,
+      'p_closure_id': active.first['id'],
+      'p_reason': reason.trim(),
     });
   }
 }

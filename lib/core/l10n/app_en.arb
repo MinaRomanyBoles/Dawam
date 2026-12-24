@@ -360,5 +360,13 @@
   "periodClosed": "This month is closed for the branch. Reopen it before correcting.",
   "locationStale": "The location reading is older than 60 seconds. Capture a fresh reading.",
   "distanceUnavailable": "Distance unavailable",
-  "locationDisabled": "Location services are turned off. Enable them and retry."
+  "locationDisabled": "Location services are turned off. Enable them and retry.",
+  "newPassword": "New password",
+  "newPasswordBody": "Choose a new password for this manager account.",
+  "confirmPassword": "Confirm password",
+  "savePassword": "Save new password",
+  "createQr": "Create branch QR",
+  "qrAlreadyIssued": "A branch QR is already issued",
+  "qrSecretHidden": "The previous secret cannot be shown again. Replace the code only after confirmation.",
+  "newEntryTime": "New entry time"
 }

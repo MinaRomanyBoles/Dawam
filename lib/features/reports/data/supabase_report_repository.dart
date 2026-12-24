@@ -1,5 +1,6 @@
 import 'package:uuid/uuid.dart';
 
+import '../../../core/network/app_failure.dart';
 import '../../../core/network/rpc_client.dart';
 import '../../../core/network/supabase_gateway.dart';
 import '../domain/report_models.dart';
@@ -11,12 +12,14 @@ class SupabaseReportRepository implements ReportRepository {
   final RpcClient _rpc;
   final Map<String, Map<String, dynamic>> _runFilters = {};
 
+  String _kind(String kind) => kind == 'movements' ? 'punches' : kind;
+
   @override
   Future<ReportRun?> readLast(String companyId, ReportFilters filters) async {
     final payload = _filters(filters);
     final data = await _rpc.rpc('read_last_report', {
       'p_company_id': companyId,
-      'p_report_type': filters.kind,
+      'p_report_type': _kind(filters.kind),
       'p_filters': payload,
     });
     final row = _rpc.asMap(data);
@@ -31,35 +34,51 @@ class SupabaseReportRepository implements ReportRepository {
     final payload = _filters(filters);
     final data = await _rpc.rpc('refresh_report', {
       'p_company_id': companyId,
-      'p_report_type': filters.kind,
+      'p_report_type': _kind(filters.kind),
       'p_filters': payload,
       'p_request_id': const Uuid().v4(),
     });
     final refreshed = _rpc.asMap(data);
-    if (refreshed['ok'] == false && refreshed['kept_previous'] == true) {
-      final previous = await readLast(companyId, filters);
-      if (previous != null) {
-        return previous;
-      }
+    if (refreshed['ok'] == false) {
+      throw const AppFailure(
+        FailureKind.server,
+        'Report refresh failed. The last successful result was kept.',
+        code: 'refresh_failed',
+      );
     }
     final runId = refreshed['run_id']?.toString();
     if (runId == null) {
-      final last = await readLast(companyId, filters);
-      if (last != null) {
-        return last;
-      }
-      throw StateError('Report refresh failed.');
+      throw const AppFailure(
+        FailureKind.server,
+        'Report refresh failed.',
+        code: 'refresh_failed',
+      );
     }
     return _loadRun(companyId, runId, payload, refreshed);
   }
 
   @override
-  Future<String> exportCsv(String companyId, String runId) async {
-    final filters = _runFilters[runId] ?? <String, dynamic>{};
+  Future<ReportRun?> readRun(
+    String companyId,
+    String runId,
+    ReportFilters filters,
+  ) {
+    return _loadRun(companyId, runId, _filters(filters), const {});
+  }
+
+  @override
+  Future<String> exportCsv(
+    String companyId,
+    String runId, {
+    ReportFilters? filters,
+  }) async {
+    final payload = filters == null
+        ? (_runFilters[runId] ?? <String, dynamic>{})
+        : _filters(filters);
     final data = await _rpc.rpc('export_csv', {
       'p_company_id': companyId,
       'p_run_id': runId,
-      'p_filters': filters,
+      'p_filters': payload,
     });
     return data.toString();
   }
@@ -71,20 +90,37 @@ class SupabaseReportRepository implements ReportRepository {
     Map<String, dynamic> meta,
   ) async {
     _runFilters[runId] = filters;
-    final rows = await _rpc.selectEq('report_rows', {
-      'company_id': companyId,
-      'run_id': runId,
-    });
+    final rows = <Map<String, dynamic>>[];
+    var offset = 0;
+    const pageSize = 500;
+    while (true) {
+      final page = _rpc.asList(
+        await _rpc.rpc('read_report_rows', {
+          'p_company_id': companyId,
+          'p_run_id': runId,
+          'p_offset': offset,
+          'p_limit': pageSize,
+        }),
+      );
+      rows.addAll(page);
+      if (page.length < pageSize) {
+        break;
+      }
+      offset += page.length;
+    }
     rows.sort(
       (a, b) =>
           ((a['row_no'] as num?) ?? 0).compareTo((b['row_no'] as num?) ?? 0),
     );
+    final calculated = DateTime.tryParse(
+      meta['calculated_at']?.toString() ?? '',
+    )?.toUtc();
     return ReportRun(
       id: runId,
       calculatedAt:
-          DateTime.tryParse(meta['calculated_at']?.toString() ?? '')?.toUtc() ??
-          DateTime.now().toUtc(),
+          calculated ?? DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
       stale: meta['stale'] == true,
+      filters: filters,
       rows: rows.map((item) {
         final payload = item['payload'] is Map
             ? Map<String, dynamic>.from(item['payload'] as Map)
@@ -95,13 +131,17 @@ class SupabaseReportRepository implements ReportRepository {
               payload['employee_name']?.toString() ??
               '',
           employeeCode: payload['employee_code']?.toString() ?? '',
-          recorded: payload['recorded']?.toString() ?? '',
+          recorded:
+              payload['recorded']?.toString() ??
+              payload['occurred_at']?.toString() ??
+              '',
           late: payload['late']?.toString() ?? '',
           gaps: payload['gap']?.toString() ?? payload['gaps']?.toString() ?? '',
           shortfall: payload['shortfall']?.toString() ?? '',
           overtime:
               payload['after_shift']?.toString() ??
               payload['overtime']?.toString() ??
+              payload['action']?.toString() ??
               '',
         );
       }).toList(),
@@ -112,8 +152,8 @@ class SupabaseReportRepository implements ReportRepository {
     'branch_id': ?filters.branchId,
     'department_id': ?filters.departmentId,
     'employee_id': ?filters.employeeId,
-    'period': ?filters.period,
+    'from': ?filters.from,
+    'to': ?filters.to,
     'status': ?filters.status,
-    'kind': filters.kind,
   };
 }

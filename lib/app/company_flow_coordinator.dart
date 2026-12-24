@@ -32,7 +32,10 @@ class CompanyFlowCoordinator {
     required int startedGeneration,
     required T value,
   }) {
-    if (_companyId != companyId || _generation != startedGeneration) {
+    if (_generation != startedGeneration) {
+      return null;
+    }
+    if (_companyId != null && _companyId != companyId) {
       return null;
     }
     return value;

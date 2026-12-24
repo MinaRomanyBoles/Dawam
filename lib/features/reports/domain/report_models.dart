@@ -4,16 +4,22 @@ class ReportFilters {
     this.departmentId,
     this.employeeId,
     this.period,
+    this.from,
+    this.to,
     this.status,
     this.kind = 'summary',
+    this.runId,
   });
 
   final String? branchId;
   final String? departmentId;
   final String? employeeId;
   final String? period;
+  final String? from;
+  final String? to;
   final String? status;
   final String kind;
+  final String? runId;
 }
 
 class ReportRun {
@@ -22,12 +28,14 @@ class ReportRun {
     required this.calculatedAt,
     required this.stale,
     required this.rows,
+    this.filters = const {},
   });
 
   final String id;
   final DateTime calculatedAt;
   final bool stale;
   final List<ReportRow> rows;
+  final Map<String, dynamic> filters;
 }
 
 class ReportRow {

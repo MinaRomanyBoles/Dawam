@@ -1,7 +1,11 @@
 import 'review_models.dart';
 
 abstract class ReviewRepository {
-  Future<MonthSummary> monthSummary(String companyId, String employeeId);
+  Future<MonthSummary> monthSummary(
+    String companyId,
+    String employeeId, {
+    String? month,
+  });
   Future<ReviewDetail> load(String companyId, String reviewId);
   Future<DateTime> amend({
     required String companyId,

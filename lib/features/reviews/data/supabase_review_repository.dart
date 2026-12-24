@@ -1,3 +1,5 @@
+import 'package:uuid/uuid.dart';
+
 import '../../../core/network/app_failure.dart';
 import '../../../core/network/rpc_client.dart';
 import '../../../core/network/supabase_gateway.dart';
@@ -12,27 +14,65 @@ class SupabaseReviewRepository implements ReviewRepository {
   final RpcClient _rpc;
 
   @override
-  Future<MonthSummary> monthSummary(String companyId, String employeeId) async {
-    final days = await _rpc.selectEq('operational_days', {
-      'company_id': companyId,
-      'employee_id': employeeId,
-    });
-    var recorded = 0;
-    var late = 0;
-    var present = 0;
-    for (final day in days) {
-      final recordedUs = (day['recorded'] as num?)?.toInt() ?? 0;
-      recorded += recordedUs ~/ 60000000;
-      late += ((day['late'] as num?)?.toInt() ?? 0) ~/ 60000000;
-      if (recordedUs > 0) {
-        present += 1;
-      }
-    }
-    return MonthSummary(
-      recordedMinutes: recorded,
-      presentDays: present,
-      lateMinutes: late,
+  Future<MonthSummary> monthSummary(
+    String companyId,
+    String employeeId, {
+    String? month,
+  }) async {
+    final label =
+        month ?? CairoTime.formatDate(DateTime.now().toUtc()).substring(0, 7);
+    final row = _rpc.asMap(
+      await _rpc.rpc('read_month_summary', {
+        'p_company_id': companyId,
+        'p_employee_id': employeeId,
+        'p_month': label,
+      }),
     );
+    return MonthSummary(
+      recordedMinutes: (row['recorded_minutes'] as num?)?.toInt() ?? 0,
+      presentDays: (row['present_days'] as num?)?.toInt() ?? 0,
+      lateMinutes: (row['late_minutes'] as num?)?.toInt() ?? 0,
+    );
+  }
+
+  String? _sourcePunchId(String? sourceKey) {
+    if (sourceKey == null || !sourceKey.contains(':')) {
+      return null;
+    }
+    return sourceKey.split(':').last;
+  }
+
+  Future<Map<String, dynamic>?> _effectivePunch(
+    String companyId,
+    String punchId,
+  ) async {
+    final punches = await _rpc.selectEq('punches', {
+      'company_id': companyId,
+      'id': punchId,
+    });
+    if (punches.isEmpty) {
+      return null;
+    }
+    final punch = Map<String, dynamic>.from(punches.first);
+    final revisions = await _rpc.selectEq('punch_revisions', {
+      'company_id': companyId,
+      'punch_id': punchId,
+    });
+    revisions.sort(
+      (a, b) => ((b['revision'] as num?) ?? 0).compareTo(
+        (a['revision'] as num?) ?? 0,
+      ),
+    );
+    if (revisions.isNotEmpty && revisions.first['voided'] == true) {
+      return null;
+    }
+    if (revisions.isNotEmpty) {
+      punch['action'] = revisions.first['effective_action'] ?? punch['action'];
+      punch['occurred_at'] =
+          revisions.first['occurred_at'] ?? punch['occurred_at'];
+      punch['version'] = revisions.first['revision'] ?? punch['version'];
+    }
+    return punch;
   }
 
   @override
@@ -55,10 +95,16 @@ class SupabaseReviewRepository implements ReviewRepository {
       'id': shift['employee_id'],
     });
     final employee = employees.isEmpty ? <String, dynamic>{} : employees.first;
+    final kind = review['kind']?.toString() ?? 'missing_out';
+    final boundId = _sourcePunchId(review['source_key']?.toString());
+    final bound = boundId == null
+        ? null
+        : await _effectivePunch(companyId, boundId);
     final punches = await _rpc.selectEq('punches', {
       'company_id': companyId,
       'shift_id': review['shift_id'],
     });
+
     String hm(dynamic value) {
       final parsed = DateTime.tryParse(value?.toString() ?? '');
       if (parsed == null) {
@@ -67,16 +113,80 @@ class SupabaseReviewRepository implements ReviewRepository {
       return CairoTime.formatHm(parsed.toUtc());
     }
 
-    Map<String, dynamic>? inn;
-    Map<String, dynamic>? out;
+    final effective = <Map<String, dynamic>>[];
     for (final punch in punches) {
-      if (punch['action'] == 'IN') {
-        inn = punch;
-      }
-      if (punch['action'] == 'OUT') {
-        out = punch;
+      final row = await _effectivePunch(companyId, punch['id'].toString());
+      if (row != null) {
+        effective.add(row);
       }
     }
+    effective.sort((a, b) {
+      final at =
+          DateTime.tryParse(a['occurred_at']?.toString() ?? '') ??
+          DateTime.fromMillisecondsSinceEpoch(0, isUtc: true);
+      final bt =
+          DateTime.tryParse(b['occurred_at']?.toString() ?? '') ??
+          DateTime.fromMillisecondsSinceEpoch(0, isUtc: true);
+      final byTime = at.compareTo(bt);
+      if (byTime != 0) {
+        return byTime;
+      }
+      final aIn = a['action'] == 'IN' ? 0 : 1;
+      final bIn = b['action'] == 'IN' ? 0 : 1;
+      if (aIn != bIn) {
+        return aIn.compareTo(bIn);
+      }
+      return a['id'].toString().compareTo(b['id'].toString());
+    });
+
+    Map<String, dynamic>? inn;
+    Map<String, dynamic>? out;
+    Map<String, dynamic>? openInn;
+    for (final punch in effective) {
+      if (punch['action'] == 'IN') {
+        openInn = punch;
+      } else if (punch['action'] == 'OUT') {
+        if (bound != null &&
+            ((kind == 'missing_out' && openInn?['id'] == bound['id']) ||
+                (kind == 'missing_in' && punch['id'] == bound['id']))) {
+          inn = openInn;
+          out = punch;
+        } else if (bound == null) {
+          inn = openInn;
+          out = punch;
+        }
+        openInn = null;
+      }
+    }
+    if (kind == 'missing_out' && bound != null) {
+      inn = bound;
+      if (out == null || out['id'] == null || inn['id'] != bound['id']) {
+        out = null;
+        for (var i = 0; i < effective.length; i++) {
+          if (effective[i]['id'] == bound['id'] &&
+              i + 1 < effective.length &&
+              effective[i + 1]['action'] == 'OUT') {
+            out = effective[i + 1];
+          }
+        }
+      }
+    }
+    if (kind == 'missing_in' && bound != null) {
+      out = bound;
+      inn = null;
+      for (var i = 0; i < effective.length; i++) {
+        if (effective[i]['id'] == bound['id'] &&
+            i > 0 &&
+            effective[i - 1]['action'] == 'IN') {
+          inn = effective[i - 1];
+        }
+      }
+    }
+    if (bound == null && openInn != null && kind == 'missing_out') {
+      inn = openInn;
+      out = null;
+    }
+
     final workday =
         DateTime.tryParse(shift['workday']?.toString() ?? '') ??
         DateTime.utc(1970);
@@ -84,6 +194,11 @@ class SupabaseReviewRepository implements ReviewRepository {
       shift['starts_at']?.toString() ?? '',
     )?.toUtc();
     final ends = DateTime.tryParse(shift['ends_at']?.toString() ?? '')?.toUtc();
+    final targetAction = kind == 'missing_in' ? 'IN' : 'OUT';
+    final missingTarget = kind == 'missing_in' || kind == 'missing_out';
+    final target = missingTarget
+        ? (targetAction == 'IN' ? inn : out)
+        : bound ?? (targetAction == 'IN' ? inn : out);
     return ReviewDetail(
       id: reviewId,
       employeeName: employee['name']?.toString() ?? '',
@@ -91,7 +206,7 @@ class SupabaseReviewRepository implements ReviewRepository {
       shiftLabel: shift['workday']?.toString() ?? '',
       checkInHm: hm(inn?['occurred_at']),
       checkOutHm: out == null ? null : hm(out['occurred_at']),
-      version: (out?['version'] as num?)?.toInt() ?? 1,
+      version: (target?['version'] as num?)?.toInt() ?? 1,
       workday: DateTime.utc(workday.year, workday.month, workday.day),
       candidateLocalDates: CorrectionInstant.candidateLocalDates(
         workday: workday,
@@ -100,10 +215,19 @@ class SupabaseReviewRepository implements ReviewRepository {
       ),
       startsAtUtc: starts,
       endsAtUtc: ends,
-      punchId: out?['id']?.toString(),
+      punchId:
+          missingTarget &&
+              ((kind == 'missing_out' && out == null) ||
+                  (kind == 'missing_in' && inn == null))
+          ? null
+          : target?['id']?.toString(),
       shiftId: shift['id']?.toString(),
       employeeId: shift['employee_id']?.toString(),
-      kind: review['kind']?.toString() ?? 'missing_out',
+      kind: kind,
+      targetAction: targetAction,
+      occurredAtUtc: DateTime.tryParse(
+        target?['occurred_at']?.toString() ?? '',
+      )?.toUtc(),
     );
   }
 
@@ -129,10 +253,13 @@ class SupabaseReviewRepository implements ReviewRepository {
         await _rpc.rpc('manual_punch', {
           'p_company_id': companyId,
           'p_employee_id': detail.employeeId,
-          'p_action': 'OUT',
+          'p_action': detail.targetAction,
           'p_occurred_at': resolved.utcIso,
           'p_reason': reason,
           'p_shift_id': detail.shiftId,
+          'p_review_id': reviewId,
+          'p_request_id': const Uuid().v4(),
+          'p_expected_version': expectedVersion,
         });
       } else {
         await _rpc.rpc('amend_punch', {
@@ -141,7 +268,7 @@ class SupabaseReviewRepository implements ReviewRepository {
           'p_expected_version': expectedVersion == 0
               ? detail.version
               : expectedVersion,
-          'p_action': 'OUT',
+          'p_action': detail.targetAction,
           'p_occurred_at': resolved.utcIso,
           'p_voided': false,
           'p_reason': reason,
@@ -166,12 +293,14 @@ class SupabaseReviewRepository implements ReviewRepository {
       rethrow;
     }
     final saved = await load(companyId, reviewId);
-    final readHm = saved.checkOutHm;
-    if (readHm != resolved.cairoHm) {
+    final savedUtc = saved.occurredAtUtc;
+    if (savedUtc == null ||
+        savedUtc.toUtc().millisecondsSinceEpoch !=
+            resolved.utc.toUtc().millisecondsSinceEpoch) {
       throw const AppFailure(
         FailureKind.server,
-        'Saved time did not match Cairo read-back.',
-        code: 'cairo_readback_mismatch',
+        'Saved instant did not match the UTC read-back.',
+        code: 'utc_readback_mismatch',
       );
     }
     return resolved.utc;

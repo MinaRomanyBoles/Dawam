@@ -16,5 +16,6 @@ abstract class AuthRepository {
   Future<void> signInWithGoogle();
   Future<void> handleAuthCallback(Uri uri);
   Future<void> handleRecoveryCallback(Uri uri);
+  Future<void> updatePassword(String password);
   Future<void> signOut();
 }

@@ -230,55 +230,92 @@ class PunchBloc extends Bloc<PunchEvent, PunchState> {
         );
         return;
       }
-      emit(
-        state.copyWith(
-          challenge: prepared.challenge,
-          busy: false,
-          requiresQr: prepared.requiresQr,
-          requiresLocation: prepared.requiresLocation,
-          phase:
-              prepared.requiresQr &&
-                  (state.branchToken == null || state.branchToken!.isEmpty)
-              ? PunchPhase.needQr
-              : prepared.requiresLocation
-              ? PunchPhase.needLocation
-              : PunchPhase.verifying,
-        ),
-      );
-      if (!prepared.requiresQr && !prepared.requiresLocation) {
-        await _record(emit);
-      }
+      await _continueAfterPrepare(emit, prepared);
     } on AppFailure catch (failure) {
+      if (failure.code == 'qr_required') {
+        emit(
+          state.copyWith(
+            busy: false,
+            phase: PunchPhase.needQr,
+            requiresQr: true,
+            message: failure.code,
+          ),
+        );
+        return;
+      }
       emit(
         state.copyWith(
           busy: false,
           phase: failure.isUnknownOutcome
               ? PunchPhase.unknown
               : PunchPhase.error,
-          message: failure.message,
+          message: failure.code ?? failure.message,
           clearSecrets: failure.isUnknownOutcome,
         ),
       );
     }
   }
 
-  Future<void> _onQr(PunchQrCaptured event, Emitter<PunchState> emit) async {
-    if (state.challenge == null) {
-      emit(state.copyWith(branchToken: event.token, phase: PunchPhase.editing));
+  Future<void> _continueAfterPrepare(
+    Emitter<PunchState> emit,
+    PreparePunchResult prepared,
+  ) async {
+    final tokenMissing =
+        state.branchToken == null || state.branchToken!.isEmpty;
+    emit(
+      state.copyWith(
+        challenge: prepared.challenge,
+        busy: false,
+        requiresQr: prepared.requiresQr,
+        requiresLocation: prepared.requiresLocation,
+        phase: prepared.requiresQr && tokenMissing
+            ? PunchPhase.needQr
+            : prepared.requiresLocation && state.location == null
+            ? PunchPhase.needLocation
+            : PunchPhase.verifying,
+      ),
+    );
+    if (prepared.requiresQr && tokenMissing) {
       return;
     }
+    if (prepared.requiresLocation && state.location == null) {
+      return;
+    }
+    await _record(emit);
+  }
+
+  Future<void> _onQr(PunchQrCaptured event, Emitter<PunchState> emit) async {
     emit(state.copyWith(branchToken: event.token));
-    if (state.requiresLocation) {
+    if (state.challenge == null) {
+      if (state.employeeCode.isEmpty || state.pin.isEmpty) {
+        emit(state.copyWith(phase: PunchPhase.editing));
+        return;
+      }
+      await _onSubmit(
+        PunchSubmitted(employeeCode: state.employeeCode, pin: state.pin),
+        emit,
+      );
+      return;
+    }
+    if (state.requiresLocation && state.location == null) {
       emit(state.copyWith(phase: PunchPhase.needLocation));
       return;
     }
     await _record(emit);
   }
 
+  bool get _qrMissing =>
+      state.requiresQr &&
+      (state.branchToken == null || state.branchToken!.isEmpty);
+
   Future<void> _onLocation(
     PunchLocationConfirmed event,
     Emitter<PunchState> emit,
   ) async {
+    if (_qrMissing) {
+      emit(state.copyWith(busy: false, phase: PunchPhase.needQr));
+      return;
+    }
     emit(state.copyWith(busy: true, phase: PunchPhase.needLocation));
     try {
       final allowed = await _location.ensurePermission();
@@ -315,6 +352,10 @@ class PunchBloc extends Bloc<PunchEvent, PunchState> {
   Future<void> _record(Emitter<PunchState> emit) async {
     final challenge = state.challenge;
     final requestId = state.requestId;
+    if (_qrMissing) {
+      emit(state.copyWith(busy: false, phase: PunchPhase.needQr));
+      return;
+    }
     if (challenge == null || requestId == null) {
       emit(
         state.copyWith(phase: PunchPhase.error, message: 'missing_challenge'),
@@ -500,6 +541,11 @@ class PunchBloc extends Bloc<PunchEvent, PunchState> {
       if (location == null || age > 60) {
         location = await _location.readOnce();
       }
+    }
+    if (prepared.requiresQr &&
+        (state.branchToken == null || state.branchToken!.isEmpty)) {
+      emit(state.copyWith(busy: false, phase: PunchPhase.needQr));
+      return;
     }
     final challenge = prepared.challenge ?? state.challenge;
     if (challenge == null) {

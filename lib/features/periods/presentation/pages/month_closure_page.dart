@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/design/aurora_widgets.dart';
 import '../../../../core/l10n/l10n.dart';
+import '../../../../core/time/cairo_time.dart';
 import '../../domain/period_models.dart';
 import '../../domain/period_repository.dart';
 
@@ -25,8 +26,7 @@ class _MonthClosurePageState extends State<MonthClosurePage> {
   }
 
   String get _month {
-    final now = DateTime.now();
-    return '${now.year}-${now.month.toString().padLeft(2, '0')}';
+    return CairoTime.formatDate(DateTime.now().toUtc()).substring(0, 7);
   }
 
   @override
@@ -82,7 +82,7 @@ class _MonthClosurePageState extends State<MonthClosurePage> {
                         PrimaryButton(
                           label: l10n.reviewClosure,
                           onPressed: () => context.go(
-                            '/manager/${widget.companyId}/periods/review?branchId=${check.branchId}',
+                            '/manager/${widget.companyId}/periods/review?branchId=${check.branchId}&month=${check.monthLabel}',
                           ),
                         ),
                     ],

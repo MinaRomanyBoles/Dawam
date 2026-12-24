@@ -11,6 +11,9 @@ class PunchTransport {
       return true;
     }
     if (error is FunctionException) {
+      if (isUnknownOutcomeBody(error.details)) {
+        return true;
+      }
       if (isStructuredPunchBody(error.details)) {
         return false;
       }
@@ -27,11 +30,22 @@ class PunchTransport {
     if (map == null) {
       return false;
     }
+    if (map['unknown'] == true || map['error'] == 'unknown_outcome') {
+      return false;
+    }
     return map.containsKey('error') ||
         map.containsKey('ok') ||
         map.containsKey('accepted') ||
         map.containsKey('challenge') ||
         map.containsKey('reason');
+  }
+
+  static bool isUnknownOutcomeBody(Object? details) {
+    final map = asMap(details);
+    if (map == null) {
+      return false;
+    }
+    return map['unknown'] == true || map['error'] == 'unknown_outcome';
   }
 
   static Map<String, dynamic>? asMap(Object? details) {

@@ -103,6 +103,15 @@ class SupabaseAuthRepository with FailClosed implements AuthRepository {
   }
 
   @override
+  Future<void> updatePassword(String password) {
+    return closedAsync(() async {
+      await gateway.requireClient().auth.updateUser(
+        UserAttributes(password: password),
+      );
+    });
+  }
+
+  @override
   Future<void> signOut() {
     return closedAsync(() async {
       await gateway.requireClient().auth.signOut();

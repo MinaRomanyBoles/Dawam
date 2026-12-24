@@ -6,14 +6,34 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../app/company_flow_coordinator.dart';
 import '../../../../core/design/aurora_widgets.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../domain/report_models.dart';
 import '../../domain/report_repository.dart';
 
 class ReportResultsPage extends StatefulWidget {
-  const ReportResultsPage({super.key, required this.companyId});
+  const ReportResultsPage({
+    super.key,
+    required this.companyId,
+    this.runId,
+    this.kind = 'summary',
+    this.branchId,
+    this.departmentId,
+    this.employeeId,
+    this.from,
+    this.to,
+    this.status,
+  });
   final String companyId;
+  final String? runId;
+  final String kind;
+  final String? branchId;
+  final String? departmentId;
+  final String? employeeId;
+  final String? from;
+  final String? to;
+  final String? status;
 
   @override
   State<ReportResultsPage> createState() => _ReportResultsPageState();
@@ -24,6 +44,17 @@ class _ReportResultsPageState extends State<ReportResultsPage> {
   Object? _error;
   String? _exportMessage;
 
+  ReportFilters get _filters => ReportFilters(
+    kind: widget.kind,
+    branchId: widget.branchId,
+    departmentId: widget.departmentId,
+    employeeId: widget.employeeId,
+    from: widget.from,
+    to: widget.to,
+    status: widget.status,
+    runId: widget.runId,
+  );
+
   @override
   void initState() {
     super.initState();
@@ -31,13 +62,33 @@ class _ReportResultsPageState extends State<ReportResultsPage> {
   }
 
   Future<void> _load() async {
+    final coordinator = context.read<CompanyFlowCoordinator>();
+    final started = coordinator.generation;
     try {
-      final run = await context.read<ReportRepository>().readLast(
-        widget.companyId,
-        const ReportFilters(),
-      );
+      final repo = context.read<ReportRepository>();
+      final run = widget.runId == null
+          ? await repo.readLast(widget.companyId, _filters)
+          : await repo.readRun(widget.companyId, widget.runId!, _filters);
+      if (!mounted ||
+          coordinator.acceptIfCurrent(
+                companyId: widget.companyId,
+                startedGeneration: started,
+                value: true,
+              ) ==
+              null) {
+        return;
+      }
       setState(() => _run = run);
     } catch (error) {
+      if (!mounted) return;
+      if (coordinator.acceptIfCurrent(
+            companyId: widget.companyId,
+            startedGeneration: started,
+            value: true,
+          ) ==
+          null) {
+        return;
+      }
       setState(() => _error = error);
     }
   }
@@ -45,14 +96,35 @@ class _ReportResultsPageState extends State<ReportResultsPage> {
   Future<void> _export() async {
     final run = _run;
     if (run == null) return;
+    final coordinator = context.read<CompanyFlowCoordinator>();
+    final started = coordinator.generation;
     final csv = await context.read<ReportRepository>().exportCsv(
       widget.companyId,
       run.id,
+      filters: _filters,
     );
+    if (!mounted ||
+        coordinator.acceptIfCurrent(
+              companyId: widget.companyId,
+              startedGeneration: started,
+              value: csv,
+            ) ==
+            null) {
+      return;
+    }
     final path = await FilePicker.platform.saveFile(
       fileName: 'dawam-report.csv',
       bytes: Uint8List.fromList(utf8.encode(csv)),
     );
+    if (!mounted ||
+        coordinator.acceptIfCurrent(
+              companyId: widget.companyId,
+              startedGeneration: started,
+              value: true,
+            ) ==
+            null) {
+      return;
+    }
     setState(() {
       _exportMessage = path == null
           ? context.l10n.csvCancelled

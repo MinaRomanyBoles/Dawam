@@ -6,6 +6,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 import '../../../../core/design/aurora_widgets.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../domain/branch_session_repository.dart';
+import '../../domain/session_models.dart';
 
 class BranchQrPage extends StatefulWidget {
   const BranchQrPage({
@@ -22,8 +23,10 @@ class BranchQrPage extends StatefulWidget {
 }
 
 class _BranchQrPageState extends State<BranchQrPage> {
+  BranchSessionSnapshot? _session;
   String? _payload;
   String? _error;
+  bool _busy = false;
 
   @override
   void initState() {
@@ -33,15 +36,32 @@ class _BranchQrPageState extends State<BranchQrPage> {
 
   Future<void> _load() async {
     try {
-      final repository = context.read<BranchSessionRepository>();
-      final session = await repository.load(widget.companyId, widget.branchId);
-      var payload = session.qrPayload;
-      if (payload == null || payload.isEmpty) {
-        payload = await repository.rotateQr(widget.companyId, widget.branchId);
-      }
-      setState(() => _payload = payload);
+      final session = await context.read<BranchSessionRepository>().load(
+        widget.companyId,
+        widget.branchId,
+      );
+      setState(() {
+        _session = session;
+        _payload = session.qrPayload ?? _payload;
+      });
     } catch (error) {
       setState(() => _error = error.toString());
+    }
+  }
+
+  Future<void> _issue() async {
+    setState(() => _busy = true);
+    try {
+      final payload = await context.read<BranchSessionRepository>().issueQr(
+        widget.companyId,
+        widget.branchId,
+      );
+      setState(() => _payload = payload);
+      await _load();
+    } catch (error) {
+      setState(() => _error = error.toString());
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
@@ -68,11 +88,13 @@ class _BranchQrPageState extends State<BranchQrPage> {
       widget.branchId,
     );
     setState(() => _payload = payload);
+    await _load();
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final issued = _session?.qrIssued == true;
     return AuroraScaffold(
       header: AuroraHeader(
         title: l10n.branchQr,
@@ -86,21 +108,27 @@ class _BranchQrPageState extends State<BranchQrPage> {
               title: l10n.errorTitle,
               body: _error!,
             )
-          : _payload == null || _payload!.isEmpty
-          ? SystemStateView(
-              kind: SystemStateKind.empty,
-              title: l10n.empty,
-              body: l10n.qrGenerated,
-            )
-          : Column(
+          : _payload != null && _payload!.isNotEmpty
+          ? Column(
               children: [
                 QrImageView(data: _payload!, size: 220),
                 const SizedBox(height: 12),
                 LtrText(_payload!),
                 Text(l10n.qrGenerated, textAlign: TextAlign.center),
               ],
+            )
+          : SystemStateView(
+              kind: SystemStateKind.empty,
+              title: issued ? l10n.qrAlreadyIssued : l10n.empty,
+              body: issued ? l10n.qrSecretHidden : l10n.qrGenerated,
             ),
-      footer: PrimaryButton(label: l10n.replaceQr, onPressed: _rotate),
+      footer: issued
+          ? PrimaryButton(
+              label: l10n.replaceQr,
+              busy: _busy,
+              onPressed: _rotate,
+            )
+          : PrimaryButton(label: l10n.createQr, busy: _busy, onPressed: _issue),
     );
   }
 }
