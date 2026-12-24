@@ -21,6 +21,20 @@ void main() {
     expect(PunchTransport.isStructuredPunchBody(error.details), isTrue);
   });
 
+  test('explicit unknown_outcome JSON stays uncertain', () {
+    const error = FunctionsHttpException(
+      status: 503,
+      details: {
+        'ok': false,
+        'unknown': true,
+        'error': 'unknown_outcome',
+        'request_id': 'req-1',
+      },
+    );
+    expect(PunchTransport.isUncertain(error), isTrue);
+    expect(PunchTransport.isStructuredPunchBody(error.details), isFalse);
+  });
+
   test('unstructured dropped function bodies are uncertain', () {
     const error = FunctionException(
       status: 400,

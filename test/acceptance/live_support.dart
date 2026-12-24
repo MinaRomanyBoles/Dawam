@@ -239,13 +239,16 @@ Future<void> finishLiveWidgetTest(WidgetTester tester) async {
 Future<void> pumpUntil(
   WidgetTester tester,
   bool Function() done, {
-  int maxPumps = 200,
+  int maxPumps = 80,
+  Duration limit = const Duration(seconds: 20),
 }) async {
-  for (var i = 0; i < maxPumps; i++) {
+  final deadline = DateTime.now().add(limit);
+  for (var i = 0; i < maxPumps && DateTime.now().isBefore(deadline); i++) {
+    final remaining = deadline.difference(DateTime.now());
     await tester
         .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)))
         .timeout(
-          const Duration(seconds: 5),
+          remaining.isNegative ? Duration.zero : remaining,
           onTimeout: () {
             fail('live pump wait timed out');
           },

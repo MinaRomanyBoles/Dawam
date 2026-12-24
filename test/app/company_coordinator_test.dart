@@ -25,4 +25,16 @@ void main() {
     );
     expect(coordinator.companyId, 'company-b');
   });
+
+  test('accepts a response when no company has been selected yet', () {
+    final coordinator = CompanyFlowCoordinator();
+    expect(
+      coordinator.acceptIfCurrent(
+        companyId: 'company-a',
+        startedGeneration: coordinator.generation,
+        value: 'payload-a',
+      ),
+      'payload-a',
+    );
+  });
 }

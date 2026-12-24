@@ -16,7 +16,11 @@ class ScriptedReviewRepository implements ReviewRepository {
   DateTime? lastUtc;
 
   @override
-  Future<MonthSummary> monthSummary(String companyId, String employeeId) async {
+  Future<MonthSummary> monthSummary(
+    String companyId,
+    String employeeId, {
+    String? month,
+  }) async {
     return const MonthSummary(
       recordedMinutes: 0,
       presentDays: 0,

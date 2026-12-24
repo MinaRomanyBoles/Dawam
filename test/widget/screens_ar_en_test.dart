@@ -54,6 +54,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      await unlockRestoredManager(tester);
       final router = GoRouter.of(tester.element(find.byType(Navigator)));
       router.go('/manager/companies');
       await tester.pumpAndSettle();

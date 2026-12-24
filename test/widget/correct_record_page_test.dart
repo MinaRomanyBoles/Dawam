@@ -27,6 +27,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await unlockRestoredManager(tester);
     final router = GoRouter.of(tester.element(find.byType(Navigator)));
     router.go('/manager/c1/reviews/${repo.detail.id}');
     await tester.pumpAndSettle();

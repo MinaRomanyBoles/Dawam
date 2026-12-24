@@ -28,6 +28,8 @@ void main() {
     await tester.pumpAndSettle();
 
     final bloc = tester.element(find.byType(MaterialApp)).read<SessionBloc>();
+    expect(bloc.state.status, AuthStatus.locked);
+    await unlockRestoredManager(tester);
     expect(bloc.state.status, AuthStatus.authenticated);
 
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);

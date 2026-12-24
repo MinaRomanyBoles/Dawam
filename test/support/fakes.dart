@@ -1,6 +1,10 @@
 import 'dart:async';
 
 import 'package:dawam/app/company_flow_coordinator.dart';
+import 'package:dawam/features/auth/presentation/bloc/session_bloc.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:dawam/app/di.dart';
 import 'package:dawam/core/config/app_config.dart';
 import 'package:dawam/core/network/app_failure.dart';
@@ -85,6 +89,9 @@ class FakeAuthRepository implements AuthRepository {
 
   @override
   Future<void> handleRecoveryCallback(Uri uri) async {}
+
+  @override
+  Future<void> updatePassword(String password) async {}
 
   @override
   Future<void> signOut() async {
@@ -319,6 +326,10 @@ class EmptySessionRepository implements BranchSessionRepository {
   }) => load(companyId, branchId);
 
   @override
+  Future<String> issueQr(String companyId, String branchId) async =>
+      'dawam://branch?token=issued';
+
+  @override
   Future<String> rotateQr(String companyId, String branchId) async =>
       'dawam://branch?token=live';
 
@@ -354,8 +365,9 @@ class EmptyReviewRepository implements ReviewRepository {
   @override
   Future<MonthSummary> monthSummary(
     String companyId,
-    String employeeId,
-  ) async =>
+    String employeeId, {
+    String? month,
+  }) async =>
       const MonthSummary(recordedMinutes: 0, presentDays: 0, lateMinutes: 0);
 
   @override
@@ -411,8 +423,18 @@ class EmptyReportRepository implements ReportRepository {
   }
 
   @override
-  Future<String> exportCsv(String companyId, String runId) async =>
-      'code,name\n';
+  Future<ReportRun?> readRun(
+    String companyId,
+    String runId,
+    ReportFilters filters,
+  ) async => last;
+
+  @override
+  Future<String> exportCsv(
+    String companyId,
+    String runId, {
+    ReportFilters? filters,
+  }) async => 'code,name\n';
 }
 
 class EmptyPeriodRepository implements PeriodRepository {
@@ -481,4 +503,24 @@ AppDependencies fakeDependencies({
     preferencesRepository: FakePreferencesRepository(),
     companyFlowCoordinator: CompanyFlowCoordinator(),
   );
+}
+
+Future<void> unlockRestoredManager(WidgetTester tester) async {
+  final bloc = tester.element(find.byType(MaterialApp)).read<SessionBloc>();
+  for (var i = 0; i < 40; i++) {
+    final status = bloc.state.status;
+    if (status == AuthStatus.locked) {
+      bloc.add(const SessionUnlockRequested());
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      return;
+    }
+    if (status != AuthStatus.unknown) {
+      return;
+    }
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 20)),
+    );
+    await tester.pump(const Duration(milliseconds: 50));
+  }
 }

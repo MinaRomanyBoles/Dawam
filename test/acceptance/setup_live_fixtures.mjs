@@ -90,6 +90,7 @@ const empOutEn = randomUUID();
 const empHist = randomUUID();
 const empDst = randomUUID();
 const empGap = randomUUID();
+const empQuiet = randomUUID();
 const asg = {
   inn: randomUUID(),
   out: randomUUID(),
@@ -100,6 +101,7 @@ const asg = {
   hist: randomUUID(),
   dst: randomUUID(),
   gap: randomUUID(),
+  quiet: randomUUID(),
 };
 const sessLoc = randomUUID();
 const sessOpen = randomUUID();
@@ -151,7 +153,8 @@ INSERT INTO public.employees (company_id, id, employee_code, name) VALUES
 ('${companyId}', '${empOutEn}', '${code(9)}', 'OUT EN Emp'),
 ('${companyId}', '${empHist}', '${code(5)}', 'Hist Emp'),
 ('${companyId}', '${empDst}', '${code(6)}', 'Dst Emp'),
-('${companyId}', '${empGap}', '${code(7)}', 'Gap Emp');
+('${companyId}', '${empGap}', '${code(7)}', 'Gap Emp'),
+('${companyId}', '${empQuiet}', '${code(10)}', 'Quiet Emp');
 INSERT INTO public.employee_secrets (company_id, employee_id, pin_hash, credential_version)
 SELECT '${companyId}', id, extensions.crypt('${pin}', extensions.gen_salt('bf')), 1
 FROM public.employees WHERE company_id = '${companyId}';
@@ -164,7 +167,8 @@ INSERT INTO public.assignments (company_id, id, employee_id, branch_id, active_d
 ('${companyId}', '${asg.outEn}', '${empOutEn}', '${branchLoc}', daterange('2026-01-01', NULL, '[)'), 'hire'),
 ('${companyId}', '${asg.hist}', '${empHist}', '${branchLoc}', daterange('2026-01-01', NULL, '[)'), 'hire'),
 ('${companyId}', '${asg.dst}', '${empDst}', '${branchLoc}', daterange('2026-01-01', NULL, '[)'), 'hire'),
-('${companyId}', '${asg.gap}', '${empGap}', '${branchLoc}', daterange('2026-01-01', NULL, '[)'), 'hire');
+('${companyId}', '${asg.gap}', '${empGap}', '${branchLoc}', daterange('2026-01-01', NULL, '[)'), 'hire'),
+('${companyId}', '${asg.quiet}', '${empQuiet}', '${branchOpen}', daterange('2026-01-01', NULL, '[)'), 'hire');
 INSERT INTO public.schedule_versions (company_id, active_dates, week_pattern, timezone) VALUES (
   '${companyId}', daterange('2026-01-01', NULL, '[)'),
   '{"1":{"start":"09:00","end":"17:00"},"2":{"start":"09:00","end":"17:00"},"3":{"start":"09:00","end":"17:00"},"4":{"start":"09:00","end":"17:00"},"5":{"start":"09:00","end":"17:00"},"6":{"start":"09:00","end":"17:00"},"7":{"start":"09:00","end":"17:00"}}'::jsonb,
@@ -245,6 +249,7 @@ const ids = {
   empT15ArCode: code(8),
   empOutEnCode: code(9),
   empHistCode: code(5),
+  empQuietCode: code(10),
   reviewHist,
   reviewDst,
   reviewGap,

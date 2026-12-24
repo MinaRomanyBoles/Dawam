@@ -61,6 +61,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await unlockRestoredManager(tester);
     GoRouter.of(
       tester.element(find.byType(Navigator)),
     ).go('/manager/c1/reports/result');

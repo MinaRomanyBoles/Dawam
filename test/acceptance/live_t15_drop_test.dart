@@ -379,7 +379,7 @@ void main() {
       tester,
       locale: const Locale('en'),
       action: PunchAction.inn,
-      employeeCode: ids['empOpenCode'],
+      employeeCode: ids['empQuietCode'],
     );
     await pumpUntil(
       tester,
@@ -389,7 +389,7 @@ void main() {
     final committed = await runLive(
       tester,
       () => psql(
-        "SELECT count(*) FROM public.punches p JOIN public.employees e ON e.id = p.employee_id WHERE e.employee_code = '${ids['empOpenCode']}';",
+        "SELECT count(*) FROM public.punches p JOIN public.employees e ON e.id = p.employee_id WHERE e.employee_code = '${ids['empQuietCode']}';",
       ),
     );
     expect(committed, '1');
