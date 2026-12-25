@@ -512,6 +512,8 @@ AppDependencies fakeDependencies({
   ReviewRepository? reviewRepository,
   ReportRepository? reportRepository,
   ScheduleRepository? scheduleRepository,
+  DashboardRepository? dashboardRepository,
+  CompanyFlowCoordinator? coordinator,
 }) {
   const config = AppConfig(supabaseUrl: '', supabaseAnonKey: '');
   return AppDependencies(
@@ -526,13 +528,13 @@ AppDependencies fakeDependencies({
     sessionRepository: EmptySessionRepository(),
     punchRepository: punchRepository ?? FakePunchRepository(),
     locationGateway: locationGateway ?? FakeLocationGateway(),
-    dashboardRepository: EmptyDashboardRepository(),
+    dashboardRepository: dashboardRepository ?? EmptyDashboardRepository(),
     alertsRepository: EmptyAlertsRepository(),
     reviewRepository: reviewRepository ?? EmptyReviewRepository(),
     reportRepository: reportRepository ?? EmptyReportRepository(),
     periodRepository: EmptyPeriodRepository(),
     preferencesRepository: FakePreferencesRepository(),
-    companyFlowCoordinator: CompanyFlowCoordinator(),
+    companyFlowCoordinator: coordinator ?? CompanyFlowCoordinator(),
   );
 }
 

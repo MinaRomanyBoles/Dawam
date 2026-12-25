@@ -14,6 +14,61 @@ import '../features/attendance/scripted_punch.dart';
 import '../support/fakes.dart';
 
 void main() {
+  Future<void> expectEmployeePath(
+    WidgetTester tester,
+    ScriptedPunchRepository repo,
+  ) async {
+    expect(find.byType(ManagerLockPage), findsNothing);
+    expect(find.byType(ManagerSignInPage), findsNothing);
+    expect(find.byType(PunchReceiptPage), findsNothing);
+    expect(repo.preparedIds, isEmpty);
+    expect(repo.recordedIds, isEmpty);
+    expect(
+      find.byType(BranchLinkPage).evaluate().isNotEmpty ||
+          find.byType(PunchPage).evaluate().isNotEmpty,
+      isTrue,
+    );
+  }
+
+  testWidgets(
+    'cold start branch link stays on the employee path and does not punch',
+    (tester) async {
+      final repo = ScriptedPunchRepository();
+      await tester.pumpWidget(
+        DawamApp(
+          dependencies: fakeDependencies(punchRepository: repo),
+          locale: const Locale('en'),
+        ),
+      );
+      await tester.pump();
+      GoRouter.of(
+        tester.element(find.byType(Navigator)),
+      ).go('/branch?token=cold-branch-token');
+      await tester.pumpAndSettle();
+      await expectEmployeePath(tester, repo);
+    },
+  );
+
+  testWidgets(
+    'warm start branch link stays on the employee path and does not punch',
+    (tester) async {
+      final repo = ScriptedPunchRepository();
+      await tester.pumpWidget(
+        DawamApp(
+          dependencies: fakeDependencies(punchRepository: repo),
+          locale: const Locale('en'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(WelcomePage), findsOneWidget);
+      GoRouter.of(
+        tester.element(find.byType(Navigator)),
+      ).go('/branch?token=warm-branch-token');
+      await tester.pumpAndSettle();
+      await expectEmployeePath(tester, repo);
+    },
+  );
+
   testWidgets(
     'branch link with a locked manager stays on the employee path and does not punch',
     (tester) async {
@@ -48,16 +103,7 @@ void main() {
         router.routerDelegate.currentConfiguration.uri.path,
         isNot('/auth/lock'),
       );
-      expect(find.byType(ManagerLockPage), findsNothing);
-      expect(find.byType(ManagerSignInPage), findsNothing);
-      expect(find.byType(PunchReceiptPage), findsNothing);
-      expect(repo.preparedIds, isEmpty);
-      expect(repo.recordedIds, isEmpty);
-      expect(
-        find.byType(BranchLinkPage).evaluate().isNotEmpty ||
-            find.byType(PunchPage).evaluate().isNotEmpty,
-        isTrue,
-      );
+      await expectEmployeePath(tester, repo);
     },
   );
 
@@ -83,4 +129,24 @@ void main() {
     expect(repo.preparedIds, isEmpty);
     expect(repo.recordedIds, isEmpty);
   });
+
+  testWidgets(
+    'scan page denial or missing camera does not save a punch before submit',
+    (tester) async {
+      final repo = ScriptedPunchRepository();
+      await tester.pumpWidget(
+        DawamApp(
+          dependencies: fakeDependencies(punchRepository: repo),
+          locale: const Locale('en'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      GoRouter.of(tester.element(find.byType(Navigator))).go('/punch/scan');
+      await tester.pumpAndSettle();
+      expect(find.byType(ManagerSignInPage), findsNothing);
+      expect(find.byType(PunchReceiptPage), findsNothing);
+      expect(repo.preparedIds, isEmpty);
+      expect(repo.recordedIds, isEmpty);
+    },
+  );
 }
