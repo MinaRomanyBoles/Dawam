@@ -12,6 +12,7 @@ class SupabaseReviewRepository implements ReviewRepository {
   SupabaseReviewRepository(SupabaseGateway gateway) : _rpc = RpcClient(gateway);
 
   final RpcClient _rpc;
+  final Map<String, String> _pendingRequestIds = {};
 
   @override
   Future<MonthSummary> monthSummary(
@@ -187,6 +188,13 @@ class SupabaseReviewRepository implements ReviewRepository {
       out = null;
     }
 
+    final days = await _rpc.selectEq('operational_days', {
+      'company_id': companyId,
+      'shift_id': review['shift_id'],
+    });
+    final dayVersion = days.isEmpty
+        ? 1
+        : (days.first['source_version'] as num?)?.toInt() ?? 1;
     final workday =
         DateTime.tryParse(shift['workday']?.toString() ?? '') ??
         DateTime.utc(1970);
@@ -206,7 +214,12 @@ class SupabaseReviewRepository implements ReviewRepository {
       shiftLabel: shift['workday']?.toString() ?? '',
       checkInHm: hm(inn?['occurred_at']),
       checkOutHm: out == null ? null : hm(out['occurred_at']),
-      version: (target?['version'] as num?)?.toInt() ?? 1,
+      version:
+          missingTarget &&
+              ((kind == 'missing_out' && out == null) ||
+                  (kind == 'missing_in' && inn == null))
+          ? dayVersion
+          : (target?['version'] as num?)?.toInt() ?? dayVersion,
       workday: DateTime.utc(workday.year, workday.month, workday.day),
       candidateLocalDates: CorrectionInstant.candidateLocalDates(
         workday: workday,
@@ -240,35 +253,47 @@ class SupabaseReviewRepository implements ReviewRepository {
     Duration? chosenOffset,
     required String reason,
     required int expectedVersion,
+    required ReviewDetail preview,
   }) async {
-    final detail = await load(companyId, reviewId);
+    if (preview.kind == 'missing_schedule') {
+      throw const AppFailure(
+        FailureKind.conflict,
+        'Resolve the missing schedule before adding a punch.',
+        code: 'missing_schedule',
+      );
+    }
     final resolved = CorrectionInstant.resolve(
-      workday: detail.workday,
+      workday: preview.workday,
       localDate: localDate,
       hm: newExitHm,
       chosenOffset: chosenOffset,
     );
     try {
-      if (detail.punchId == null) {
+      if (preview.punchId == null) {
+        final requestId = _pendingRequestIds.putIfAbsent(
+          '$reviewId:${preview.kind}:${preview.shiftId}:$expectedVersion',
+          () => const Uuid().v4(),
+        );
         await _rpc.rpc('manual_punch', {
           'p_company_id': companyId,
-          'p_employee_id': detail.employeeId,
-          'p_action': detail.targetAction,
+          'p_employee_id': preview.employeeId,
+          'p_action': preview.targetAction,
           'p_occurred_at': resolved.utcIso,
           'p_reason': reason,
-          'p_shift_id': detail.shiftId,
+          'p_shift_id': preview.shiftId,
           'p_review_id': reviewId,
-          'p_request_id': const Uuid().v4(),
+          'p_request_id': requestId,
           'p_expected_version': expectedVersion,
         });
+        _pendingRequestIds.remove(
+          '$reviewId:${preview.kind}:${preview.shiftId}:$expectedVersion',
+        );
       } else {
         await _rpc.rpc('amend_punch', {
           'p_company_id': companyId,
-          'p_punch_id': detail.punchId,
-          'p_expected_version': expectedVersion == 0
-              ? detail.version
-              : expectedVersion,
-          'p_action': detail.targetAction,
+          'p_punch_id': preview.punchId,
+          'p_expected_version': expectedVersion,
+          'p_action': preview.targetAction,
           'p_occurred_at': resolved.utcIso,
           'p_voided': false,
           'p_reason': reason,

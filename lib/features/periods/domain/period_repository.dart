@@ -6,6 +6,7 @@ abstract class PeriodRepository {
     required String companyId,
     required String branchId,
     required String month,
+    required int previewVersion,
   });
   Future<ClosedMonthSummary> closedRecord({
     required String companyId,

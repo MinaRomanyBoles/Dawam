@@ -28,6 +28,10 @@ class _ReportsPageState extends State<ReportsPage> {
   final _from = TextEditingController();
   final _to = TextEditingController();
   final _status = TextEditingController();
+  final _branch = TextEditingController();
+  final _department = TextEditingController();
+  final _employee = TextEditingController();
+  String? _filterError;
 
   @override
   void initState() {
@@ -40,35 +44,66 @@ class _ReportsPageState extends State<ReportsPage> {
     _from.dispose();
     _to.dispose();
     _status.dispose();
+    _branch.dispose();
+    _department.dispose();
+    _employee.dispose();
     super.dispose();
   }
 
+  bool _validDate(String value) =>
+      value.isEmpty || RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(value);
+
   String _resultQuery(String runId) {
+    final saved = _last?.filters ?? const <String, dynamic>{};
     final params = <String, String>{
       'runId': runId,
       'kind': _filters.kind,
-      if (_filters.branchId != null) 'branchId': _filters.branchId!,
-      if (_filters.departmentId != null) 'departmentId': _filters.departmentId!,
-      if (_filters.employeeId != null) 'employeeId': _filters.employeeId!,
-      if (_filters.from != null) 'from': _filters.from!,
-      if (_filters.to != null) 'to': _filters.to!,
-      if (_filters.status != null) 'status': _filters.status!,
+      if (saved['branch_id'] != null) 'branchId': saved['branch_id'].toString(),
+      if (saved['department_id'] != null)
+        'departmentId': saved['department_id'].toString(),
+      if (saved['employee_id'] != null)
+        'employeeId': saved['employee_id'].toString(),
+      if (saved['from'] != null) 'from': saved['from'].toString(),
+      if (saved['to'] != null) 'to': saved['to'].toString(),
+      if (saved['status'] != null) 'status': saved['status'].toString(),
     };
     return params.entries
         .map((entry) => '${entry.key}=${Uri.encodeQueryComponent(entry.value)}')
         .join('&');
   }
 
-  void _applyFieldFilters() {
+  bool _applyFieldFilters() {
+    final from = _from.text.trim();
+    final to = _to.text.trim();
+    if (!_validDate(from) || !_validDate(to)) {
+      setState(() => _filterError = context.l10n.invalidDate);
+      return false;
+    }
+    _filterError = null;
     _filters = ReportFilters(
       kind: _filters.kind,
-      branchId: _filters.branchId,
-      departmentId: _filters.departmentId,
-      employeeId: _filters.employeeId,
-      from: _from.text.trim().isEmpty ? null : _from.text.trim(),
-      to: _to.text.trim().isEmpty ? null : _to.text.trim(),
+      branchId: _branch.text.trim().isEmpty ? null : _branch.text.trim(),
+      departmentId: _department.text.trim().isEmpty
+          ? null
+          : _department.text.trim(),
+      employeeId: _employee.text.trim().isEmpty ? null : _employee.text.trim(),
+      from: from.isEmpty ? null : from,
+      to: to.isEmpty ? null : to,
       status: _status.text.trim().isEmpty ? null : _status.text.trim(),
     );
+    return true;
+  }
+
+  void _restoreSavedFilters(ReportRun? last) {
+    if (last == null) {
+      return;
+    }
+    _from.text = last.filters['from']?.toString() ?? '';
+    _to.text = last.filters['to']?.toString() ?? '';
+    _status.text = last.filters['status']?.toString() ?? '';
+    _branch.text = last.filters['branch_id']?.toString() ?? '';
+    _department.text = last.filters['department_id']?.toString() ?? '';
+    _employee.text = last.filters['employee_id']?.toString() ?? '';
   }
 
   Future<void> _loadLast() async {
@@ -88,6 +123,7 @@ class _ReportsPageState extends State<ReportsPage> {
               null) {
         return;
       }
+      _restoreSavedFilters(last);
       setState(() {
         _last = last;
         _loading = false;
@@ -110,7 +146,9 @@ class _ReportsPageState extends State<ReportsPage> {
   }
 
   Future<void> _refresh() async {
-    _applyFieldFilters();
+    if (!_applyFieldFilters()) {
+      return;
+    }
     final coordinator = context.read<CompanyFlowCoordinator>();
     final started = coordinator.generation;
     setState(() {
@@ -182,7 +220,9 @@ class _ReportsPageState extends State<ReportsPage> {
                         ),
                         selected: _filters.kind == kind,
                         onSelected: (_) {
-                          _applyFieldFilters();
+                          if (!_applyFieldFilters()) {
+                            return;
+                          }
                           setState(() {
                             _filters = ReportFilters(
                               kind: kind,
@@ -201,11 +241,30 @@ class _ReportsPageState extends State<ReportsPage> {
                   ],
                 ),
                 const SizedBox(height: 12),
+                AuroraField(label: l10n.branch, controller: _branch, ltr: true),
+                const SizedBox(height: 8),
+                AuroraField(
+                  label: l10n.department,
+                  controller: _department,
+                  ltr: true,
+                ),
+                const SizedBox(height: 8),
+                AuroraField(
+                  label: l10n.employeeFilter,
+                  controller: _employee,
+                  ltr: true,
+                ),
+                const SizedBox(height: 8),
                 AuroraField(label: l10n.fromDate, controller: _from, ltr: true),
                 const SizedBox(height: 8),
                 AuroraField(label: l10n.toDate, controller: _to, ltr: true),
                 const SizedBox(height: 8),
-                AuroraField(label: l10n.daily, controller: _status, ltr: true),
+                AuroraField(
+                  label: l10n.statusFilter,
+                  controller: _status,
+                  ltr: true,
+                ),
+                if (_filterError != null) Text(_filterError!),
                 const SizedBox(height: 12),
                 if (_last == null)
                   SystemStateView(
@@ -220,7 +279,6 @@ class _ReportsPageState extends State<ReportsPage> {
                   ),
                   TextButton(
                     onPressed: () {
-                      _applyFieldFilters();
                       context.go(
                         '/manager/${widget.companyId}/reports/result?${_resultQuery(_last!.id)}',
                       );

@@ -1,3 +1,15 @@
+class ScheduleDay {
+  const ScheduleDay({
+    required this.weekday,
+    required this.startHm,
+    required this.endHm,
+  });
+
+  final int weekday;
+  final String startHm;
+  final String endHm;
+}
+
 class ScheduleSummary {
   const ScheduleSummary({
     required this.branchName,
@@ -6,6 +18,8 @@ class ScheduleSummary {
     required this.startHm,
     required this.endHm,
     required this.restWeekday,
+    this.days = const [],
+    this.weekPattern = const {},
   });
 
   final String branchName;
@@ -14,6 +28,8 @@ class ScheduleSummary {
   final String startHm;
   final String endHm;
   final int restWeekday;
+  final List<ScheduleDay> days;
+  final Map<String, Map<String, String>> weekPattern;
 }
 
 class ScheduleException {

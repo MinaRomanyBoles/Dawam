@@ -148,9 +148,10 @@ class _SchedulesPageState extends State<SchedulesPage> {
                     LtrText(schedule.effectiveOn),
                     if (schedule.inherited) Text(l10n.inherited),
                     LtrText('${schedule.startHm} – ${schedule.endHm}'),
-                    Text(l10n.weeklyRest),
+                    Text('${l10n.weeklyRest}: ${schedule.restWeekday}'),
                     Text(l10n.weekdays),
-                    LtrText('${schedule.startHm} – ${schedule.endHm}'),
+                    for (final day in schedule.days)
+                      LtrText('${day.weekday}: ${day.startHm} – ${day.endHm}'),
                   ],
                 ),
               ),

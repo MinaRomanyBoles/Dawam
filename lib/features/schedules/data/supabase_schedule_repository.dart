@@ -1,5 +1,6 @@
 import '../../../core/network/rpc_client.dart';
 import '../../../core/network/supabase_gateway.dart';
+import '../../../core/time/cairo_time.dart';
 import '../domain/schedule_models.dart';
 import '../domain/schedule_repository.dart';
 
@@ -15,21 +16,60 @@ class SupabaseScheduleRepository implements ScheduleRepository {
       'schedule_versions',
       companyId: companyId,
     );
+    final todayKey = CairoTime.formatDate(DateTime.now().toUtc());
     Map<String, dynamic>? chosen;
     for (final row in versions) {
       final matchesBranch = branchId == null
           ? row['branch_id'] == null
           : row['branch_id']?.toString() == branchId ||
                 row['branch_id'] == null;
-      if (matchesBranch && row['employee_id'] == null) {
-        chosen = row;
-        if (branchId != null && row['branch_id']?.toString() == branchId) {
+      if (!matchesBranch || row['employee_id'] != null) {
+        continue;
+      }
+      final range = row['active_dates']?.toString() ?? '';
+      final start = _rangeStart(range);
+      final end = _rangeEnd(range);
+      final coversToday =
+          (start == null || start.compareTo(todayKey) <= 0) &&
+          (end == null || todayKey.compareTo(end) < 0);
+      if (!coversToday && chosen != null) {
+        continue;
+      }
+      chosen = row;
+      if (coversToday &&
+          branchId != null &&
+          row['branch_id']?.toString() == branchId) {
+        break;
+      }
+    }
+    final pattern = chosen?['week_pattern'];
+    final weekPattern = <String, Map<String, String>>{};
+    final days = <ScheduleDay>[];
+    Map<dynamic, dynamic>? day;
+    if (pattern is Map) {
+      for (var weekday = 1; weekday <= 7; weekday++) {
+        final value = pattern['$weekday'] ?? pattern[weekday];
+        if (value is Map) {
+          final startHm = value['start']?.toString() ?? '09:00';
+          final endHm = value['end']?.toString() ?? '17:00';
+          weekPattern['$weekday'] = {'start': startHm, 'end': endHm};
+          days.add(
+            ScheduleDay(weekday: weekday, startHm: startHm, endHm: endHm),
+          );
+          day ??= value;
+        }
+      }
+    }
+    var rest = DateTime.friday;
+    if (pattern is Map) {
+      for (var weekday = 1; weekday <= 7; weekday++) {
+        final value = pattern['$weekday'] ?? pattern[weekday];
+        if (value == null) {
+          rest = weekday;
           break;
         }
       }
     }
-    final pattern = chosen?['week_pattern'];
-    final day = pattern is Map ? pattern['1'] ?? pattern[1] : null;
     final branches = branchId == null
         ? const <Map<String, dynamic>>[]
         : await _rpc.selectEq('branches', {
@@ -40,11 +80,13 @@ class SupabaseScheduleRepository implements ScheduleRepository {
       branchName: branches.isEmpty
           ? ''
           : branches.first['name']?.toString() ?? '',
-      effectiveOn: chosen?['created_at']?.toString().split('T').first ?? '',
+      effectiveOn: _rangeStart(chosen?['active_dates']?.toString() ?? '') ?? '',
       inherited: branchId != null && chosen?['branch_id'] == null,
       startHm: day is Map ? day['start']?.toString() ?? '09:00' : '09:00',
       endHm: day is Map ? day['end']?.toString() ?? '17:00' : '17:00',
-      restWeekday: DateTime.friday,
+      restWeekday: rest,
+      days: days,
+      weekPattern: weekPattern,
     );
   }
 
@@ -55,14 +97,21 @@ class SupabaseScheduleRepository implements ScheduleRepository {
     required String endHm,
     required DateTime effectiveOn,
   }) async {
+    final current = await load(companyId);
+    final pattern = current.weekPattern.isEmpty
+        ? {
+            for (final day in ['1', '2', '3', '4', '5'])
+              day: {'start': startHm, 'end': endHm},
+          }
+        : {
+            for (final entry in current.weekPattern.entries)
+              entry.key: {'start': startHm, 'end': endHm},
+          };
     await _rpc.rpc('save_schedule', {
       'p_company_id': companyId,
       'p_payload': {
         'start_on': effectiveOn.toIso8601String().split('T').first,
-        'week_pattern': {
-          for (final day in ['1', '2', '3', '4', '5'])
-            day: {'start': startHm, 'end': endHm},
-        },
+        'week_pattern': pattern,
       },
     });
   }
@@ -84,30 +133,19 @@ class SupabaseScheduleRepository implements ScheduleRepository {
         }
       }
     }
-    var day = DateTime(
-      exception.from.year,
-      exception.from.month,
-      exception.from.day,
-    );
-    final last = DateTime(
-      exception.to.year,
-      exception.to.month,
-      exception.to.day,
-    );
     try {
-      while (!day.isAfter(last)) {
-        await _rpc.rpc('save_exception', {
-          'p_company_id': companyId,
-          'p_payload': {
-            'employee_id': employeeId,
-            'kind': exception.kind,
-            'workday': day.toIso8601String().split('T').first,
-            'resolve_conflict': resolveConflict,
-            'reason': exception.kind,
-          },
-        });
-        day = day.add(const Duration(days: 1));
-      }
+      await _rpc.rpc('save_exception', {
+        'p_company_id': companyId,
+        'p_payload': {
+          'employee_id': employeeId,
+          'kind': exception.kind,
+          'workday': exception.from.toIso8601String().split('T').first,
+          'from_on': exception.from.toIso8601String().split('T').first,
+          'to_on': exception.to.toIso8601String().split('T').first,
+          'resolve_conflict': resolveConflict,
+          'reason': exception.kind,
+        },
+      });
       return null;
     } catch (error) {
       if (error.toString().contains('mission_conflict')) {
@@ -115,5 +153,15 @@ class SupabaseScheduleRepository implements ScheduleRepository {
       }
       rethrow;
     }
+  }
+
+  String? _rangeStart(String range) {
+    final match = RegExp(r'[\[\(](\d{4}-\d{2}-\d{2})').firstMatch(range);
+    return match?.group(1);
+  }
+
+  String? _rangeEnd(String range) {
+    final match = RegExp(r',(\d{4}-\d{2}-\d{2})[\]\)]').firstMatch(range);
+    return match?.group(1);
   }
 }
