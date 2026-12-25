@@ -174,6 +174,10 @@ INSERT INTO public.schedule_versions (company_id, active_dates, week_pattern, ti
   '{"1":{"start":"09:00","end":"17:00"},"2":{"start":"09:00","end":"17:00"},"3":{"start":"09:00","end":"17:00"},"4":{"start":"09:00","end":"17:00"},"5":{"start":"09:00","end":"17:00"},"6":{"start":"09:00","end":"17:00"},"7":{"start":"09:00","end":"17:00"}}'::jsonb,
   'Africa/Cairo'
 );
+INSERT INTO public.schedule_versions (company_id, employee_id, active_dates, week_pattern, timezone) VALUES
+('${companyId}', '${empHist}', daterange('2026-01-01', NULL, '[)'), '{"1":{"start":"22:00","end":"06:00"},"2":{"start":"22:00","end":"06:00"},"3":{"start":"22:00","end":"06:00"},"4":{"start":"22:00","end":"06:00"},"5":{"start":"22:00","end":"06:00"},"6":{"start":"22:00","end":"06:00"},"7":{"start":"22:00","end":"06:00"}}'::jsonb, 'Africa/Cairo'),
+('${companyId}', '${empGap}', daterange('2026-01-01', NULL, '[)'), '{"1":{"start":"22:00","end":"06:00"},"2":{"start":"22:00","end":"06:00"},"3":{"start":"22:00","end":"06:00"},"4":{"start":"22:00","end":"06:00"},"5":{"start":"22:00","end":"06:00"},"6":{"start":"22:00","end":"06:00"},"7":{"start":"22:00","end":"06:00"}}'::jsonb, 'Africa/Cairo'),
+('${companyId}', '${empDst}', daterange('2026-01-01', NULL, '[)'), '{"1":{"start":"09:00","end":"23:50"},"2":{"start":"09:00","end":"23:50"},"3":{"start":"09:00","end":"23:50"},"4":{"start":"09:00","end":"23:50"},"5":{"start":"09:00","end":"23:50"},"6":{"start":"09:00","end":"23:50"},"7":{"start":"09:00","end":"23:50"}}'::jsonb, 'Africa/Cairo');
 INSERT INTO public.sessions (company_id, id, branch_id, validity, state) VALUES
 ('${companyId}', '${sessLoc}', '${branchLoc}', tstzrange(now() - interval '1 hour', now() + interval '12 hours', '[)'), 'active'),
 ('${companyId}', '${sessOpen}', '${branchOpen}', tstzrange(now() - interval '1 hour', now() + interval '12 hours', '[)'), 'active');

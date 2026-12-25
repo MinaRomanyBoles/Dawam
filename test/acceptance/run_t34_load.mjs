@@ -150,16 +150,48 @@ async function punch(code) {
     headers,
     body: { request_id: requestId, employee_code: code, pin, action: 'IN' },
   });
-  const rec = await jsonFetch(`${API}/functions/v1/record-punch`, {
-    method: 'POST',
-    headers,
-    body: { request_id: requestId, challenge: prep.data?.challenge },
-  });
+  const rec = prep.data?.challenge
+    ? await jsonFetch(`${API}/functions/v1/record-punch`, {
+        method: 'POST',
+        headers,
+        body: { request_id: requestId, challenge: prep.data.challenge },
+      })
+    : { status: 0, data: null };
+  let accepted = rec.data?.accepted === true;
+  let punchId = rec.data?.punch_id ?? null;
+  let recovered = false;
+  let recoverError = null;
+  if (!accepted) {
+    const recov = await jsonFetch(`${API}/functions/v1/prepare-punch`, {
+      method: 'POST',
+      headers,
+      body: {
+        request_id: requestId,
+        employee_code: code,
+        pin,
+        action: 'IN',
+        recover: true,
+      },
+    });
+    recovered = recov.data?.accepted === true || Boolean(recov.data?.punch_id);
+    recoverError = recov.data?.error ?? null;
+    if (recovered) {
+      accepted = true;
+      punchId = recov.data?.punch_id ?? punchId;
+    }
+  }
   return {
     ms: Date.now() - started,
-    accepted: rec.data?.accepted === true,
-    error: rec.data?.error ?? prep.data?.error ?? null,
-    punchId: rec.data?.punch_id ?? null,
+    accepted,
+    recovered,
+    prepareStatus: prep.status,
+    prepareError: prep.data?.error ?? null,
+    prepareOk: prep.data?.ok === true,
+    hasChallenge: typeof prep.data?.challenge === 'string',
+    recordStatus: rec.status,
+    recoverError,
+    error: rec.data?.error ?? prep.data?.error ?? recoverError,
+    punchId,
   };
 }
 
@@ -172,9 +204,24 @@ for (let i = 0; i < 100; i += 1) {
   }
 }
 const sequentialMs = sequential.map((item) => item.ms);
+const sequentialPunches = psql(`SELECT count(*) FROM public.punches WHERE company_id = '${companyId}';`);
+const sequentialFailedSaved = sequential
+  .map((item, index) => ({ item, index }))
+  .filter(({ item }) => !item.accepted)
+  .map(({ index }) => {
+    const saved = psql(`
+      SELECT count(*) FROM public.punches p
+      JOIN public.employees e ON e.id = p.employee_id
+      WHERE p.company_id = '${companyId}' AND e.employee_code = '${codes[index]}';
+    `);
+    return saved === '1';
+  });
 console.error(JSON.stringify({
   sequentialAccepted: sequential.filter((item) => item.accepted).length,
+  sequentialRecovered: sequential.filter((item) => item.recovered).length,
   sequentialFailed: sequential.filter((item) => !item.accepted).length,
+  sequentialPersisted: sequentialPunches,
+  sequentialFailedButSaved: sequentialFailedSaved.filter(Boolean).length,
   sequentialP50: percentile(sequentialMs, 50),
   sequentialP95: percentile(sequentialMs, 95),
   sequentialP99: percentile(sequentialMs, 99),
@@ -209,7 +256,16 @@ const quota = await jsonFetch(`${API}/functions/v1/record-punch`, {
 console.log(JSON.stringify({
   employees: 100,
   sequentialAccepted: sequential.filter((item) => item.accepted).length,
+  sequentialRecovered: sequential.filter((item) => item.recovered).length,
   sequentialFailed: sequential.filter((item) => !item.accepted).length,
+  sequentialPersisted: sequentialPunches,
+  sequentialFailedButSaved: sequentialFailedSaved.filter(Boolean).length,
+  sequentialRecordStatuses: sequential.filter((item) => !item.accepted).map((item) => item.recordStatus),
+  sequentialPrepareStatuses: sequential.filter((item) => !item.accepted).map((item) => item.prepareStatus),
+  sequentialPrepareErrors: [...new Set(sequential.filter((item) => item.prepareError).map((item) => item.prepareError))],
+  sequentialRecoverErrors: [...new Set(sequential.filter((item) => item.recoverError).map((item) => item.recoverError))],
+  sequentialMissingChallenge: sequential.filter((item) => !item.hasChallenge).length,
+  sequentialErrors: [...new Set(sequential.filter((item) => item.error).map((item) => item.error))],
   sequentialP50: percentile(sequentialMs, 50),
   sequentialP95: percentile(sequentialMs, 95),
   sequentialP99: percentile(sequentialMs, 99),

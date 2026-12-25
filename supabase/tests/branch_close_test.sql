@@ -71,6 +71,7 @@ INSERT INTO public.punches (
   'open attendance'
 );
 
+SELECT private.rebuild_shift('a1111111-1111-1111-1111-111111111111', 'a7777777-7777-7777-7777-777777777771');
 SELECT private.rebuild_shift('a1111111-1111-1111-1111-111111111111', 'a7777777-7777-7777-7777-777777777772');
 
 INSERT INTO public.branch_periods (company_id, branch_id, month_start, state, source_version)

@@ -100,11 +100,11 @@ const cooldownBefore = psql(
 );
 
 const same = await recover(requestId, openCode, 'IN');
+const secondClient = await recover(requestId, openCode, 'IN');
 const wrongAction = await recover(requestId, openCode, 'OUT');
 const wrongPin = await recover(requestId, openCode, 'IN', '000000');
 const wrongEmployee = await recover(requestId, ids.empInCode, 'IN');
 const missing = await recover(randomUUID(), openCode, 'IN');
-const secondClient = await recover(requestId, openCode, 'IN');
 const count = psql(
   `SELECT count(*) FROM public.punches p JOIN public.employees e ON e.id = p.employee_id WHERE e.employee_code = '${openCode}';`,
 );
@@ -154,6 +154,7 @@ console.log(
       wrongEmployee: wrongEmployee.data?.error,
       missing: missing.data?.error,
       secondClientSame: (secondClient.data?.punch_id ?? secondClient.data?.receipt?.punch_id) === punchId,
+      secondClientError: secondClient.data?.error ?? null,
       punches: count,
       cooldownUnchanged: cooldownBefore === cooldownAfter && cooldownBefore !== '',
       uncommittedRecover: uncommittedRecover.data?.error ?? null,
