@@ -56,7 +56,7 @@ npx supabase stop
 1. Migrations under `supabase/migrations/`
 2. Synthetic seed in `supabase/seed.sql` (two managers, companies, branches, hashed PINs)
 
-Email confirmation is enabled locally. Google stays disabled until real provider credentials exist outside git. Auth redirects include `dawam://auth/callback`, `dawam://auth/recovery`, and `dawam://branch`.
+Email confirmation is enabled locally. Google stays disabled until real provider credentials exist outside git. Auth redirects include `dawam://auth/callback` and `dawam://auth/recovery`. Branch QR uses the separate `dawam://branch` scheme and is not an Auth callback.
 
 ## Employee punch functions
 
@@ -66,4 +66,4 @@ A branch session must be started before a new punch is accepted. Seed branches r
 
 ## Tests
 
-`npx supabase test db` runs `supabase/tests/*.sql`. Expected public business table count is 26. Challenge and rate-limit tables live in the `private` schema.
+`npx supabase test db` runs `supabase/tests/*.sql`. Expected public business table count is 26. Challenge and rate-limit tables live in the `private` schema. Apply forward migrations through `202612240025`; do not rewrite published files. The working database must not be reset to apply them.
