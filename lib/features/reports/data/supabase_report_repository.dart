@@ -160,7 +160,10 @@ class SupabaseReportRepository implements ReportRepository {
           shortfall: punch ? '' : _duration(payload['shortfall']),
           overtime: punch
               ? payload['workday']?.toString() ?? ''
-              : _duration(payload['after_shift'] ?? payload['overtime']),
+              : _overtimeTotal(payload),
+          overtimeBefore: punch ? '' : _duration(payload['before_shift'] ?? 0),
+          overtimeAfter: punch ? '' : _duration(payload['after_shift'] ?? 0),
+          offDay: punch ? '' : _duration(payload['off_day'] ?? 0),
           action: payload['action']?.toString(),
           occurredAt: payload['occurred_at']?.toString(),
           workday: payload['workday']?.toString(),
@@ -176,6 +179,16 @@ class SupabaseReportRepository implements ReportRepository {
       return value?.toString() ?? '';
     }
     return '${CairoTime.formatDate(parsed.toUtc())} ${CairoTime.formatHm(parsed.toUtc())}';
+  }
+
+  String _overtimeTotal(Map<String, dynamic> payload) {
+    final before = num.tryParse(payload['before_shift']?.toString() ?? '') ?? 0;
+    final after =
+        num.tryParse(
+          (payload['after_shift'] ?? payload['overtime'])?.toString() ?? '',
+        ) ??
+        0;
+    return _duration(before + after);
   }
 
   String _duration(dynamic value) {

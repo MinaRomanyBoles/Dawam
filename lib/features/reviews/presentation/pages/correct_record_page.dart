@@ -170,6 +170,17 @@ class _CorrectRecordPageState extends State<CorrectRecordPage> {
             );
           }
           final detail = snapshot.data!;
+          if (detail.kind == 'missing_schedule') {
+            return ListView(
+              children: [
+                Text(detail.employeeName),
+                LtrText(detail.employeeCode),
+                Text(l10n.missingScheduleTitle),
+                Text(l10n.missingScheduleBody),
+                LtrText(detail.shiftLabel),
+              ],
+            );
+          }
           if (detail.kind == 'late_manual') {
             return ListView(
               children: [
@@ -285,6 +296,13 @@ class _CorrectRecordPageState extends State<CorrectRecordPage> {
         builder: (context, snapshot) {
           if (!snapshot.hasData) {
             return const SizedBox.shrink();
+          }
+          if (snapshot.data!.kind == 'missing_schedule') {
+            return PrimaryButton(
+              label: l10n.settleSchedule,
+              onPressed: () =>
+                  context.go('/manager/${widget.companyId}/schedules'),
+            );
           }
           return Column(
             children: [

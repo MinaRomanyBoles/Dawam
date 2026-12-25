@@ -358,5 +358,11 @@
   "newEntryTime": "وقت الدخول الجديد",
   "invalidDate": "أدخل التواريخ بالصيغة YYYY-MM-DD.",
   "employeeFilter": "الموظف",
-  "previousMonths": "أشهر سابقة"
+  "previousMonths": "أشهر سابقة",
+  "missingScheduleTitle": "الجدول مطلوب",
+  "missingScheduleBody": "لا يوجد جدول عمل سارٍ لهذا اليوم. أضف الجدول بتاريخ السريان الصحيح. لا تضف حركة ناقصة لتسوية هذه المراجعة.",
+  "settleSchedule": "فتح جداول العمل",
+  "overtimeBefore": "إضافي قبل الوردية",
+  "overtimeAfter": "إضافي بعد الوردية",
+  "offDayHours": "ساعات الراحة أو العطلة"
 }
