@@ -372,5 +372,11 @@
   "newEntryTime": "New entry time",
   "invalidDate": "Enter dates as YYYY-MM-DD.",
   "employeeFilter": "Employee",
-  "previousMonths": "Earlier months"
+  "previousMonths": "Earlier months",
+  "missingScheduleTitle": "Schedule required",
+  "missingScheduleBody": "This day has no effective work schedule. Add the schedule with the correct start date. Do not add a missing punch to settle this review.",
+  "settleSchedule": "Open work schedules",
+  "overtimeBefore": "Overtime before shift",
+  "overtimeAfter": "Overtime after shift",
+  "offDayHours": "Rest or holiday hours"
 }

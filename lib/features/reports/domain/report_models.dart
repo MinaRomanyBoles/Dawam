@@ -47,6 +47,9 @@ class ReportRow {
     required this.gaps,
     required this.shortfall,
     required this.overtime,
+    this.overtimeBefore = '',
+    this.overtimeAfter = '',
+    this.offDay = '',
     this.action,
     this.occurredAt,
     this.workday,
@@ -60,6 +63,9 @@ class ReportRow {
   final String gaps;
   final String shortfall;
   final String overtime;
+  final String overtimeBefore;
+  final String overtimeAfter;
+  final String offDay;
   final String? action;
   final String? occurredAt;
   final String? workday;

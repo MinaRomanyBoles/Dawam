@@ -33,6 +33,16 @@ class _DashboardPageState extends State<DashboardPage> {
   }
 
   @override
+  void didUpdateWidget(covariant DashboardPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.companyId != widget.companyId) {
+      _data = null;
+      _error = null;
+      _load();
+    }
+  }
+
+  @override
   void dispose() {
     _poll?.cancel();
     super.dispose();
