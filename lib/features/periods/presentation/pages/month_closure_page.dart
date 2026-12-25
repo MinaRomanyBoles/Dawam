@@ -18,15 +18,33 @@ class MonthClosurePage extends StatefulWidget {
 
 class _MonthClosurePageState extends State<MonthClosurePage> {
   late Future<List<PeriodCheck>> _future;
+  late String _month;
 
   @override
   void initState() {
     super.initState();
+    _month = CairoTime.formatDate(DateTime.now().toUtc()).substring(0, 7);
     _future = context.read<PeriodRepository>().check(widget.companyId, _month);
   }
 
-  String get _month {
-    return CairoTime.formatDate(DateTime.now().toUtc()).substring(0, 7);
+  List<String> get _months {
+    final now = CairoTime.formatDate(DateTime.now().toUtc());
+    final year = int.parse(now.substring(0, 4));
+    final month = int.parse(now.substring(5, 7));
+    return [
+      for (var i = 0; i < 12; i++)
+        () {
+          final date = DateTime.utc(year, month - i, 1);
+          return '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}';
+        }(),
+    ];
+  }
+
+  void _selectMonth(String month) {
+    setState(() {
+      _month = month;
+      _future = context.read<PeriodRepository>().check(widget.companyId, month);
+    });
   }
 
   @override
@@ -58,6 +76,18 @@ class _MonthClosurePageState extends State<MonthClosurePage> {
           final closed = checks.expand((c) => c.closedMonths).toList();
           return ListView(
             children: [
+              Wrap(
+                spacing: 8,
+                children: [
+                  for (final month in _months)
+                    ChoiceChip(
+                      label: Text(month),
+                      selected: month == _month,
+                      onSelected: (_) => _selectMonth(month),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 12),
               for (final check in checks) ...[
                 GlassCard(
                   child: Column(

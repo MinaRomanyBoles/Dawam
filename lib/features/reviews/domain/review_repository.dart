@@ -15,6 +15,7 @@ abstract class ReviewRepository {
     Duration? chosenOffset,
     required String reason,
     required int expectedVersion,
+    required ReviewDetail preview,
   });
   Future<void> resolve({
     required String companyId,

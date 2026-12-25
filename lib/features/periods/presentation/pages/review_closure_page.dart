@@ -58,10 +58,19 @@ class _ReviewClosurePageState extends State<ReviewClosurePage> {
   Future<void> _close() async {
     setState(() => _busy = true);
     try {
+      final previewVersion = _check?.previewVersion;
+      if (previewVersion == null) {
+        throw const AppFailure(
+          FailureKind.server,
+          'Period preview is missing.',
+          code: 'period_missing',
+        );
+      }
       await context.read<PeriodRepository>().close(
         companyId: widget.companyId,
         branchId: widget.branchId,
         month: widget.month,
+        previewVersion: previewVersion,
       );
       if (mounted) {
         context.go(

@@ -100,12 +100,12 @@ class _DawamAppState extends State<DawamApp> with WidgetsBindingObserver {
       _router.go('/branch?token=$token');
       return;
     }
-    if (uri.host == 'auth' && uri.path.startsWith('/recovery')) {
+    if (uri.host == 'auth' && uri.path == '/recovery') {
       _sessionBloc.add(SessionLinkReceived(uri));
       _router.go(_authRoute('/auth/recovery', uri));
       return;
     }
-    if (uri.host == 'auth' && uri.path.startsWith('/callback')) {
+    if (uri.host == 'auth' && uri.path == '/callback') {
       _sessionBloc.add(SessionLinkReceived(uri));
       _router.go(_authRoute('/auth/callback', uri));
     }

@@ -119,6 +119,7 @@ class _CorrectRecordPageState extends State<CorrectRecordPage> {
         chosenOffset: _offset,
         reason: _reason.text.trim(),
         expectedVersion: detail.version,
+        preview: detail,
       );
       if (!mounted) return;
       setState(() {

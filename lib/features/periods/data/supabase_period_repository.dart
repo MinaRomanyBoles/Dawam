@@ -109,6 +109,7 @@ class SupabasePeriodRepository implements PeriodRepository {
     required String companyId,
     required String branchId,
     required String month,
+    required int previewVersion,
   }) async {
     final start = monthStart(month);
     final preview = _rpc.asMap(
@@ -125,12 +126,19 @@ class SupabasePeriodRepository implements PeriodRepository {
         code: 'close_blocked',
       );
     }
-    final version = preview['source_version'];
-    if (version == null) {
+    final latest = (preview['source_version'] as num?)?.toInt();
+    if (latest == null) {
       throw const AppFailure(
         FailureKind.server,
         'Period preview is missing.',
         code: 'period_missing',
+      );
+    }
+    if (latest != previewVersion) {
+      throw const AppFailure(
+        FailureKind.conflict,
+        'The month changed after the preview. Reload and try again.',
+        code: 'version_conflict',
       );
     }
     final closed = _rpc.asMap(
@@ -138,7 +146,7 @@ class SupabasePeriodRepository implements PeriodRepository {
         'p_company_id': companyId,
         'p_branch_id': branchId,
         'p_month_start': start,
-        'p_expected_version': version,
+        'p_expected_version': previewVersion,
       }),
     );
     if (closed['ok'] != true ||

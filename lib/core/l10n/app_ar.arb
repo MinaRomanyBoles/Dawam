@@ -188,6 +188,7 @@
   "leaveMissions": "الإجازات والمأموريات",
   "fromDate": "من تاريخ",
   "toDate": "إلى تاريخ",
+  "statusFilter": "الحالة",
   "requestType": "النوع",
   "personalLeave": "إجازة شخصية",
   "rest": "راحة",
@@ -354,5 +355,8 @@
   "createQr": "إنشاء رمز الفرع",
   "qrAlreadyIssued": "رمز الفرع صادر بالفعل",
   "qrSecretHidden": "لا يمكن عرض السر السابق مرة أخرى. استبدل الرمز فقط بعد التأكيد.",
-  "newEntryTime": "وقت الدخول الجديد"
+  "newEntryTime": "وقت الدخول الجديد",
+  "invalidDate": "أدخل التواريخ بالصيغة YYYY-MM-DD.",
+  "employeeFilter": "الموظف",
+  "previousMonths": "أشهر سابقة"
 }

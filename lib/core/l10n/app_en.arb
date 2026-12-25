@@ -195,6 +195,7 @@
   "leaveMissions": "Leave & missions",
   "fromDate": "From date",
   "toDate": "To date",
+  "statusFilter": "Status",
   "requestType": "Request type",
   "personalLeave": "Personal leave",
   "rest": "Rest",
@@ -368,5 +369,8 @@
   "createQr": "Create branch QR",
   "qrAlreadyIssued": "A branch QR is already issued",
   "qrSecretHidden": "The previous secret cannot be shown again. Replace the code only after confirmation.",
-  "newEntryTime": "New entry time"
+  "newEntryTime": "New entry time",
+  "invalidDate": "Enter dates as YYYY-MM-DD.",
+  "employeeFilter": "Employee",
+  "previousMonths": "Earlier months"
 }

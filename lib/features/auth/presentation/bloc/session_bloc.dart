@@ -154,12 +154,13 @@ class SessionBloc extends Bloc<SessionEvent, SessionState> {
     if (_handledLink == key) {
       return;
     }
+    final pathOk = uri.path == '/callback' || uri.path == '/recovery';
     final hasProof =
         uri.queryParameters.containsKey('code') ||
         uri.queryParameters.containsKey('access_token') ||
         uri.fragment.contains('access_token') ||
         uri.fragment.contains('code=');
-    if (!hasProof) {
+    if (!pathOk || !hasProof) {
       emit(
         state.copyWith(
           busy: false,
@@ -174,9 +175,9 @@ class SessionBloc extends Bloc<SessionEvent, SessionState> {
     _handledLink = key;
     emit(state.copyWith(busy: true, errorMessage: null));
     try {
-      if (uri.path.startsWith('/callback')) {
+      if (uri.path == '/callback') {
         await _auth.handleAuthCallback(uri);
-      } else if (uri.path.startsWith('/recovery')) {
+      } else if (uri.path == '/recovery') {
         await _auth.handleRecoveryCallback(uri);
         emit(state.copyWith(status: AuthStatus.recovering, busy: false));
         return;
