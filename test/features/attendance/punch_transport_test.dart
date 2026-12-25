@@ -42,4 +42,14 @@ void main() {
     );
     expect(PunchTransport.isUncertain(error), isTrue);
   });
+
+  test('provider quota exhaustion is not treated as an accepted punch', () {
+    const error = FunctionsHttpException(
+      status: 429,
+      details: {'message': 'Too Many Requests', 'error': 'quota_exceeded'},
+    );
+    expect(PunchTransport.isStructuredPunchBody(error.details), isTrue);
+    expect(PunchTransport.isUnknownOutcomeBody(error.details), isFalse);
+    expect(error.details['accepted'], isNot(true));
+  });
 }

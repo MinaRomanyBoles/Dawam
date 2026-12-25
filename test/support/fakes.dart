@@ -85,10 +85,31 @@ class FakeAuthRepository implements AuthRepository {
   Future<void> signInWithGoogle() async {}
 
   @override
-  Future<void> handleAuthCallback(Uri uri) async {}
+  Future<void> handleAuthCallback(Uri uri) async {
+    final code = uri.queryParameters['code'];
+    if (code == null ||
+        code.isEmpty ||
+        code == 'expired' ||
+        code == 'cancelled') {
+      throw StateError('pkce_failed');
+    }
+    user = ManagerIdentity(
+      userId: 'u1',
+      email: user?.email ?? 'manager@example.test',
+      emailConfirmed: true,
+    );
+  }
 
   @override
-  Future<void> handleRecoveryCallback(Uri uri) async {}
+  Future<void> handleRecoveryCallback(Uri uri) async {
+    final code = uri.queryParameters['code'];
+    if (code == null ||
+        code.isEmpty ||
+        code == 'expired' ||
+        code == 'cancelled') {
+      throw StateError('pkce_failed');
+    }
+  }
 
   @override
   Future<void> updatePassword(String password) async {}
@@ -282,6 +303,13 @@ class EmptyScheduleRepository implements ScheduleRepository {
       startHm: '09:00',
       endHm: '17:00',
       restWeekday: DateTime.friday,
+      days: [
+        ScheduleDay(weekday: 1, startHm: '09:00', endHm: '17:00'),
+        ScheduleDay(weekday: 2, startHm: '09:00', endHm: '17:00'),
+        ScheduleDay(weekday: 3, startHm: '09:00', endHm: '17:00'),
+        ScheduleDay(weekday: 4, startHm: '09:00', endHm: '17:00'),
+        ScheduleDay(weekday: 5, startHm: '09:00', endHm: '17:00'),
+      ],
     );
   }
 
@@ -393,6 +421,7 @@ class EmptyReviewRepository implements ReviewRepository {
     Duration? chosenOffset,
     required String reason,
     required int expectedVersion,
+    required ReviewDetail preview,
   }) async => DateTime.utc(2026, 3, 2, 15);
 
   @override
@@ -447,6 +476,7 @@ class EmptyPeriodRepository implements PeriodRepository {
     required String companyId,
     required String branchId,
     required String month,
+    required int previewVersion,
   }) async {}
 
   @override
@@ -481,6 +511,7 @@ AppDependencies fakeDependencies({
   LocationGateway? locationGateway,
   ReviewRepository? reviewRepository,
   ReportRepository? reportRepository,
+  ScheduleRepository? scheduleRepository,
 }) {
   const config = AppConfig(supabaseUrl: '', supabaseAnonKey: '');
   return AppDependencies(
@@ -491,7 +522,7 @@ AppDependencies fakeDependencies({
     biometricGateway: FakeBiometricGateway(),
     organizationRepository: EmptyOrgRepository(),
     employeeRepository: EmptyEmployeeRepository(),
-    scheduleRepository: EmptyScheduleRepository(),
+    scheduleRepository: scheduleRepository ?? EmptyScheduleRepository(),
     sessionRepository: EmptySessionRepository(),
     punchRepository: punchRepository ?? FakePunchRepository(),
     locationGateway: locationGateway ?? FakeLocationGateway(),

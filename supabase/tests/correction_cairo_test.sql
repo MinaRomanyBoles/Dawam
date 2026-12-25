@@ -217,7 +217,7 @@ SELECT throws_ok(
 RESET ROLE;
 
 SELECT is(
-  (SELECT count(*)::int FROM public.report_runs),
+  (SELECT count(*)::int FROM public.report_runs WHERE company_id = 'c1111111-1111-1111-1111-111111111111'),
   0,
   'corrections do not auto-generate reports'
 );

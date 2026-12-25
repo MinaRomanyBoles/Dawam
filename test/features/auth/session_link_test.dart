@@ -46,6 +46,41 @@ void main() {
     await bloc.close();
   });
 
+  test('auth callback path prefix is rejected', () async {
+    final bloc = await started();
+    bloc.add(
+      SessionLinkReceived(Uri.parse('dawam://auth/callback-extra?code=pkce')),
+    );
+    await bloc.stream.firstWhere(
+      (state) => state.errorMessage == 'invalid_auth_link',
+    );
+    expect(bloc.state.status, AuthStatus.unauthenticated);
+    await bloc.close();
+  });
+
+  test('callback code alone is not success when PKCE exchange fails', () async {
+    final bloc = await started();
+    bloc.add(
+      SessionLinkReceived(Uri.parse('dawam://auth/callback?code=expired')),
+    );
+    await bloc.stream.firstWhere((state) => state.errorMessage != null);
+    expect(bloc.state.status, AuthStatus.unauthenticated);
+    expect(bloc.state.identity, isNull);
+    await bloc.close();
+  });
+
+  test('successful PKCE callback authenticates the pending manager', () async {
+    final bloc = await started();
+    bloc.add(
+      SessionLinkReceived(Uri.parse('dawam://auth/callback?code=pkce-code')),
+    );
+    await bloc.stream.firstWhere(
+      (state) => state.status == AuthStatus.authenticated,
+    );
+    expect(bloc.state.identity?.emailConfirmed, isTrue);
+    await bloc.close();
+  });
+
   test('recovery callback with a code enters recovering once', () async {
     final auth = FakeAuthRepository();
     final bloc = SessionBloc(

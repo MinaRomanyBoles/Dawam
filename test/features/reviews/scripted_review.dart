@@ -40,6 +40,7 @@ class ScriptedReviewRepository implements ReviewRepository {
     Duration? chosenOffset,
     required String reason,
     required int expectedVersion,
+    required ReviewDetail preview,
   }) async {
     lastLocalDate = localDate;
     lastHm = newExitHm;

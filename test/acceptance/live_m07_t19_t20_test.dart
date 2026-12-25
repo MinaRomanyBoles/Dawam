@@ -141,6 +141,7 @@ void main() {
         ),
       );
       expect(workday, '2026-03-31');
+      await finishLiveWidgetTest(tester);
       await openReview(tester, ids['reviewHist']);
       expect(
         find.textContaining('06:00'),
@@ -203,6 +204,7 @@ void main() {
       );
       expect(dstUtc.startsWith('2026-10-29 20:30:00'), isTrue);
 
+      await finishLiveWidgetTest(tester);
       await openReview(tester, ids['reviewGap']);
       await tester.ensureVisible(find.byType(DropdownButton<DateTime>));
       await tester.pump();

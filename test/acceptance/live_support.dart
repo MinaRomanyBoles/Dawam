@@ -94,6 +94,8 @@ String liveSecret(String name) {
   return value;
 }
 
+TestSupabaseGateway? _sharedLiveGateway;
+
 class TestSupabaseGateway extends SupabaseGateway {
   TestSupabaseGateway(super.config);
   bool _ready = false;
@@ -154,7 +156,7 @@ Future<AppDependencies> liveDependencies({
   if (!config.supabaseUrl.contains('127.0.0.1')) {
     fail('refusing non-local backend');
   }
-  final gateway = TestSupabaseGateway(config);
+  final gateway = _sharedLiveGateway ??= TestSupabaseGateway(config);
   await gateway.initialize();
   if (!gateway.isReady) {
     fail('local supabase gateway failed to initialize');
@@ -217,14 +219,14 @@ Future<String> psql(String sql) async {
 }
 
 Future<T> runLive<T>(WidgetTester tester, Future<T> Function() body) async {
-  final result = await tester
-      .runAsync(body)
-      .timeout(
-        const Duration(seconds: 60),
-        onTimeout: () {
-          fail('live async callback timed out');
-        },
-      );
+  final result = await tester.runAsync(() {
+    return body().timeout(
+      const Duration(seconds: 60),
+      onTimeout: () {
+        fail('live async callback timed out');
+      },
+    );
+  });
   if (result == null && null is! T) {
     fail('live async callback returned null');
   }
