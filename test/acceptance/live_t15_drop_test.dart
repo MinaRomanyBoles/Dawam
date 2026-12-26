@@ -170,6 +170,9 @@ void main() {
     );
     expect(bloc.state.requestId, originalId);
     expect(find.byType(PunchReceiptPage), findsOneWidget);
+    expect(bloc.state.receipt?.branchName, isNotNull);
+    expect(bloc.state.receipt?.branchName, isNotEmpty);
+    expect(find.text(bloc.state.receipt!.branchName!), findsOneWidget);
     final after = await runLive(
       tester,
       () => psql(
