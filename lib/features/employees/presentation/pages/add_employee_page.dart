@@ -1,0 +1,188 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../../core/design/aurora_widgets.dart';
+import '../../../../core/l10n/l10n.dart';
+import '../../../../core/network/app_failure.dart';
+import '../../../organizations/domain/org_models.dart';
+import '../../../organizations/domain/organization_repository.dart';
+import '../../domain/employee_repository.dart';
+
+class AddEmployeePage extends StatefulWidget {
+  const AddEmployeePage({super.key, required this.companyId});
+  final String companyId;
+
+  @override
+  State<AddEmployeePage> createState() => _AddEmployeePageState();
+}
+
+class _AddEmployeePageState extends State<AddEmployeePage> {
+  final _name = TextEditingController();
+  List<BranchSummary> _branches = const [];
+  List<DepartmentSummary> _departments = const [];
+  String? _branchId;
+  String? _departmentId;
+  DateTime _hireDate = DateTime.now();
+  bool _busy = false;
+  String? _error;
+  String? _pinOnce;
+  String? _createdId;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final org = context.read<OrganizationRepository>();
+      final branches = await org.listBranches(widget.companyId);
+      final departments = await org.listDepartments(widget.companyId);
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _branches = branches;
+        _departments = departments;
+        if (branches.isNotEmpty) {
+          _branchId = branches.first.id;
+        }
+      });
+    } catch (error) {
+      if (mounted) {
+        setState(() => _error = error.toString());
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickHireDate() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _hireDate,
+      firstDate: DateTime(2020),
+      lastDate: DateTime(2100),
+    );
+    if (picked != null) {
+      setState(() => _hireDate = picked);
+    }
+  }
+
+  Future<void> _save() async {
+    if (_branchId == null || _name.text.trim().isEmpty) {
+      setState(() => _error = context.l10n.requiredField);
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      final created = await context.read<EmployeeRepository>().create(
+        companyId: widget.companyId,
+        name: _name.text.trim(),
+        branchId: _branchId!,
+        departmentId: _departmentId,
+        hireDate: _hireDate,
+      );
+      setState(() {
+        _pinOnce = created.pinOnce;
+        _createdId = created.employee.id;
+      });
+    } on AppFailure catch (failure) {
+      setState(() => _error = failure.message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final branchDepartments = _departments
+        .where((item) => item.branchId == _branchId)
+        .toList();
+    return AuroraScaffold(
+      header: AuroraHeader(
+        title: l10n.addEmployee,
+        onBack: () => context.go('/manager/${widget.companyId}/employees'),
+      ),
+      body: ListView(
+        children: [
+          Text(l10n.globalEmployeeId),
+          Text(l10n.pinAfterSave),
+          const SizedBox(height: 16),
+          AuroraField(label: l10n.fullName, controller: _name),
+          const SizedBox(height: 12),
+          DropdownButtonFormField<String>(
+            // ignore: deprecated_member_use
+            value: _branchId,
+            decoration: InputDecoration(labelText: l10n.branch),
+            items: [
+              for (final branch in _branches)
+                DropdownMenuItem(value: branch.id, child: Text(branch.name)),
+            ],
+            onChanged: _createdId == null
+                ? (value) => setState(() {
+                    _branchId = value;
+                    _departmentId = null;
+                  })
+                : null,
+          ),
+          const SizedBox(height: 12),
+          DropdownButtonFormField<String?>(
+            // ignore: deprecated_member_use
+            value: _departmentId,
+            decoration: InputDecoration(labelText: l10n.department),
+            items: [
+              DropdownMenuItem<String?>(
+                value: null,
+                child: Text(l10n.noDepartment),
+              ),
+              for (final department in branchDepartments)
+                DropdownMenuItem<String?>(
+                  value: department.id,
+                  child: Text(department.name),
+                ),
+            ],
+            onChanged: _createdId == null
+                ? (value) => setState(() => _departmentId = value)
+                : null,
+          ),
+          const SizedBox(height: 12),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(l10n.hireDate),
+            subtitle: LtrText(
+              '${_hireDate.year}-${_hireDate.month.toString().padLeft(2, '0')}-${_hireDate.day.toString().padLeft(2, '0')}',
+            ),
+            trailing: const Icon(Icons.event),
+            onTap: _createdId == null ? _pickHireDate : null,
+          ),
+          if (_pinOnce != null) ...[
+            const SizedBox(height: 16),
+            Text(l10n.pinShownOnce),
+            LtrText(
+              _pinOnce!,
+              style: Theme.of(context).textTheme.headlineSmall,
+            ),
+          ],
+          if (_error != null) Text(_error!),
+        ],
+      ),
+      footer: PrimaryButton(
+        label: l10n.saveOpenProfile,
+        busy: _busy,
+        onPressed: _createdId == null
+            ? _save
+            : () => context.go(
+                '/manager/${widget.companyId}/employees/$_createdId',
+              ),
+      ),
+    );
+  }
+}

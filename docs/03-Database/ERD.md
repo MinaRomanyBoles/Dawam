@@ -72,6 +72,11 @@ erDiagram
         text result
         text reason_code
     }
+    policy_versions {
+        int revision
+        boolean requires_location
+        int verification_radius_m
+    }
     location_evidence {
         uuid attempt_id FK
         float lat

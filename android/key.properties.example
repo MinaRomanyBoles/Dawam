@@ -1,0 +1,8 @@
+# Copy this file to android/key.properties (ignored by Git) and point to an external
+# release keystore stored outside the repository with an encrypted recovery copy.
+# Never commit android/key.properties or any keystore file.
+#
+# storeFile=C:/secure/dawam-release/dawam-upload.jks
+# storePassword=REPLACE_WITH_SECRET_STORE_PASSWORD
+# keyAlias=dawam-release
+# keyPassword=REPLACE_WITH_SECRET_KEY_PASSWORD

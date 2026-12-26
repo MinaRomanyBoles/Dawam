@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Frosted Aurora Glass outer halo inside 66dp adaptive safe zone -->
+    <path
+        android:fillAlpha="0.24"
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,24 A30,30 0 1,1 53.99,24 Z" />
+    <!-- Primary clock dial -->
+    <path
+        android:fillColor="#F8F9FF"
+        android:pathData="M54,28 A26,26 0 1,1 53.99,28 Z" />
+    <!-- Subtle inner lavender ring -->
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#D8DDEE"
+        android:strokeWidth="1.8"
+        android:pathData="M54,32 A22,22 0 1,1 53.99,32 Z" />
+    <!-- Cardinal hour ticks -->
+    <path
+        android:strokeColor="#9880F5"
+        android:strokeLineCap="round"
+        android:strokeWidth="2.4"
+        android:pathData="M54,35 L54,38.5 M54,69.5 L54,73 M35,54 L38.5,54 M69.5,54 L73,54" />
+    <!-- Clock hands (balanced check-in gesture) -->
+    <path
+        android:strokeColor="#4D50D9"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="4.2"
+        android:pathData="M44.5,48.5 L54,54 L63.5,44.5" />
+    <!-- Center hub -->
+    <path
+        android:fillColor="#4D50D9"
+        android:pathData="M54,50.5 A3.5,3.5 0 1,1 53.99,50.5 Z" />
+    <!-- Mint verified attendance badge (bottom-right) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M71,59 A13,13 0 1,1 70.99,59 Z" />
+    <path
+        android:fillColor="#42C99D"
+        android:pathData="M71,61 A11,11 0 1,1 70.99,61 Z" />
+    <!-- Checkmark -->
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="3.2"
+        android:pathData="M65.8,72.2 L69.5,75.8 L76.6,68.2" />
+</vector>

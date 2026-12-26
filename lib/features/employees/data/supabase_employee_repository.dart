@@ -1,0 +1,317 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:csv/csv.dart';
+import 'package:excel/excel.dart';
+
+import '../../../core/network/app_failure.dart';
+import '../../../core/network/rpc_client.dart';
+import '../../../core/network/supabase_gateway.dart';
+import '../domain/employee_models.dart';
+import '../domain/employee_repository.dart';
+
+class SupabaseEmployeeRepository implements EmployeeRepository {
+  SupabaseEmployeeRepository(SupabaseGateway gateway)
+    : _rpc = RpcClient(gateway);
+
+  final RpcClient _rpc;
+  final Map<String, List<Map<String, dynamic>>> _previews = {};
+
+  @override
+  Future<List<EmployeeSummary>> list(
+    String companyId, {
+    String query = '',
+  }) async {
+    final employees = await _rpc.select('employees', companyId: companyId);
+    final assignments = await _rpc.select('assignments', companyId: companyId);
+    final branches = await _rpc.select('branches', companyId: companyId);
+    final departments = await _rpc.select('departments', companyId: companyId);
+    final needle = query.trim().toLowerCase();
+    return employees
+        .map((row) => _employee(row, assignments, branches, departments))
+        .where((item) {
+          if (needle.isEmpty) {
+            return true;
+          }
+          return item.name.toLowerCase().contains(needle) ||
+              item.code.toLowerCase().contains(needle);
+        })
+        .toList();
+  }
+
+  @override
+  Future<EmployeeSummary> getById(String companyId, String employeeId) async {
+    final rows = await list(companyId);
+    return rows.firstWhere(
+      (item) => item.id == employeeId,
+      orElse: () =>
+          throw const AppFailure(FailureKind.server, 'Employee not found.'),
+    );
+  }
+
+  @override
+  Future<CreatedEmployee> create({
+    required String companyId,
+    required String name,
+    required String branchId,
+    String? departmentId,
+    required DateTime hireDate,
+  }) async {
+    final data = await _rpc.rpc('save_employee', {
+      'p_company_id': companyId,
+      'p_payload': {
+        'name': name,
+        'branch_id': branchId,
+        'department_id': ?departmentId,
+        'start_on': hireDate.toIso8601String().split('T').first,
+      },
+    });
+    final map = _rpc.asMap(data);
+    final pin = map['pin']?.toString();
+    if (pin == null || pin.isEmpty) {
+      throw const AppFailure(FailureKind.server, 'PIN was not returned.');
+    }
+    final employee = await getById(companyId, map['id'].toString());
+    return CreatedEmployee(employee: employee, pinOnce: pin);
+  }
+
+  @override
+  Future<String> resetPin(String companyId, String employeeId) async {
+    final data = await _rpc.rpc('reset_pin', {
+      'p_company_id': companyId,
+      'p_employee_id': employeeId,
+    });
+    final pin = _rpc.asMap(data)['pin']?.toString();
+    if (pin == null || pin.isEmpty) {
+      throw const AppFailure(FailureKind.server, 'PIN was not returned.');
+    }
+    return pin;
+  }
+
+  @override
+  Future<ImportPreview> previewImport({
+    required String companyId,
+    required String fileName,
+    required List<int> bytes,
+  }) async {
+    _previews.removeWhere((key, _) => key.startsWith('$companyId:'));
+    final rows = _parseRows(fileName, bytes);
+    final data = await _rpc.rpc('preview_import', {
+      'p_company_id': companyId,
+      'p_rows': rows,
+    });
+    final map = _rpc.asMap(data);
+    final previewId = map['preview_key']?.toString() ?? '';
+    _previews['$companyId:$previewId'] = rows;
+    final errors = _rpc.asList(map['errors']).map((row) {
+      return ImportRowError(
+        row: (row['row'] as num?)?.toInt() ?? 0,
+        message: row['error']?.toString() ?? row['message']?.toString() ?? '',
+      );
+    }).toList();
+    return ImportPreview(
+      previewId: previewId,
+      fileName: fileName,
+      validRows: rows.length - errors.where((item) => item.row > 0).length,
+      errors: errors,
+    );
+  }
+
+  @override
+  Future<void> commitImport({
+    required String companyId,
+    required String previewId,
+  }) async {
+    final key = '$companyId:$previewId';
+    final rows = _previews[key];
+    if (rows == null) {
+      throw const AppFailure(FailureKind.validation, 'Import preview expired.');
+    }
+    final data = await _rpc.rpc('commit_import', {
+      'p_company_id': companyId,
+      'p_rows': rows,
+      'p_preview_key': previewId,
+    });
+    final map = _rpc.asMap(data);
+    if (map['ok'] != true) {
+      throw const AppFailure(
+        FailureKind.validation,
+        'Import was not committed.',
+      );
+    }
+    _previews.remove(key);
+  }
+
+  @override
+  Future<void> transfer({
+    required String companyId,
+    required String employeeId,
+    required String branchId,
+    required DateTime effectiveOn,
+  }) async {
+    await _rpc.rpc('change_assignment', {
+      'p_company_id': companyId,
+      'p_employee_id': employeeId,
+      'p_to_branch_id': branchId,
+      'p_effective_on': effectiveOn.toIso8601String().split('T').first,
+      'p_kind': 'transfer',
+    });
+  }
+
+  @override
+  Future<void> terminate(String companyId, String employeeId) async {
+    await _rpc.rpc('change_assignment', {
+      'p_company_id': companyId,
+      'p_employee_id': employeeId,
+      'p_to_branch_id': null,
+      'p_effective_on': DateTime.now()
+          .toUtc()
+          .toIso8601String()
+          .split('T')
+          .first,
+      'p_kind': 'terminate',
+    });
+  }
+
+  @override
+  Future<void> rehire(
+    String companyId,
+    String employeeId,
+    String branchId,
+  ) async {
+    await _rpc.rpc('change_assignment', {
+      'p_company_id': companyId,
+      'p_employee_id': employeeId,
+      'p_to_branch_id': branchId,
+      'p_effective_on': DateTime.now()
+          .toUtc()
+          .toIso8601String()
+          .split('T')
+          .first,
+      'p_kind': 'rehire',
+    });
+  }
+
+  EmployeeSummary _employee(
+    Map<String, dynamic> row,
+    List<Map<String, dynamic>> assignments,
+    List<Map<String, dynamic>> branches,
+    List<Map<String, dynamic>> departments,
+  ) {
+    Map<String, dynamic>? assignment;
+    for (final item in assignments) {
+      if (item['employee_id'].toString() == row['id'].toString()) {
+        assignment = item;
+      }
+    }
+    String branchName = '';
+    String? departmentName;
+    if (assignment != null) {
+      for (final branch in branches) {
+        if (branch['id'].toString() == assignment['branch_id'].toString()) {
+          branchName = branch['name']?.toString() ?? '';
+        }
+      }
+      if (assignment['department_id'] != null) {
+        for (final department in departments) {
+          if (department['id'].toString() ==
+              assignment['department_id'].toString()) {
+            departmentName = department['name']?.toString();
+          }
+        }
+      }
+    }
+    return EmployeeSummary(
+      id: row['id'].toString(),
+      code: row['employee_code']?.toString() ?? '',
+      name: row['name']?.toString() ?? '',
+      branchName: branchName,
+      departmentName: departmentName,
+      status: row['archived_at'] == null ? 'active' : 'archived',
+    );
+  }
+
+  List<Map<String, dynamic>> _parseRows(String fileName, List<int> bytes) {
+    if (bytes.isEmpty) {
+      throw const AppFailure(
+        FailureKind.validation,
+        'Selected file is empty.',
+        code: 'import_file_invalid',
+      );
+    }
+    final lower = fileName.toLowerCase();
+    try {
+      if (lower.endsWith('.csv')) {
+        var text = utf8.decode(bytes, allowMalformed: true);
+        if (text.startsWith('\uFEFF')) {
+          text = text.substring(1);
+        }
+        text = text.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
+        final table = const CsvToListConverter(eol: '\n').convert(text);
+        if (table.isEmpty) {
+          return const [];
+        }
+        final headers = table.first
+            .map((cell) => cell.toString().trim().toLowerCase())
+            .toList();
+        return table
+            .skip(1)
+            .where(
+              (line) =>
+                  line.any((c) => c != null && c.toString().trim().isNotEmpty),
+            )
+            .map((line) {
+              final row = <String, dynamic>{};
+              for (var i = 0; i < headers.length && i < line.length; i++) {
+                row[headers[i]] = line[i]?.toString().trim();
+              }
+              return _normalizeImportRow(row);
+            })
+            .toList();
+      }
+      final excel = Excel.decodeBytes(Uint8List.fromList(bytes));
+      if (excel.tables.isEmpty) {
+        return const [];
+      }
+      final sheet = excel.tables.values.first;
+      if (sheet.rows.isEmpty) {
+        return const [];
+      }
+      final headers = sheet.rows.first
+          .map((cell) => cell?.value?.toString().trim().toLowerCase() ?? '')
+          .toList();
+      return sheet.rows
+          .skip(1)
+          .where(
+            (line) => line.any(
+              (c) => c?.value != null && c!.value.toString().trim().isNotEmpty,
+            ),
+          )
+          .map((line) {
+            final row = <String, dynamic>{};
+            for (var i = 0; i < headers.length && i < line.length; i++) {
+              row[headers[i]] = line[i]?.value?.toString().trim();
+            }
+            return _normalizeImportRow(row);
+          })
+          .toList();
+    } on AppFailure {
+      rethrow;
+    } catch (_) {
+      throw const AppFailure(
+        FailureKind.validation,
+        'Could not parse the selected file.',
+        code: 'import_file_invalid',
+      );
+    }
+  }
+
+  Map<String, dynamic> _normalizeImportRow(Map<String, dynamic> row) {
+    return {
+      'name': row['name'] ?? row['employee_name'] ?? row['الاسم'],
+      'employee_code': ?(row['employee_code'] ?? row['code'] ?? row['id']),
+      'branch_id': ?row['branch_id'],
+      'department_id': ?row['department_id'],
+    };
+  }
+}
