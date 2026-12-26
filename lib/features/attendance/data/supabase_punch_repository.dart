@@ -196,7 +196,19 @@ class SupabasePunchRepository with FailClosed implements PunchRepository {
 
   PunchReceipt? _maybeReceipt(Map<String, dynamic> data, String employeeCode) {
     if (data['receipt'] is Map) {
-      return _receipt(data['receipt'] as Map, employeeCode);
+      final merged = <String, dynamic>{
+        ...data,
+        ...(data['receipt'] as Map).map(
+          (key, value) => MapEntry(key.toString(), value),
+        ),
+      };
+      if (merged['branch_name'] == null && data['branch_name'] != null) {
+        merged['branch_name'] = data['branch_name'];
+      }
+      if (merged['employee_code'] == null && data['employee_code'] != null) {
+        merged['employee_code'] = data['employee_code'];
+      }
+      return _receipt(merged, employeeCode);
     }
     if (data['accepted'] == true && data['punch_id'] != null) {
       return _receipt(data, employeeCode);
