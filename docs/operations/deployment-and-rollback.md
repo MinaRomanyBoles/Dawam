@@ -5,10 +5,11 @@
 | Field | Value |
 |---|---|
 | Android `applicationId` / `namespace` | `com.dawam.dawam` |
-| Current Branch Version | `1.0.0+2` (pre-cutover RC; production cutover APK uses `versionCode >= 3` from approved `main`) |
+| Current Production Release Version | `1.0.0+3` (`fcb413e515e3ff9dd23eb4cee7c071c93a510dfb` on `main`; historical pre-cutover RCs were `1.0.0+1`/`1.0.0+2`) |
 | Android SDK | `minSdk=24`, `targetSdk=36` |
 | Deep Links | `dawam://auth/callback`, `dawam://auth/recovery`, `dawam://branch` (strictly separated) |
-| Production Supabase Project | `kchpjxxrixxsbiaueojt` (`eu-west-3`) — Uniform projects are strictly out of scope |
+| Production Supabase Project | `kchpjxxrixxsbiaueojt` (`eu-west-3`, migrations `001`–`033` applied, `prepare-punch` & `record-punch` v2 active) — Uniform projects are strictly out of scope |
+| Public Website & Privacy Policy | `https://dawam.minaromany.online/` & `https://dawam.minaromany.online/privacy` (dedicated Cloudflare Pages project `dawam-site`, separate from portfolio) |
 
 ## 2. Database Migration Strategy (Forward-Only)
 

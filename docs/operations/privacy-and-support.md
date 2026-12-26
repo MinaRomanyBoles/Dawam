@@ -22,10 +22,11 @@
 
 ## 3. Data Retention & Governance
 
-- Attendance punches, manual correction revisions (`punch_revisions`), audit events (`audit_events`), and monthly branch closures (`closures`) are retained as permanent company business records.
-- Raw `location_evidence` and rejected `punch_attempts` retention periods should be formally confirmed by the company owner before onboarding live employees.
+- Attendance punches, manual correction revisions (`punch_revisions`), audit events (`audit_events`), and monthly branch closures (`closures`) are retained as permanent company business records while the company remains active.
+- **Current retention disclosure (accurate as of 2026-12-26)**: Raw `location_evidence` rows and rejected `punch_attempts` rows are protected by RLS and inaccessible to `anon` or general queries, **but no automatic scheduled expiry/deletion job is currently implemented**. Company owners should adopt a formal retention policy before onboarding live employees; manual deletion or manager account removal can be requested via the official support channel below.
+- Public bilingual privacy policy: [https://dawam.minaromany.online/privacy](https://dawam.minaromany.online/privacy).
 
 ## 4. Support & Incident Response
 
 - **Employee support**: Employees facing unknown punch outcomes (`S04`/`S05`), forgotten PINs, or out-of-range rejections contact their company manager (who can verify records, issue manual corrections with reason, or reset PINs).
-- **Manager support**: For account recovery, use the in-app password reset link (`dawam://auth/recovery`). For technical incidents or release regressions, report the app version (`1.0.0+1`), branch/company context (no PINs or tokens), and timestamp to the repository maintainer via the official Dawam support channel.
+- **Manager support**: For account recovery, use the in-app password reset link (`dawam://auth/recovery`). For technical incidents, privacy requests, or release regressions, report the app version (currently `1.0.0+3`), branch/company context (no PINs or tokens), and timestamp to `minaromanyofficial@gmail.com`.

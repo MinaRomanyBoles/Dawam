@@ -1,43 +1,72 @@
-# نتائج التحقق · مرشح الإصدار على الفرع `feat/dawam-phases-3-5`
+# نتائج التحقق الفعلية · الإصدار الإنتاجي `1.0.0+3` وإطلاق الموقع وOAuth
 
-التاريخ: 26 ديسمبر 2026. الفرع: `feat/dawam-phases-3-5`. لم يُطلب اعتماد بصري ولم تُنشأ حسابات تجريبية. المثيل العامل لقاعدة البيانات المحلية لم يُعد ضبطه. آخر ترحيل محلي: `202612240033_branch_radius_version_guard.sql`. تم دمج التزام إزالة النسخ الاحتياطي الخارجي المخصص (`798ef745ada2748e7ada8ffaece577c514f2c6dd`) بحيث يقتصر `T35` على خصوصية سجلات رصد الأعطال (`Q47`) مع الإبقاء على النسخ الاحتياطي المدار عبر Supabase واسترداد مفتاح التوقيع ومنطق استرداد التطبيق وسلامة الترحيلات. الترحيلات السحابية على مشروع Dawam (`kchpjxxrixxsbiaueojt`) عند `030` (`closed_month_guard`) بانتظار استكمال بوابات المراجعة والدمج قبل الترقية الإنتاجية (`031` → `032` → `033`). الرقمان المعتمدان لـ `T34`: محلي **100/100 وp95 = 48ms**، سحابي **100/100 وp95 = 432ms ودفعة 20/20**.
+التاريخ: 26 ديسمبر 2026 · الالتزام الإنتاجي لتطبيق Android على `main`: `fcb413e515e3ff9dd23eb4cee7c071c93a510dfb` (`1.0.0+3`) · فرع توثيق وموقع الإطلاق: `feat/dawam-website-oauth-docs-launch`.
+لم يُعد ضبط قاعدة البيانات المحلية العاملة، ولم تُمسّ قواعد أو خدمات مشروعَي Uniform أو الموقع الشخصي القائم (`minaromany.online`).
 
-## البيئة
+> **فصل خطوط الأساس التاريخية عن الحالة الحالية**: شملت الجولات السابقة مرشّحَي ما قبل القطع (`1.0.0+1` و`1.0.0+2` على PR #1). تم دمج PR #1 في `main` (`fcb413e`)، وتنفيذ القطع الإنتاجي على Dawam Cloud (`kchpjxxrixxsbiaueojt`) بالترحيلات `001`–`033` ودالتَي Edge `v2`، وبناء الحزمة الإنتاجية الموقّعة `1.0.0+3`، ثم إطلاق الموقع العام وسياسة الخصوصية على `https://dawam.minaromany.online/` ونقل Google OAuth (`dawam-518916`) إلى وضع الإنتاج مع توثيق ونشر Branding.
 
-| البند | النتيجة الفعلية |
+## 1. الحالة الحية للخدمات والبنية الإنتاجية (تم التحقق 2026-12-26)
+
+| الخدمة | الحالة الفعلية المتحقّقة |
 |---|---|
-| Flutter / Dart | 3.44.4 / 3.12.2 |
-| Node.js | v24.11.1 (Windows) لاختبار دوال Edge مباشرة عبر `node --test` |
-| الهوية والإصدار | `com.dawam.dawam` · `1.0.0+2` (مرشح ما قبل الترقية؛ إصدار الإنتاج الموقّع يستخدم `versionCode >= 3` من `main` المعتمد) · `minSdk=24` · `targetSdk=36` |
-| الهاتف الفعلي `phone-a` | `SM-A566B` (`Android 17`) متصل ومفوّض عبر USB (`adb reverse tcp:54321 tcp:54321`) — نُفّذ عليه `integration_test/physical_device_acceptance_test.dart` بالكامل؛ شاشة القفل (`isKeyguardShowing=true`) أوقفت إطارات Choreographer لاختبارات الواجهة المصوّرة فاستُكملت الواجهة المصوّرة على `dawam_api36` |
-| المحاكي | `dawam_api36` (`Android 16`, `D:\dawam-avd`) — نُفّذت عليه اختبارات التكامل الثلاثة (`app_smoke_test.dart`، `branch_link_camera_test.dart`، `physical_device_acceptance_test.dart`) بنجاح كامل |
-| Supabase المحلي (WSL) | يعمل بسلامة، آخر ترحيل `202612240033_branch_radius_version_guard.sql`، ودالتا `prepare-punch` و`record-punch` حيّتان |
-| Dawam السحابي | `kchpjxxrixxsbiaueojt` (`eu-west-3`, `ACTIVE_HEALTHY`, PG 17.12). مشروعا Uniform خارج النطاق تمامًا ولم يُمسّا |
-| فحص صلاحيات المصادقة | `Supabase`: وصول MCP لمشروع Dawam فقط مع قراءة GoTrue العامة (`email=true`, `google=false`) وغياب Management API لتعديل Auth؛ `Google Cloud`: مفقود (`MISSING`)؛ `SMTP`: مفقود (`MISSING` — AWS SES/Route53 أعادا `AccessDeniedException` ولا نطاقات في Vercel) |
+| حزمة الإنتاج الموقّعة (`1.0.0+3`) | `com.dawam.dawam` (`versionCode=3`, `minSdk=24`, `targetSdk=36`) من الالتزام `fcb413e` · SHA-256: `27cf35e31d2183ef0cf06d4658a4c67de5c99ed06a15bd592d794accf9bfa580` · شهادة التوقيع (`CN=Dawam Release, O=Dawam, C=EG`): `7c42f3202da0587c491307c498249fd4f4d9f478a91ad5eaeb4f29ed944bb893` |
+| الموقع العام وسياسة الخصوصية (`Cloudflare Pages: dawam-site`) | `https://dawam.minaromany.online/` (`HTTP 200`, ثنائي اللغة AR افتراضي RTL / EN LTR) · `https://dawam.minaromany.online/privacy` (`HTTP 200` مباشر دون إعادة توجيه) · `minaromany.online` و`www.minaromany.online` لم يتأثرا (`HTTP 200`) |
+| Google Auth Platform (`dawam-518916`) | **Audience**: `In production` (`User type: External`) · **Branding**: `Verified and published` (`Your branding has been verified and is being shown to users`، بعد توثيق ملكية `https://dawam.minaromany.online/` في Search Console عبر ملف HTML) · **Data Access**: `Verification is not required` (0 نطاقات حساسة أو مقيدة؛ `openid`, `email`, `profile` فقط) |
+| Resend Custom SMTP (`dawam.minaromany.online`) | النطاق **`Verified`** (DKIM/SPF) · المرسِل `noreply@dawam.minaromany.online` عبر `smtp.resend.com:465` · جميع سجلات DNS الأصلية محفوظة |
+| Dawam Cloud Supabase (`kchpjxxrixxsbiaueojt`) | PG 17.12 · الترحيلات `001`–`033` كاملة · `prepare-punch` و`record-punch` (`v2`, `ACTIVE`, `verify_jwt: false`) · **26/26** جدول عام بـ RLS (`0` بدون RLS) · **`0`** دوال RPC عامة متاحة لـ `anon` · **`0`** حركات مكررة · الحجم `75 MB` (`15.04%` من 500 MB) · `pg_cron` (`dawam-recover-due-work`, `* * * * *`) آخر 5 تشغيلات `succeeded` · ملاحظة خطة مجانية: `auth_leaked_password_protection` معطّلة على خطة Supabase المجانية |
 
-## نتائج الفحوص الآلية واختبارات الجهاز الحقيقي
+## 2. نتائج الفحوص الآلية (أُعيد تشغيلها في 2026-12-26)
 
 | الفحص | النتيجة الفعلية |
 |---|---|
-| `flutter gen-l10n` + `build_runner` + `dart format --output=none --set-exit-if-changed lib test integration_test` | خروج 0 (لا فروق) |
-| `flutter analyze` | No issues found |
-| `flutter test` | **162/162 PASS** (يشمل `branch_compatibility_and_loading_test.dart` و`branch_verification_radius_test.dart` و`monitoring_privacy_t35_test.dart`) |
-| `node --test supabase/functions/punch_receipt.test.ts` | **8/8 PASS** (توحيد الإيصال و`branch_name` و`allowed_radius_m` و`policy_changed` واختبار خصوصية السجلات `T35/Q47`) |
-| `npx supabase test db` (pgTAP) | **28 ملفًا · 504 اختبارات · PASS** (يشمل `branch_verification_radius_test.sql` و`branch_radius_version_guard_test.sql`) |
-| `bash scripts/verify_migrations_upgrade.sh` (4 قواعد معزولة) | `CLEAN_REPLAY_OK migrations=33` و`UPGRADE_FROM_030_OK` (`42703` مؤكد + ترقية `031..033`) و`UPGRADE_FROM_031_OK` (`42703` مؤكد + ترقية `032..033`) و`UPGRADE_FROM_032_OK` (`version_required` + حفظ التحديثات القديمة) |
-| `integration_test/physical_device_acceptance_test.dart` على **`phone-a` (`SM-A566B`, Android 17)** | **PASS** (تخصيص النطاق وحفظه وإعادة الجلب الباردة وحارس `033` `version_required`/`version_conflict` + `T09` تدوير QR ورفض الرمز القديم والفرع الخطأ + `T13`/`T14` قراءة ~40م ترفض عند 25م وتقبل عند 100م دخولًا وخروجًا مع `policy_changed` وتعطيل GPS وإيصال `branch_name` + سباق `T12` بعميلين مستقلين + سباق `T26` بعميلين مستقلين + قفل المدير `Q16`؛ `CLEANUP_REMAINING_USERS=0`) |
-| `app_smoke_test.dart` + `branch_link_camera_test.dart` + `physical_device_acceptance_test.dart` على **`dawam_api36` (`Android 16`)** | **4/4 PASS** (مسار الموظف البارد والدافئ، تحليل الروابط دون تسجيل تلقائي، وكامل مصفوفة `033` وT09/T12/T13/T14/T26/Q16) |
-| اختبارات القبول الحية السابقة (`live_t14_s03`, `live_t15_drop`, `live_m07_t19_t20`, `run_local_email`, `run_t02_delayed_switch`, `run_t12_concurrent`, `run_t15_rpc_drop_edge`, `run_csv_owner`, `run_t31_job_gap`) | **PASS** محليًا (مع إزالة `run_t35_restore.mjs` وسكربتات النسخ الاحتياطي المخصصة بموجب `798ef745`) |
-| `flutter build apk --release` بدون بيانات توقيع | **يفشل بوضوح (`exit 1`)** مع تعطيل التوقيع التجريبي |
+| `dart format --output=none --set-exit-if-changed lib test integration_test` | **PASS** (0 فروق · 160 ملفًا) |
+| `flutter analyze` | **PASS** (`No issues found`) |
+| `flutter test` | **PASS · 162/162** |
+| `node --test supabase/functions/punch_receipt.test.ts` | **PASS · 8/8** |
+| `npx supabase test db` (pgTAP) | **PASS · 28 ملفًا · 504/504** |
+| `bash scripts/verify_migrations_upgrade.sh` | **PASS · 4 قواعد معزولة** (`CLEAN_REPLAY_OK migrations=33`, `UPGRADE_FROM_030_OK`, `UPGRADE_FROM_031_OK`, `UPGRADE_FROM_032_OK`) |
+| فحص الموقع الثابت والروابط المحلية (`site/`) | **PASS** (8 ملفات أساسية + 11 لقطة حقيقية + الأيقونة، 0 روابط معطوبة، 0 نصوص مؤقتة) |
+| اختبار Google OAuth الحي على الحزمة الموقّعة `1.0.0+3` (`dawam_api36` ضد Dawam Cloud) | **PASS** لإطلاق Chrome PKCE وعرض الهوية الموثّقة (`to continue to Dawam` + رابط `Privacy Policy` دون خطأ Testing) والرجوع النظيف عند الإلغاء |
 
-## إصلاحات مراجعة `6c3601f` (المخاطران 1 و2 + T35/Q47)
+## 3. مصالحة مصفوفة القبول الكاملة (36 حالة: `T01`–`T36`)
 
-- **المخاطر 1 (التوافق ضد `030`/`031` مقابل `032`/`033`)**: `SupabaseOrganizationRepository` يفحص وجود `branches.verification_radius_m` قبل أي تعديل في `createCompany` (لمنع إنشاء شركة يتيمة) و`saveBranch`، ويرفض أي استجابة `manage_organization` تخلو من `verification_radius_m` أو تخالف القيمة المطلوبة بدل تعويضها بقيمة الطلب، مع رسالة موطّنة (`backendUpgradeRequired`).
-- **المخاطر 2 (تحميل `EditBranchPage` والقفل التفاؤلي `033`)**: تعطيل الحقول وزر الحفظ وإعادة التعيين حتى يكتمل تحميل الفرع ونسخته `version` بنجاح، تصفير الحقول وتجاهل الاستجابات المتقادمة عند تبديل `branchId`/`companyId`، زر إعادة المحاولة عند الفشل أو غياب الفرع، والترحيل الأمامي الجديد `202612240033_branch_radius_version_guard.sql` الذي يفرض `version_required` عند تعديل `verification_radius_m` دون `p_expected_version` مع الإبقاء على التحديثات القديمة التي لا ترسل النطاق.
-- **خصوصية سجلات الأعطال (`T35 / Q47`)**: لا توجد أي نداءات `print`/`debugPrint` في `lib/`، وطبقة `FailClosed` تخفي تفاصيل أخطاء الشبكة الخام خلف `unknown_outcome`، وسجلات دوال Edge تسجّل رموزًا ثابتة وحالة HTTP فقط بلا أي PIN أو بريد أو رمز QR أو إحداثيات (`monitoring_privacy_t35_test.dart` + `punch_receipt.test.ts`).
+الملخص الصريح: **30/36 `PASS` · 6/36 `PARTIAL` · 0 `FAIL` · 0 `BLOCKED` · 0 `NOT RUN`**.
 
-## العوائق الخارجية المتبقية قبل الدمج والترقية الإنتاجية
-
-1. **مسح الكاميرا الحي (`T01`) وGPS الميداني الخارجي (`T13`) على شاشة `phone-a` المفتوحة**: اختُبر التوجيه وتحليل الروابط والقراءات المحددة برمجيًا على `phone-a` و`dawam_api36`، لكن مسح رمز QR مطبوع/معروض بكاميرا الهاتف الحقيقية وتجربة GPS الميدانية في الهواء الطلق يتطلبان تشغيلًا يدويًا من المالك على شاشة الهاتف المفتوحة.
-2. **ضبط Google Web OAuth وخدمة SMTP المخصصة على Dawam السحابي (`T03`)**: يتطلب تنفيذ المالك في Google Cloud Console ومزوّد SMTP ولوحة تحكم Supabase (`kchpjxxrixxsbiaueojt`) وفق جدول فحص الصلاحيات.
-3. **المراجعة المستقلة واعتماد طلب الدمج PR #1 (`T36`)**: قبل الدمج وترقية السحابة (`031` → `032` → `033`) ونشر دوال Edge وبناء APK الإنتاج النهائي (`versionCode >= 3`).
+| الحالة | النتيجة | المتوقع مقابل الملاحظ فعليًا | الالتزام/الإصدار | التاريخ | البيئة | الدليل المختصر | الفجوة المتبقية |
+|---|---|---|---|---|---|---|---|
+| **T01** | **PARTIAL** | فتح `dawam://branch` البارد والدافئ يفتح مسار الموظف دون حركة تلقائية أو كشف المدير، وبث الكاميرا `MobileScanner` يعمل على `phone-a` | `fcb413e` / `1.0.0+3` | 2026-12-26 | `phone-a` (`SM-A566B`) + `dawam_api36` | `branch_link_camera_test.dart` (2/2 PASS) + بث CameraX فعلي + فتح رابط بارد على APK الإنتاج | توجيه عدسة `phone-a` يدويًا لمسح رمز QR حي معروض على شاشة أخرى أثناء المراجعة اليدوية |
+| **T02** | **PASS** | تبديل الشركة يلغي/يهمل الردود السابقة ويفصل النطاق دون استيراد SDK في طبقة المجال | `fcb413e` / `1.0.0+3` | 2026-12-26 | محلي + `flutter test` | `run_t02_delayed_switch` + اختبارات BLoC و`flutter analyze` | لا توجد |
+| **T03** | **PARTIAL** | التسجيل وتأكيد البريد والاستعادة عبر Resend (`dawam://auth/recovery`) نجحت كاملة؛ Google OAuth نُقل إلى `In production` مع Branding موثّق ومنشور وإطلاق Chrome PKCE الموثّق والإلغاء النظيف وقفل `Q16` | `fcb413e` / `1.0.0+3` | 2026-12-26 | Dawam Cloud + `dawam_api36` + `phone-a` | تسليم Resend (`Delivered`)، `auth.identities`، شاشة Chrome `to continue to Dawam` + `Privacy Policy`، واختبار `Q16` | إتمام تسجيل دخول تفاعلي بحساب Google ثانٍ خارج قائمة الاختبار السابقة على الهاتف يدويًا |
+| **T04** | **PASS** | رفض تكرار كود الموظف عالميًا بين الشركات وتحديد الفرع دون كشف قائمة عامة | `fcb413e` / `1.0.0+3` | 2026-12-26 | Supabase محلي | pgTAP (`constraints_test.sql`، `punch_rules_test.sql`) + `flutter test` | لا توجد |
+| **T05** | **PASS** | إعادة ضبط PIN تولّد 6 خانات عشوائية وتبطل الدليل السابق دون تسجيل القيمة | `fcb413e` / `1.0.0+3` | 2026-12-26 | Supabase محلي | pgTAP + `flutter test` + `monitoring_privacy_t35_test.dart` | لا توجد |
+| **T06** | **PASS** | معاينة CSV/Excel تعرض كل أخطاء الصفوف وتمنع الإدخال الجزئي وتفرض حد 100 موظف نشط | `fcb413e` / `1.0.0+3` | 2026-12-26 | Supabase محلي | pgTAP + `flutter test` | لا توجد |
+| **T07** | **PASS** | منع النقل المؤرّخ مع حضور مفتوح، وبعد التسوية يحتفظ بالرمز والـ PIN والحركات التاريخية بفرعها | `fcb413e` / `1.0.0+3` | 2026-12-26 | Supabase محلي | pgTAP (`acceptance_remaining_test.sql`) | لا توجد |
+| **T08** | **PASS** | إعادة التوظيف بعد فجوة تحافظ على نفس معرّف الموظف بتكليف جديد بلا غيابات خلال الفجوة | `fcb413e` / `1.0.0+3` | 2026-12-26 | Supabase محلي | pgTAP (`acceptance_remaining_test.sql`) | لا توجد |
+| **T09** | **PARTIAL** | استمرار QR عبر الجلسات وإبطاله فور التدوير ورفض الفرع غير المطابق متحققة برمجيًا على الهاتف والمحاكي | `fcb413e` / `1.0.0+3` | 2026-12-26 | `phone-a` + `dawam_api36` + محلي | `physical_device_acceptance_test.dart` + pgTAP `acceptance_t09_t10_t11_test.sql` | مسح رمز QR المُدوَّر يدويًا بكاميرا `phone-a` بالتزامن مع `T01` |
+| **T10** | **PASS** | انتهاء الخدمة أو الجلسة تلقائيًا يمنع `IN` ويسمح فقط بإكمال `OUT` المؤهل بعد التحقق | `fcb413e` / `1.0.0+3` | 2026-12-26 | Supabase محلي | pgTAP (`acceptance_t09_t10_t11_test.sql`، `pr1_recheck_test.sql`) | لا توجد |
+| **T11** | **PASS** | الإيقاف اليدوي للجلسة يمنع كل الحركات حتى الاستئناف حتى مع وجود حضور مفتوح أو استثناءات | `fcb413e` / `1.0.0+3` | 2026-12-26 | Supabase محلي | pgTAP (`acceptance_t09_t10_t11_test.sql`) | لا توجد |
+| **T12** | **PARTIAL** | رفض الحركة العكسية عند 04:59 وقبولها عند 05:00 ومهلة الفشل المنفصلة وسباق التزامن بعميلين مستقلين متحققة على `phone-a` و`dawam_api36` | `fcb413e` / `1.0.0+3` | 2026-12-26 | `phone-a` + `dawam_api36` + محلي | `physical_device_acceptance_test.dart` + `run_t12_concurrent` + pgTAP `acceptance_t12_t16_t23_t28_t31_test.sql` | شرط «هاتفان فعليان» حرفيًا غير مستوفى لتوفر هاتف فعلي واحد فقط (`phone-a` + محاكي `dawam_api36`) |
+| **T13** | **PASS** | النطاق الافتراضي 50م والمخصص (`20/25/35/75/100/150/500م`)، حد `≤ R` مقابل `> R` قبل التقريب، الأرقام العربية/الإنجليزية، `policy_changed`، حارس `033`، وقراءة GPS فعلية من عتاد `phone-a` | `fcb413e` / `1.0.0+3` | 2026-12-26 | `phone-a` (عتاد GPS حقيقي) + `dawam_api36` + محلي | `REAL_HW_GPS_OK (accuracyM=20.0)` داخل 50م وخارج 25م + pgTAP `branch_verification_radius_test.sql` & `branch_radius_version_guard_test.sql` + `flutter test` | لا توجد |
+| **T14** | **PASS** | رفض خارج النطاق يعرض `allowed_radius_m` الفعلي على S03 ويتجاهل قيمة العميل ويحفظ دليل الرفض تحت RLS دون كشف إحداثيات الفرع، ولا يلتقط عند تعطيل GPS | `fcb413e` / `1.0.0+3` | 2026-12-26 | `phone-a` + `dawam_api36` + محلي | `REAL_HW_GPS_OUT_OF_RANGE_PASS (allowedRadiusM=25)` + `punch_receipt.test.ts` + `flutter test` + pgTAP | لا توجد |
+| **T15** | **PASS** | انقطاع الاتصال بعد الحفظ يعرض S05 ويسترجع الإيصال الواحد مع `branch_name` التاريخي دون تكرار الحركة ويمسح الحقول | `fcb413e` / `1.0.0+3` | 2026-12-26 | محلي + Edge + `flutter test` | `live_t15_drop` + `run_t15_rpc_drop_edge` + `punch_receipt.test.ts` + `unknown_outcome_page_test.dart` | لا توجد |
+| **T16** | **PASS** | رفض مدير شركة أخرى و`anon` عن جميع الجداول والتقارير والـ RPCs | `fcb413e` / `1.0.0+3` | 2026-12-26 | Dawam Cloud + محلي | Cloud: `26/26` جداول بـ RLS و`0` دوال `anon` + pgTAP `rls_isolation_test.sql` & `pr1_device_anon_rpc_test.sql` | لا توجد |
+| **T17** | **PASS** | أولوية الجدول (استثناء اليوم ← موظف ← فرع ← شركة) مع الحفاظ على التاريخ | `fcb413e` / `1.0.0+3` | 2026-12-26 | Supabase محلي | pgTAP (`pr1_premerge_schedule_scope_test.sql`، `time_rules_test.sql`) | لا توجد |
+| **T18** | **PASS** | إجازة 7 أيام بينها عطلة و2 راحة تُصنّف 4 شخصية + 1 عطلة + 2 راحة | `fcb413e` / `1.0.0+3` | 2026-12-26 | Supabase محلي | pgTAP (`pr1_recheck_schedule_test.sql`) | لا توجد |
+| **T19** | **PASS** | وردية 22:00 آخر الشهر حتى 06:00 التالي تُحسب 8 ساعات للشهر الأول وإغلاقه ينتظر نهايتها | `fcb413e` / `1.0.0+3` | 2026-12-26 | Supabase محلي | pgTAP (`acceptance_t19_t20_test.sql`) + `live_m07_t19_t20` | لا توجد |
+| **T20** | **PASS** | التعامل الصحيح مع الأوقات المتكررة وغير الموجودة عند تغيير الساعة بتوقيت القاهرة وفروق UTC | `fcb413e` / `1.0.0+3` | 2026-12-26 | Supabase محلي | pgTAP (`acceptance_t19_t20_test.sql`، `correction_cairo_test.sql`) | لا توجد |
+| **T21** | **PASS** | عدم الربط التلقائي عند حد 24 ساعة أو بدء الوردية التالية مع تنبيه بلا ساعات مختلقة | `fcb413e` / `1.0.0+3` | 2026-12-26 | Supabase محلي | pgTAP (`time_rules_test.sql`) | لا توجد |
+| **T22** | **PASS** | حضور ثانٍ بعد المهلة يبقي الأول ناقصًا ويقرن الانصراف بالأحدث | `fcb413e` / `1.0.0+3` | 2026-12-26 | Supabase محلي | pgTAP (`punch_rules_test.sql`) | لا توجد |
+| **T23** | **PASS** | تطابق الأمثلة الستة في مرجع الوقت مع دمج التداخل وعدم تعويض النقص بالإضافي | `fcb413e` / `1.0.0+3` | 2026-12-26 | Supabase محلي | pgTAP (`time_rules_test.sql`، `acceptance_t12_t16_t23_t28_t31_test.sql`) | لا توجد |
+| **T24** | **PASS** | الحضور والخروج قبل الوردية ثم عودة متأخرة يطلب قرارًا يمنع الإغلاق؛ العودة بعد الدوام تبقي الانصراف المبكر | `fcb413e` / `1.0.0+3` | 2026-12-26 | Supabase محلي | pgTAP (`acceptance_t24_test.sql`) | لا توجد |
+| **T25** | **PASS** | الإعفاء الكامل والمأمورية بلا حركة وحسم تعارض المأمورية مع يوم الراحة قبل الحفظ | `fcb413e` / `1.0.0+3` | 2026-12-26 | Supabase محلي | pgTAP (`acceptance_remaining_test.sql`) | لا توجد |
+| **T26** | **PARTIAL** | التصحيح المتزامن لنفس الإصدار يقبل مرة واحدة ويحفظ الأصل والسبب والمنفّذ ويرفض النسخة المتقادمة بعميلين مستقلين على `phone-a` و`dawam_api36` | `fcb413e` / `1.0.0+3` | 2026-12-26 | `phone-a` + `dawam_api36` + محلي | `physical_device_acceptance_test.dart` + pgTAP `pr1_recheck_ops_test.sql` | شرط «جهازَين فعليَين (هاتفين)» حرفيًا غير مستوفى لتوفر هاتف فعلي واحد فقط |
+| **T27** | **PASS** | حضور خارج الوردية فقط (غياب ونقص + إضافي) والجدول المفقود (مراجعة بلا افتراض غياب) | `fcb413e` / `1.0.0+3` | 2026-12-26 | Supabase محلي | pgTAP (`pr1_premerge_missing_schedule_test.sql`، `time_rules_test.sql`) | لا توجد |
+| **T28** | **PASS** | لا حساب عند فتح التقرير؛ بقاء آخر نسخة وتاريخها مع تنبيه قِدمها عند التعديل أو فشل التحديث | `fcb413e` / `1.0.0+3` | 2026-12-26 | محلي + `flutter test` | pgTAP (`acceptance_t12_t16_t23_t28_t31_test.sql`) + `flutter test` | لا توجد |
+| **T29** | **PASS** | إغلاق الفرع السليم فقط وحظر الفرع الذي به خروج ناقص أو قرار تأخير معلق مع موانع موطّنة | `fcb413e` / `1.0.0+3` | 2026-12-26 | محلي + `flutter test` | pgTAP (`acceptance_t29_t30_test.sql`، `branch_close_test.sql`) + `flutter test` | لا توجد |
+| **T30** | **PASS** | منع تعديل شهر مغلق ثم السماح بعد إعادة فتح النسخة المعروضة بسبب مع حفظ النسخة السابقة | `fcb413e` / `1.0.0+3` | 2026-12-26 | محلي + `flutter test` | pgTAP (`acceptance_t29_t30_test.sql`، `pr1_device_closed_reclose_test.sql`) + `flutter test` | لا توجد |
+| **T31** | **PASS** | استدراك المهام الفائتة (`dawam-recover-due-work`) دون مضاعفة التنبيه أو تحديث التقارير تلقائيًا | `fcb413e` / `1.0.0+3` | 2026-12-26 | Dawam Cloud + محلي | Cloud `cron.job_run_details` (آخر 5 تشغيلات `succeeded`) + pgTAP `cron_recovery_test.sql` + `run_t31_job_gap` | لا توجد |
+| **T32** | **PASS** | تصدير CSV UTF-8 يطابق الفلاتر والنسخة والعربية، وإلغاء اختيار الملف لا يعرض نجاحًا زائفًا | `fcb413e` / `1.0.0+3` | 2026-12-26 | محلي + `flutter test` | `run_csv_owner` + اختبارات `reports` | لا توجد |
+| **T33** | **PASS** | حفظ لغة الجهاز/التغيير اليدوي بعد إعادة التشغيل واتجاه RTL/LTR وتكبير 200% دون اقتطاع | `fcb413e` / `1.0.0+3` | 2026-12-26 | `dawam_api36` + `flutter test` | `flutter test` + فحص 11 لقطة حقيقية باللغتين العربية والإنجليزية | لا توجد |
+| **T34** | **PASS** | حمل 100 موظف أقل بكثير من 2000ms (محلي `100/100` `p95=48ms`، سحابي معزول `100/100` `p95=432ms`، دفعة `20/20`) ورفض 429 دون تجاوز أو ترقية تلقائية | `fcb413e` / `1.0.0+3` | 2026-12-26 | معزول + Dawam Cloud | `quota_bloc_test.dart` + قياسات T34 المعتمدة + Cloud DB `75 MB` (`15.04%`) | لا توجد |
+| **T35** | **PASS** | سجلات الأعطال وEdge تصدر رموز أخطاء وتوقيتات فقط بلا بيانات شخصية أو PIN أو إحداثيات (`Q47`) | `fcb413e` / `1.0.0+3` | 2026-12-26 | محلي + Edge + `flutter test` | `monitoring_privacy_t35_test.dart` + `punch_receipt.test.ts` + صفر `print`/`debugPrint` في `lib/` | لا توجد |
+| **T36** | **PARTIAL** | فرع ميزة ووثائق محدثة واختبارات خضراء ومراجعة فنية مستقلة لـ PR #1 (`PASS` قبل دمج `fcb413e`) | `feat/dawam-website-oauth-docs-launch` | 2026-12-26 | GitHub PR #1 + PR #2 | PR #1 مدموج + CI أخضر (`Run #51982174496`)؛ PR #2 بانتظار مراجعة مستقلة (دون موافقة ذاتية) | اعتماد المراجعة المستقلة على PR #2 (توثيق/موقع) |
