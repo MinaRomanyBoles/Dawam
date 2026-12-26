@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-lang="ar"
+  data-title-ar="سياسة الخصوصية — دوام (Dawam)"
+  data-title-en="Privacy Policy — Dawam">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>سياسة الخصوصية — دوام (Dawam)</title>
+  <meta name="description" content="سياسة الخصوصية، صلاحيات أندرويد، التعامل مع الموقع والرموز السرية، ومزودي الخدمة لتطبيق دوام (Dawam)." />
+  <link rel="icon" type="image/svg+xml" href="/assets/dawam-icon.svg" />
+  <link rel="canonical" href="https://dawam.minaromany.online/privacy" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&family=Inter:wght@400;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="aurora-bg" aria-hidden="true"></div>
+
+  <header class="site-header">
+    <div class="container nav-inner">
+      <a class="brand" href="/">
+        <img src="/assets/dawam-icon.svg" alt="Dawam icon" width="38" height="38" />
+        <span class="lang-ar">دوام</span>
+        <span class="lang-en">Dawam</span>
+      </a>
+      <nav class="nav-links" aria-label="Main navigation">
+        <a href="/">
+          <span class="lang-ar">الرئيسية</span>
+          <span class="lang-en">Home</span>
+        </a>
+        <a href="/privacy" aria-current="page">
+          <span class="lang-ar">سياسة الخصوصية</span>
+          <span class="lang-en">Privacy Policy</span>
+        </a>
+        <a href="https://github.com/MinaRomanyBoles/Dawam" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <button id="lang-toggle" class="lang-toggle" type="button">English</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container doc-shell">
+    <article class="doc-card">
+      <div class="badge">
+        <span class="lang-ar">آخر تحديث: ديسمبر 2026 • تطبيق com.dawam.dawam</span>
+        <span class="lang-en">Last updated: December 2026 • Package com.dawam.dawam</span>
+      </div>
+
+      <h1>
+        <span class="lang-ar">سياسة الخصوصية لتطبيق دوام (Dawam)</span>
+        <span class="lang-en">Dawam Privacy Policy</span>
+      </h1>
+
+      <p>
+        <span class="lang-ar">
+          توضح هذه السياسة بدقة البيانات التي يجمعها تطبيق أندرويد <strong>دوام (Dawam)</strong>
+          (المعرّف <code>com.dawam.dawam</code>) والموقع العام <code>dawam.minaromany.online</code>،
+          وكيفية استخدامها وحمايتها والاحتفاظ بها. يقتصر عمل دوام على إدارة حضور وانصراف الموظفين،
+          التقارير التشغيلية، والإغلاق الشهري للفروع، ولا يجمع بيانات إعلانية ولا يتتبع المستخدمين في الخلفية.
+        </span>
+        <span class="lang-en">
+          This policy describes accurately what data the <strong>Dawam</strong> Android application
+          (<code>com.dawam.dawam</code>) and public website (<code>dawam.minaromany.online</code>) collect,
+          how it is processed, protected, and retained. Dawam is strictly an employee attendance, reporting,
+          and branch closure system; it contains no advertising SDKs and performs no background tracking.
+        </span>
+      </p>
+
+      <h2>
+        <span class="lang-ar">1. البيانات التي يتم جمعها واستخدامها</span>
+        <span class="lang-en">1. Information We Collect and Process</span>
+      </h2>
+      <ul class="lang-ar">
+        <li><strong>بيانات حساب المدير:</strong> عنوان البريد الإلكتروني، والاسم الظاهر (إن وُجد)، وهوية المصادقة الأساسية عند اختيار تسجيل الدخول عبر Google (النطاقات <code>openid</code> و<code>email</code> و<code>profile</code> فقط).</li>
+        <li><strong>بيانات الشركة والعمليات:</strong> أسماء الشركات والفروع والأقسام، الإحداثيات اليدوية ونطاق التحقق بالمتر لكل فرع (<code>verification_radius_m</code>)، جداول الدوام، الاستثناءات، وسجلات الإغلاق الشهري (<code>closures</code>).</li>
+        <li><strong>بيانات الموظفين والحضور:</strong> اسم الموظف والرقم الوظيفي وحالة التوظيف، الرمز السري (PIN) المحفوظ بشكل مشفّر ومملّح عبر <code>pgcrypto</code> داخل جدول <code>employee_secrets</code> دون أي وصول مباشر من التطبيق، وحركات الحضور والانصراف وتصحيحاتها (<code>punch_revisions</code>) وسجل التدقيق (<code>audit_events</code>).</li>
+        <li><strong>أدلة الموقع عند الطلب فقط:</strong> قراءة GPS أمامية لمرة واحدة (<code>location_evidence</code>) وسجل محاولات التسجيل (<code>punch_attempts</code>) فقط عندما يبادر الموظف بتسجيل حركة حضور أو انصراف وتكون سياسة الفرع تتطلب التحقق من الموقع. لا تُعرض الإحداثيات الخام للموظفين ولا تُصدَّر في ملفات CSV.</li>
+      </ul>
+      <ul class="lang-en">
+        <li><strong>Manager account identity:</strong> Email address, optional display name, and basic identity claims when using optional Google Sign-In (strictly <code>openid</code>, <code>email</code>, and <code>profile</code> scopes—no Gmail, Drive, Contacts, or Calendar access).</li>
+        <li><strong>Company &amp; operational records:</strong> Companies, branches, departments, manager-entered branch coordinates and verification radius (<code>verification_radius_m</code>), work schedules, leave/mission exceptions, and monthly branch closures (<code>closures</code>).</li>
+        <li><strong>Employee &amp; attendance records:</strong> Employee name, code, employment status, salted hashed 6-digit PINs stored via <code>pgcrypto</code> inside <code>employee_secrets</code> (with zero direct client table access), verified attendance punches, manual correction revisions (<code>punch_revisions</code>), and audit events (<code>audit_events</code>).</li>
+        <li><strong>On-demand foreground location evidence:</strong> One-shot foreground GPS readings (<code>location_evidence</code>) and punch attempt logs (<code>punch_attempts</code>) captured solely during an explicit employee punch when the branch session requires location verification. Raw coordinates are never shown back to employees or exported in CSV reports.</li>
+      </ul>
+
+      <h2>
+        <span class="lang-ar">2. صلاحيات تطبيق أندرويد</span>
+        <span class="lang-en">2. Android App Permissions</span>
+      </h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>
+                <span class="lang-ar">الصلاحية</span>
+                <span class="lang-en">Permission</span>
+              </th>
+              <th>
+                <span class="lang-ar">الغرض الفعلي</span>
+                <span class="lang-en">Actual Purpose</span>
+              </th>
+              <th>
+                <span class="lang-ar">متى تُطلب</span>
+                <span class="lang-en">When Requested</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>INTERNET</code></td>
+              <td>
+                <span class="lang-ar">التواصل المشفّر عبر HTTPS لتسجيل الحضور ووقت الخادم وإدارة الفروع</span>
+                <span class="lang-en">Encrypted HTTPS communication for attendance verification, server time, and manager workflows</span>
+              </td>
+              <td>
+                <span class="lang-ar">عند التثبيت (صلاحية أساسية)</span>
+                <span class="lang-en">Install-time (normal)</span>
+              </td>
+            </tr>
+            <tr>
+              <td><code>CAMERA</code></td>
+              <td>
+                <span class="lang-ar">مسح رمز QR الخاص بجلسة الفرع عند تفعيل التحقق عبر QR</span>
+                <span class="lang-en">Scanning a branch session QR code when QR verification is enabled</span>
+              </td>
+              <td>
+                <span class="lang-ar">عند فتح شاشة المسح فقط (اختياري)</span>
+                <span class="lang-en">Runtime, only on QR scan (optional)</span>
+              </td>
+            </tr>
+            <tr>
+              <td><code>ACCESS_FINE_LOCATION</code> / <code>ACCESS_COARSE_LOCATION</code></td>
+              <td>
+                <span class="lang-ar">قراءة موقع أمامية لمرة واحدة للتحقق من وجود الموظف داخل نطاق الفرع</span>
+                <span class="lang-en">One-shot foreground GPS reading to verify employee presence within the branch radius</span>
+              </td>
+              <td>
+                <span class="lang-ar">أثناء محاولة تسجيل تتطلب الموقع فقط</span>
+                <span class="lang-en">Runtime, only during a location-enabled punch</span>
+              </td>
+            </tr>
+            <tr>
+              <td><code>USE_BIOMETRIC</code> / <code>USE_FINGERPRINT</code></td>
+              <td>
+                <span class="lang-ar">فتح قفل جلسة المدير بعد الانتقال للخلفية</span>
+                <span class="lang-en">Unlocking a background-locked manager session</span>
+              </td>
+              <td>
+                <span class="lang-ar">على شاشة قفل المدير فقط</span>
+                <span class="lang-en">Runtime, on manager lock screen</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        <span class="lang-ar">لا يطلب دوام صلاحية الموقع في الخلفية ولا صلاحيات التخزين العام؛ إذ يعتمد التصدير والاستيراد (CSV/Excel) على منتقي ملفات النظام (Storage Access Framework).</span>
+        <span class="lang-en">Dawam declares no background location permission and no broad external storage permission; CSV/Excel import and export use Android's system Storage Access Framework picker.</span>
+      </p>
+
+      <h2>
+        <span class="lang-ar">3. مزودو البنية التحتية والجهات الثالثة</span>
+        <span class="lang-en">3. Service Providers &amp; Data Processors</span>
+      </h2>
+      <ul class="lang-ar">
+        <li><strong>Supabase:</strong> استضافة قاعدة بيانات PostgreSQL، نظام المصادقة، ووظائف Edge Functions للتحقق من الحركات.</li>
+        <li><strong>Google Sign-In:</strong> خيار مصادقة اختياري للمديرين عبر متصفح النظام (PKCE) بنطاقات الهوية الأساسية فقط (<code>openid</code>، <code>email</code>، <code>profile</code>). لا يشارك دوام بيانات Google مع أي أطراف إعلانية ولا يبيع أي بيانات مستخدمين.</li>
+        <li><strong>Resend:</strong> إرسال رسائل البريد الإلكتروني التشغيلية لتأكيد حساب المدير واستعادة كلمة المرور من العنوان <code>noreply@dawam.minaromany.online</code>.</li>
+        <li><strong>Cloudflare Pages:</strong> استضافة هذا الموقع الثابت وصفحة سياسة الخصوصية على <code>dawam.minaromany.online</code>.</li>
+      </ul>
+      <ul class="lang-en">
+        <li><strong>Supabase:</strong> Managed PostgreSQL database, authentication service, and Edge Functions for server-side punch verification.</li>
+        <li><strong>Google Sign-In:</strong> Optional manager authentication via system-browser PKCE using basic identity scopes only (<code>openid</code>, <code>email</code>, <code>profile</code>). Dawam never sells user data or shares Google account data with advertising networks.</li>
+        <li><strong>Resend:</strong> Transactional email delivery for manager account confirmation and password recovery sent from <code>noreply@dawam.minaromany.online</code>.</li>
+        <li><strong>Cloudflare Pages:</strong> Static web hosting for this public homepage and privacy policy at <code>dawam.minaromany.online</code>.</li>
+      </ul>
+
+      <h2>
+        <span class="lang-ar">4. الأمان وعزل البيانات</span>
+        <span class="lang-en">4. Security Controls</span>
+      </h2>
+      <ul class="lang-ar">
+        <li>تشفير كامل أثناء النقل عبر HTTPS/TLS، وتعطيل النسخ الاحتياطي التلقائي وحركة النص الواضح في إصدار أندرويد (<code>allowBackup="false"</code>، <code>usesCleartextTraffic="false"</code>).</li>
+        <li>تفعيل <strong>Row Level Security (RLS)</strong> على جميع جداول قاعدة البيانات العامة لضمان العزل الكامل بين الشركات.</li>
+        <li>حظر تسجيل الرموز السرية (PINs) أو رموز المصادقة أو الإحداثيات الخام داخل سجلات الأخطاء أو الإيصالات.</li>
+      </ul>
+      <ul class="lang-en">
+        <li>All traffic is encrypted in transit over HTTPS/TLS, and release Android builds enforce <code>allowBackup="false"</code> and <code>usesCleartextTraffic="false"</code>.</li>
+        <li><strong>Row Level Security (RLS)</strong> is enabled across all public database tables to enforce strict multi-tenant company isolation.</li>
+        <li>PINs, auth tokens, and raw GPS coordinates are excluded from external error logs and receipts.</li>
+      </ul>
+
+      <h2>
+        <span class="lang-ar">5. الاحتفاظ بالبيانات وطلبات الحذف</span>
+        <span class="lang-en">5. Data Retention &amp; Deletion Requests</span>
+      </h2>
+      <p>
+        <span class="lang-ar">
+          تُحفظ سجلات الحضور والانصراف، وتصحيحاتها المؤرخة (<code>punch_revisions</code>)، وسجل التدقيق (<code>audit_events</code>)،
+          وسجلات الإغلاق الشهري للفروع (<code>closures</code>) كسجلات تشغيلية دائمة خاصة بالشركة طالما ظل حساب الشركة نشطًا.
+        </span>
+        <span class="lang-en">
+          Verified attendance punches, manual correction revisions (<code>punch_revisions</code>), audit events
+          (<code>audit_events</code>), and monthly branch closures (<code>closures</code>) are retained as durable
+          company operational records while the company account remains active.
+        </span>
+      </p>
+      <div class="notice-box">
+        <span class="lang-ar">
+          <strong>إفصاح دقيق حول الاحتفاظ الحالي:</strong> صفوف <code>location_evidence</code> الخام ومحاولات التسجيل المرفوضة
+          (<code>punch_attempts</code>) محمية بالكامل بـ RLS وغير مكشوفة للاستعلامات العامة، إلا أنه <strong>لا توجد حاليًا مهمة
+          حذف تلقائي مجدولة (automatic expiry)</strong> تنتهي بموجبها هذه الصفوف تلقائيًا. ينبغي على مالك الشركة اعتماد سياسة
+          الاحتفاظ الملائمة قبل تشغيل الموظفين فعليًا، ويمكن طلب حذفها أو حذف حساب الشركة عبر البريد الرسمي أدناه.
+        </span>
+        <span class="lang-en">
+          <strong>Accurate current retention disclosure:</strong> Raw <code>location_evidence</code> rows and rejected
+          <code>punch_attempts</code> records are protected by strict RLS and are never exposed to general queries,
+          but <strong>currently have no automated scheduled expiry or purge job</strong>. Company owners should confirm
+          their retention governance before onboarding live employees, and may request data or account deletion via the
+          support contact below.
+        </span>
+      </div>
+
+      <h2>
+        <span class="lang-ar">6. التواصل وطلبات الخصوصية</span>
+        <span class="lang-en">6. Contact &amp; Privacy Requests</span>
+      </h2>
+      <p>
+        <span class="lang-ar">
+          لأي استفسار يتعلق بالخصوصية أو طلب حذف بيانات أو حساب مدير، يُرجى التواصل مع مشغّل تطبيق دوام عبر البريد الرسمي:<br />
+          <a href="mailto:minaromanyofficial@gmail.com"><code>minaromanyofficial@gmail.com</code></a>
+        </span>
+        <span class="lang-en">
+          For privacy questions, data-access requests, or manager account deletion, please contact the Dawam operator at:<br />
+          <a href="mailto:minaromanyofficial@gmail.com"><code>minaromanyofficial@gmail.com</code></a>
+        </span>
+      </p>
+    </article>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>
+        <span class="lang-ar">© 2026 دوام (Dawam) — جميع الحقوق محفوظة.</span>
+        <span class="lang-en">© 2026 Dawam — All rights reserved.</span>
+      </div>
+      <div class="footer-links">
+        <a href="/">
+          <span class="lang-ar">الرئيسية</span>
+          <span class="lang-en">Home</span>
+        </a>
+        <a href="https://github.com/MinaRomanyBoles/Dawam" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="mailto:minaromanyofficial@gmail.com">minaromanyofficial@gmail.com</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="/site.js"></script>
+</body>
+</html>

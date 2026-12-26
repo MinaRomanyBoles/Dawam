@@ -53,6 +53,7 @@ test/acceptance/live_ids.json
 *.pem
 supabase/.temp/
 supabase/.branches/
+.wrangler/
 
 # Stitch archive, temp extracts, and the untracked working plan
 stitch_dawam_arabic_attendance_app.zip

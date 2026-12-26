@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="512" height="512" role="img" aria-label="Dawam app icon">
+  <defs>
+    <linearGradient id="auroraBg" x1="10" y1="8" x2="98" y2="100" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#7795FF"/>
+      <stop offset="50%" stop-color="#5968F1"/>
+      <stop offset="100%" stop-color="#8A6CF5"/>
+    </linearGradient>
+    <clipPath id="roundedIcon">
+      <rect x="0" y="0" width="108" height="108" rx="24" ry="24"/>
+    </clipPath>
+  </defs>
+  <g clip-path="url(#roundedIcon)">
+    <rect x="0" y="0" width="108" height="108" fill="url(#auroraBg)"/>
+    <path d="M0,0 L72,0 C58,28 32,46 0,56 Z" fill="#FFFFFF" fill-opacity="0.18"/>
+    <path d="M108,108 L40,108 C56,82 80,66 108,58 Z" fill="#4D50D9" fill-opacity="0.16"/>
+    <!-- Frosted Aurora Glass outer halo -->
+    <circle cx="54" cy="54" r="30" fill="#FFFFFF" fill-opacity="0.24"/>
+    <!-- Primary clock dial -->
+    <circle cx="54" cy="54" r="26" fill="#F8F9FF"/>
+    <!-- Subtle inner lavender ring -->
+    <circle cx="54" cy="54" r="22" fill="none" stroke="#D8DDEE" stroke-width="1.8"/>
+    <!-- Cardinal hour ticks -->
+    <path d="M54,35 L54,38.5 M54,69.5 L54,73 M35,54 L38.5,54 M69.5,54 L73,54" stroke="#9880F5" stroke-width="2.4" stroke-linecap="round"/>
+    <!-- Clock hands -->
+    <path d="M44.5,48.5 L54,54 L63.5,44.5" fill="none" stroke="#4D50D9" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <!-- Center hub -->
+    <circle cx="54" cy="54" r="3.5" fill="#4D50D9"/>
+    <!-- Mint verified attendance badge -->
+    <circle cx="71" cy="72" r="13" fill="#FFFFFF"/>
+    <circle cx="71" cy="72" r="11" fill="#42C99D"/>
+    <path d="M65.8,72.2 L69.5,75.8 L76.6,68.2" fill="none" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>
