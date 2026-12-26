@@ -53,10 +53,25 @@ jobs:
       - name: Run Flutter unit and widget tests
         run: flutter test
 
-      - name: Verify release build fails closed without signing secrets
+      - name: Verify unsigned release build fails closed with exact signing diagnostic
         run: |
-          if flutter build apk --release --dart-define=SUPABASE_URL=https://example.invalid --dart-define=SUPABASE_ANON_KEY=ci-placeholder; then
-            echo "ERROR: Release APK unexpectedly built without release signing config!"
+          set +e
+          flutter build apk --release \
+            --dart-define=SUPABASE_URL=https://example.invalid \
+            --dart-define=SUPABASE_ANON_KEY=ci-placeholder > /tmp/unsigned-release.log 2>&1
+          EXIT_CODE=$?
+          set -e
+          cat /tmp/unsigned-release.log
+          if [ "${EXIT_CODE}" -eq 0 ]; then
+            echo "ERROR: Release APK unexpectedly succeeded without release signing config!"
+            exit 1
+          fi
+          if ! grep -Fq "Dawam release signing is not configured." /tmp/unsigned-release.log; then
+            echo "ERROR: Release build failed for an unrelated reason instead of the missing-signing guard!"
+            exit 1
+          fi
+          if ! grep -Fq "Debug signing fallback is disabled for release builds." /tmp/unsigned-release.log; then
+            echo "ERROR: Expected no-debug-fallback diagnostic missing from unsigned release output!"
             exit 1
           fi
 
@@ -83,12 +98,24 @@ jobs:
         run: node --test supabase/functions/punch_receipt.test.ts
 
   database:
-    name: Clean DB migrations, 030->031 upgrade & pgTAP
+    name: Clean DB migrations, 030->031 upgrade, backup tests & pgTAP
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Install PostgreSQL 17 client tools for backup/restore regression tests
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq curl ca-certificates gnupg openssl
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          . /etc/os-release
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt ${VERSION_CODENAME}-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list >/dev/null
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client-17
+          pg_dump --version
 
       - name: Setup Supabase CLI
         uses: supabase/setup-cli@v1
@@ -102,6 +129,11 @@ jobs:
         run: |
           PG_CONTAINER="$(docker ps --format '{{.Names}}' | grep '^supabase_db_' | head -n 1)"
           DAWAM_PG_CONTAINER="${PG_CONTAINER}" bash scripts/verify_migrations_upgrade.sh
+
+      - name: Run encrypted backup & isolated restore regression suite
+        run: |
+          PG_CONTAINER="$(docker ps --format '{{.Names}}' | grep '^supabase_db_' | head -n 1)"
+          DAWAM_PG_CONTAINER="${PG_CONTAINER}" bash scripts/test_backup_restore.sh
 
       - name: Run pgTAP database test suite
         run: supabase test db
