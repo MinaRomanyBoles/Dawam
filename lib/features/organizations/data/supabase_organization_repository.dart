@@ -1,7 +1,9 @@
+import '../../../core/network/app_failure.dart';
 import '../../../core/network/rpc_client.dart';
 import '../../../core/network/supabase_gateway.dart';
 import '../domain/org_models.dart';
 import '../domain/organization_repository.dart';
+import '../domain/radius_validator.dart';
 
 class SupabaseOrganizationRepository implements OrganizationRepository {
   SupabaseOrganizationRepository(SupabaseGateway gateway)
@@ -37,6 +39,7 @@ class SupabaseOrganizationRepository implements OrganizationRepository {
   Future<CompanySummary> createCompany({
     required String name,
     String? firstBranch,
+    int? firstBranchRadiusM,
     String? department,
   }) async {
     final created = _rpc.asMap(
@@ -53,7 +56,11 @@ class SupabaseOrganizationRepository implements OrganizationRepository {
         await _rpc.rpc('manage_organization', {
           'p_company_id': companyId,
           'p_level': 'branch',
-          'p_payload': {'name': firstBranch.trim()},
+          'p_payload': {
+            'name': firstBranch.trim(),
+            'verification_radius_m':
+                firstBranchRadiusM ?? kDefaultVerificationRadiusM,
+          },
         }),
       );
       branchCount = 1;
@@ -96,6 +103,10 @@ class SupabaseOrganizationRepository implements OrganizationRepository {
         name: row['name']?.toString() ?? '',
         latitude: (row['latitude'] as num?)?.toDouble(),
         longitude: (row['longitude'] as num?)?.toDouble(),
+        verificationRadiusM:
+            (row['verification_radius_m'] as num?)?.toInt() ??
+            kDefaultVerificationRadiusM,
+        version: (row['version'] as num?)?.toInt() ?? 1,
         employeeCount: assignments
             .where((item) => item['branch_id'].toString() == id)
             .length,
@@ -119,6 +130,8 @@ class SupabaseOrganizationRepository implements OrganizationRepository {
     required String name,
     double? latitude,
     double? longitude,
+    int? verificationRadiusM,
+    int? expectedVersion,
     List<String> departments = const [],
   }) async {
     final payload = <String, dynamic>{
@@ -126,15 +139,50 @@ class SupabaseOrganizationRepository implements OrganizationRepository {
       'id': ?branchId,
       'latitude': ?latitude,
       'longitude': ?longitude,
+      'verification_radius_m': ?verificationRadiusM,
     };
-    final saved = _rpc.asMap(
-      await _rpc.rpc('manage_organization', {
-        'p_company_id': companyId,
-        'p_level': 'branch',
-        'p_payload': payload,
-      }),
-    );
+    Map<String, dynamic> saved;
+    try {
+      saved = _rpc.asMap(
+        await _rpc.rpc('manage_organization', {
+          'p_company_id': companyId,
+          'p_level': 'branch',
+          'p_payload': payload,
+          'p_expected_version': ?expectedVersion,
+        }),
+      );
+    } on AppFailure catch (failure) {
+      final lower = failure.message.toLowerCase();
+      if (lower.contains('version_conflict')) {
+        throw const AppFailure(
+          FailureKind.conflict,
+          'version_conflict',
+          code: 'version_conflict',
+        );
+      }
+      if (lower.contains('invalid_verification_radius')) {
+        throw const AppFailure(
+          FailureKind.validation,
+          'invalid_verification_radius',
+          code: 'invalid_verification_radius',
+        );
+      }
+      if (lower.contains('location_required_without_coordinates')) {
+        throw const AppFailure(
+          FailureKind.validation,
+          'location_required_without_coordinates',
+          code: 'location_required_without_coordinates',
+        );
+      }
+      rethrow;
+    }
     final id = (saved['id'] ?? branchId).toString();
+    final savedRadius =
+        (saved['verification_radius_m'] as num?)?.toInt() ??
+        verificationRadiusM ??
+        kDefaultVerificationRadiusM;
+    final savedVersion =
+        (saved['version'] as num?)?.toInt() ?? ((expectedVersion ?? 0) + 1);
     final existing = await _rpc.select('departments', companyId: companyId);
     for (final dep in departments) {
       final trimmed = dep.trim();
@@ -159,6 +207,8 @@ class SupabaseOrganizationRepository implements OrganizationRepository {
       name: name,
       latitude: latitude,
       longitude: longitude,
+      verificationRadiusM: savedRadius,
+      version: savedVersion,
       departments: departments,
     );
   }

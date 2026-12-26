@@ -198,6 +198,7 @@ class EmptyOrgRepository implements OrganizationRepository {
   Future<CompanySummary> createCompany({
     required String name,
     String? firstBranch,
+    int? firstBranchRadiusM,
     String? department,
   }) async => CompanySummary(id: 'c1', name: name, branchCount: 0);
 
@@ -215,8 +216,18 @@ class EmptyOrgRepository implements OrganizationRepository {
     required String name,
     double? latitude,
     double? longitude,
+    int? verificationRadiusM,
+    int? expectedVersion,
     List<String> departments = const [],
-  }) async => BranchSummary(id: branchId ?? 'b1', name: name);
+  }) async => BranchSummary(
+    id: branchId ?? 'b1',
+    name: name,
+    latitude: latitude,
+    longitude: longitude,
+    verificationRadiusM: verificationRadiusM ?? 50,
+    version: (expectedVersion ?? 0) + 1,
+    departments: departments,
+  );
 }
 
 class EmptyEmployeeRepository implements EmployeeRepository {

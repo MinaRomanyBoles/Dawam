@@ -14,7 +14,7 @@
 | الجدول | الحقول المميزة | القيود |
 |---|---|---|
 | `companies` | id, owner_id, name, archived_at | المالك مرجع إلزامي واحد إلى auth.users، يمكنه امتلاك عدة شركات |
-| `branches` | name, latitude, longitude | زوج إحداثيات صالح معًا، إلزامي عند تفعيل الموقع |
+| `branches` | name, latitude, longitude, verification_radius_m | زوج إحداثيات صالح معًا، إلزامي عند تفعيل الموقع؛ `verification_radius_m` عدد صحيح موجب بالمتر (الافتراضي 50) قابل للتخصيص لكل فرع مع `version` لمنع تضارب التعديل |
 | `departments` | branch_id, name | فريد بالفرع بعد تطبيع الاسم |
 | `employees` | employee_code, name, archived_at | قيد فرادة عام للكود وحد 100 نشط في معاملة مقفلة على الشركة |
 | `employee_secrets` | employee_id, pin_hash, credential_version, changed_at | صف خاص لكل موظف، المفتاح الشركة والموظف. إعادة الضبط تبطل الدليل السابق |
@@ -35,7 +35,7 @@
 |---|---|---|
 | `branch_tokens` | branch_id, token_digest, issued_at, revoked_at? | بصمة فريدة ورمز سارٍ واحد للفرع، مستقل عن تجديد الجلسة |
 | `sessions` | branch_id, validity, state, stopped_at? | جلسات التفعيل غير متداخلة. التوقف اليدوي مميز عن انتهاء الصلاحية الزمني |
-| `policy_versions` | branch_id, session_id, revision, requires_qr, requires_location, lat?, lng?, effective_at | إصدار فريد داخل الجلسة يحتفظ بموقع الفرع المطبّق وقت المحاولة |
+| `policy_versions` | branch_id, session_id, revision, requires_qr, requires_location, lat?, lng?, verification_radius_m, effective_at | إصدار فريد داخل الجلسة يحتفظ بموقع الفرع ونصف قطر التحقق المطبّقين وقت المحاولة (`verification_radius_m > 0`) |
 | `punch_attempts` | request_id, employee_id, branch_id, policy_id?, action, result, reason_code?, received_at, credential_version | طلب نهائي فريد بعد توثيق الهوية. المرفوض بلا حركة. لا تحفظ PIN أو سر الرمز أو بيانات الدخول |
 | `location_evidence` | attempt_id, lat, lng, accuracy_m, measured_at, distance_m?, verdict, reason_code? | صفر أو دليل واحد لكل محاولة ذات قراءة. يشمل الرفض عند توفر القراءة. لا سجل عند تعطيل الموقع أو غياب القراءة |
 | `punches` | employee_id, branch_id, assignment_id, shift_id, attempt_id?, action, occurred_at, source, actor_id?, reason? | أصل ثابت. لكل محاولة مقبولة حركة واحدة فقط. الإدخال اليدوي يتطلب مديرًا وسببًا دون دليل جغرافي مصطنع |

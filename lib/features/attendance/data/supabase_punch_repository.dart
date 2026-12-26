@@ -57,6 +57,9 @@ class SupabasePunchRepository with FailClosed implements PunchRepository {
         challenge: data['challenge'] as String?,
         requiresQr: data['requires_qr'] == true,
         requiresLocation: data['requires_location'] == true,
+        allowedRadiusM: PunchErrorMapper.parsePositiveRadius(
+          data['allowed_radius_m'] ?? data['verification_radius_m'],
+        ),
         retryAfterSeconds:
             data['retry_after_s'] as int? ??
             data['retry_after_seconds'] as int?,
@@ -161,6 +164,8 @@ class SupabasePunchRepository with FailClosed implements PunchRepository {
           'accepted': false,
           'error': mapped.code,
           if (mapped.distanceM != null) 'distance_m': mapped.distanceM,
+          if (mapped.allowedRadiusM != null)
+            'allowed_radius_m': mapped.allowedRadiusM,
         };
       }
       throw const AppFailure(

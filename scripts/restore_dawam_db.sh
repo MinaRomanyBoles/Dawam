@@ -158,7 +158,8 @@ pg_restore \
   --use-list="${LIST_FILE}" \
   "${RAW_DUMP}"
 
-# 5. Assert post-restore security, schema, counts, and cross-tenant RLS isolation.
+# 5. Assert post-restore security, schema, counts, recent punches, closures,
+#    bidirectional tenant isolation, and optional/required Auth login.
 VERIFY_LINE="$(psql "${DAWAM_RESTORE_DB_URL}" -v ON_ERROR_STOP=1 -t -A -c "
 SELECT
   has_table_privilege('authenticated', 'public.companies', 'SELECT')::text
@@ -168,11 +169,16 @@ SELECT
   || '|' || (SELECT count(*) FROM pg_policies WHERE schemaname='public' AND tablename='employee_secrets')::text
   || '|' || (SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE')::text
   || '|' || (SELECT count(*) FROM public.companies)::text
+  || '|' || (SELECT count(*) FROM public.branches)::text
+  || '|' || (SELECT count(*) FROM public.employees)::text
   || '|' || (SELECT count(*) FROM public.punches)::text
-  || '|' || (SELECT count(*) FROM public.closures)::text;
+  || '|' || (SELECT count(*) FROM public.closures)::text
+  || '|' || (SELECT count(DISTINCT owner_id) FROM public.companies)::text
+  || '|' || coalesce((SELECT max(occurred_at)::text FROM public.punches), 'none')
+  || '|' || coalesce((SELECT max(closed_at)::text FROM public.closures), 'none');
 ")"
 
-IFS='|' read -r AUTH_SELECT ANON_SELECT PRIVATE_USAGE SECRETS_RLS SECRETS_POLICIES PUBLIC_TABLES COMPANY_COUNT PUNCH_COUNT CLOSURE_COUNT <<< "${VERIFY_LINE}"
+IFS='|' read -r AUTH_SELECT ANON_SELECT PRIVATE_USAGE SECRETS_RLS SECRETS_POLICIES PUBLIC_TABLES COMPANY_COUNT BRANCH_COUNT EMPLOYEE_COUNT PUNCH_COUNT CLOSURE_COUNT DISTINCT_OWNERS LATEST_PUNCH LATEST_CLOSURE <<< "${VERIFY_LINE}"
 
 if [[ "${AUTH_SELECT}" != "true" ]]; then
   echo "Post-restore assertion failed: authenticated lacks SELECT on public.companies." >&2
@@ -196,44 +202,153 @@ if [[ "${PUBLIC_TABLES}" -lt 26 ]]; then
 fi
 
 MIN_COMPANIES="${DAWAM_EXPECT_MIN_COMPANIES:-0}"
+MIN_BRANCHES="${DAWAM_EXPECT_MIN_BRANCHES:-0}"
+MIN_EMPLOYEES="${DAWAM_EXPECT_MIN_EMPLOYEES:-0}"
 MIN_PUNCHES="${DAWAM_EXPECT_MIN_PUNCHES:-0}"
 MIN_CLOSURES="${DAWAM_EXPECT_MIN_CLOSURES:-0}"
-if [[ "${COMPANY_COUNT}" -lt "${MIN_COMPANIES}" || "${PUNCH_COUNT}" -lt "${MIN_PUNCHES}" || "${CLOSURE_COUNT}" -lt "${MIN_CLOSURES}" ]]; then
-  echo "Post-restore count assertion failed: companies=${COMPANY_COUNT} (min ${MIN_COMPANIES}), punches=${PUNCH_COUNT} (min ${MIN_PUNCHES}), closures=${CLOSURE_COUNT} (min ${MIN_CLOSURES})." >&2
+if [[ "${COMPANY_COUNT}" -lt "${MIN_COMPANIES}" || "${BRANCH_COUNT}" -lt "${MIN_BRANCHES}" || "${EMPLOYEE_COUNT}" -lt "${MIN_EMPLOYEES}" || "${PUNCH_COUNT}" -lt "${MIN_PUNCHES}" || "${CLOSURE_COUNT}" -lt "${MIN_CLOSURES}" ]]; then
+  echo "Post-restore count assertion failed: companies=${COMPANY_COUNT} (min ${MIN_COMPANIES}), branches=${BRANCH_COUNT} (min ${MIN_BRANCHES}), employees=${EMPLOYEE_COUNT} (min ${MIN_EMPLOYEES}), punches=${PUNCH_COUNT} (min ${MIN_PUNCHES}), closures=${CLOSURE_COUNT} (min ${MIN_CLOSURES})." >&2
   exit 1
 fi
 
-# Cross-tenant RLS isolation assertion whenever >= 2 distinct company owners exist
-# (or explicit DAWAM_VERIFY_ISOLATION_OWNER_ID is provided).
-ISOLATION_CHECK="$(psql "${DAWAM_RESTORE_DB_URL}" -v ON_ERROR_STOP=1 -t -A <<'SQL'
+if [[ -n "${DAWAM_EXPECT_RECENT_PUNCH_HOURS:-}" ]]; then
+  RECENT_COUNT="$(psql "${DAWAM_RESTORE_DB_URL}" -v ON_ERROR_STOP=1 -t -A -c "SELECT count(*) FROM public.punches WHERE occurred_at >= now() - make_interval(hours => ${DAWAM_EXPECT_RECENT_PUNCH_HOURS});" | tr -d '[:space:]')"
+  if [[ "${RECENT_COUNT}" -lt 1 ]]; then
+    echo "Post-restore recency assertion failed: no punches within last ${DAWAM_EXPECT_RECENT_PUNCH_HOURS} hours (latest=${LATEST_PUNCH})." >&2
+    exit 1
+  fi
+fi
+
+# Bidirectional cross-tenant RLS isolation assertion.
+# Never claim tenant isolation passed when fewer than two distinct owners were exercised.
+ALLOW_FIXTURE_ISOLATION="${DAWAM_ALLOW_FIXTURE_ISOLATION:-false}"
+ISOLATION_SCOPE=""
+
+if [[ "${DISTINCT_OWNERS}" -ge 2 ]]; then
+  ISOLATION_CHECK="$(psql "${DAWAM_RESTORE_DB_URL}" -v ON_ERROR_STOP=1 -t -A <<'SQL'
 DO $$
 DECLARE
-  v_owner uuid;
-  v_own_count integer;
-  v_other_count integer;
-  v_total_owners integer;
+  v_owner_a uuid;
+  v_owner_b uuid;
+  v_own_a integer;
+  v_other_a integer;
+  v_own_b integer;
+  v_other_b integer;
 BEGIN
-  SELECT count(DISTINCT owner_id) INTO v_total_owners FROM public.companies;
-  IF v_total_owners >= 2 THEN
-    SELECT owner_id INTO v_owner FROM public.companies ORDER BY created_at LIMIT 1;
-    PERFORM set_config('request.jwt.claims', json_build_object('sub', v_owner::text, 'role', 'authenticated')::text, true);
-    PERFORM set_config('request.jwt.claim.sub', v_owner::text, true);
-    SET LOCAL ROLE authenticated;
-    SELECT count(*) INTO v_own_count FROM public.companies WHERE owner_id = v_owner;
-    SELECT count(*) INTO v_other_count FROM public.companies WHERE owner_id <> v_owner;
-    RESET ROLE;
-    IF v_own_count < 1 OR v_other_count <> 0 THEN
-      RAISE EXCEPTION 'rls_isolation_failed own=% other=%', v_own_count, v_other_count;
-    END IF;
+  SELECT owner_id INTO v_owner_a FROM public.companies ORDER BY created_at ASC, id ASC LIMIT 1;
+  SELECT owner_id INTO v_owner_b FROM public.companies WHERE owner_id <> v_owner_a ORDER BY created_at ASC, id ASC LIMIT 1;
+  IF v_owner_a IS NULL OR v_owner_b IS NULL OR v_owner_a = v_owner_b THEN
+    RAISE EXCEPTION 'rls_isolation_insufficient_owners';
+  END IF;
+
+  -- Direction A -> B
+  PERFORM set_config('request.jwt.claims', json_build_object('sub', v_owner_a::text, 'role', 'authenticated')::text, true);
+  PERFORM set_config('request.jwt.claim.sub', v_owner_a::text, true);
+  SET LOCAL ROLE authenticated;
+  SELECT count(*) INTO v_own_a FROM public.companies WHERE owner_id = v_owner_a;
+  SELECT count(*) INTO v_other_a FROM public.companies WHERE owner_id <> v_owner_a;
+  RESET ROLE;
+  IF v_own_a < 1 OR v_other_a <> 0 THEN
+    RAISE EXCEPTION 'rls_isolation_failed_a_to_b own=% other=%', v_own_a, v_other_a;
+  END IF;
+
+  -- Direction B -> A
+  PERFORM set_config('request.jwt.claims', json_build_object('sub', v_owner_b::text, 'role', 'authenticated')::text, true);
+  PERFORM set_config('request.jwt.claim.sub', v_owner_b::text, true);
+  SET LOCAL ROLE authenticated;
+  SELECT count(*) INTO v_own_b FROM public.companies WHERE owner_id = v_owner_b;
+  SELECT count(*) INTO v_other_b FROM public.companies WHERE owner_id <> v_owner_b;
+  RESET ROLE;
+  IF v_own_b < 1 OR v_other_b <> 0 THEN
+    RAISE EXCEPTION 'rls_isolation_failed_b_to_a own=% other=%', v_own_b, v_other_b;
   END IF;
 END $$;
-SELECT 'ISOLATION_OK';
+SELECT 'ISOLATION_RESTORED_BIDIRECTIONAL_OK';
 SQL
 )"
+  if [[ "${ISOLATION_CHECK}" != *"ISOLATION_RESTORED_BIDIRECTIONAL_OK"* ]]; then
+    echo "Post-restore bidirectional RLS isolation assertion failed." >&2
+    exit 1
+  fi
+  ISOLATION_SCOPE="restored_owners_bidirectional(owners=${DISTINCT_OWNERS})"
+elif [[ "${ALLOW_FIXTURE_ISOLATION}" == "true" ]]; then
+  ISOLATION_CHECK="$(psql "${DAWAM_RESTORE_DB_URL}" -v ON_ERROR_STOP=1 -t -A <<'SQL'
+BEGIN;
+DO $$
+DECLARE
+  v_owner_a uuid := '99999999-0000-0000-0000-000000000001';
+  v_owner_b uuid := '99999999-0000-0000-0000-000000000002';
+  v_comp_a uuid := '99999999-1111-0000-0000-000000000001';
+  v_comp_b uuid := '99999999-1111-0000-0000-000000000002';
+  v_own_a integer;
+  v_other_a integer;
+  v_own_b integer;
+  v_other_b integer;
+BEGIN
+  INSERT INTO auth.users (id, email) VALUES (v_owner_a, 'rls-fix-a@example.test'), (v_owner_b, 'rls-fix-b@example.test')
+  ON CONFLICT (id) DO NOTHING;
+  INSERT INTO public.companies (id, owner_id, name) VALUES
+    (v_comp_a, v_owner_a, 'RLS Fixture A'),
+    (v_comp_b, v_owner_b, 'RLS Fixture B');
 
-if [[ "${ISOLATION_CHECK}" != *"ISOLATION_OK"* ]]; then
-  echo "Post-restore RLS isolation assertion failed." >&2
+  PERFORM set_config('request.jwt.claims', json_build_object('sub', v_owner_a::text, 'role', 'authenticated')::text, true);
+  PERFORM set_config('request.jwt.claim.sub', v_owner_a::text, true);
+  SET LOCAL ROLE authenticated;
+  SELECT count(*) INTO v_own_a FROM public.companies WHERE id = v_comp_a;
+  SELECT count(*) INTO v_other_a FROM public.companies WHERE id = v_comp_b;
+  RESET ROLE;
+  IF v_own_a <> 1 OR v_other_a <> 0 THEN
+    RAISE EXCEPTION 'fixture_rls_failed_a_to_b own=% other=%', v_own_a, v_other_a;
+  END IF;
+
+  PERFORM set_config('request.jwt.claims', json_build_object('sub', v_owner_b::text, 'role', 'authenticated')::text, true);
+  PERFORM set_config('request.jwt.claim.sub', v_owner_b::text, true);
+  SET LOCAL ROLE authenticated;
+  SELECT count(*) INTO v_own_b FROM public.companies WHERE id = v_comp_b;
+  SELECT count(*) INTO v_other_b FROM public.companies WHERE id = v_comp_a;
+  RESET ROLE;
+  IF v_own_b <> 1 OR v_other_b <> 0 THEN
+    RAISE EXCEPTION 'fixture_rls_failed_b_to_a own=% other=%', v_own_b, v_other_b;
+  END IF;
+END $$;
+SELECT 'ISOLATION_FIXTURE_BIDIRECTIONAL_OK';
+ROLLBACK;
+SQL
+)"
+  if [[ "${ISOLATION_CHECK}" != *"ISOLATION_FIXTURE_BIDIRECTIONAL_OK"* ]]; then
+    echo "Post-restore local-fixture bidirectional RLS isolation assertion failed." >&2
+    exit 1
+  fi
+  ISOLATION_SCOPE="local_fixture_bidirectional_only(restored_owners=${DISTINCT_OWNERS})"
+else
+  echo "Refusing to claim tenant isolation passed: restored database has only ${DISTINCT_OWNERS} distinct company owner(s) (< 2 required). Set DAWAM_ALLOW_FIXTURE_ISOLATION=true only for an explicitly labeled local-fixture RLS check." >&2
   exit 1
 fi
 
-echo "DAWAM_RESTORE_OK target=${TARGET_DB} tables=${PUBLIC_TABLES} companies=${COMPANY_COUNT} punches=${PUNCH_COUNT} closures=${CLOSURE_COUNT}"
+# Optional/Required actual Auth login verification against GoTrue.
+AUTH_LOGIN_STATUS="not_configured"
+if [[ -n "${DAWAM_AUTH_LOGIN_URL:-}" || "${DAWAM_REQUIRE_AUTH_LOGIN:-false}" == "true" ]]; then
+  if [[ -z "${DAWAM_AUTH_LOGIN_URL:-}" || -z "${DAWAM_AUTH_ANON_KEY:-}" || -z "${DAWAM_AUTH_TEST_EMAIL:-}" || -z "${DAWAM_AUTH_TEST_PASSWORD:-}" ]]; then
+    echo "Auth login verification requested but DAWAM_AUTH_LOGIN_URL, DAWAM_AUTH_ANON_KEY, DAWAM_AUTH_TEST_EMAIL, or DAWAM_AUTH_TEST_PASSWORD is missing." >&2
+    exit 1
+  fi
+  if ! command -v curl >/dev/null 2>&1; then
+    echo "Required tool missing for Auth login check: curl" >&2
+    exit 1
+  fi
+  AUTH_RESP_FILE="${WORK_DIR}/auth_login.json"
+  AUTH_PAYLOAD_FILE="${WORK_DIR}/auth_payload.json"
+  printf '{"email":"%s","password":"%s"}' "${DAWAM_AUTH_TEST_EMAIL}" "${DAWAM_AUTH_TEST_PASSWORD}" > "${AUTH_PAYLOAD_FILE}"
+  HTTP_CODE="$(curl -sS -o "${AUTH_RESP_FILE}" -w '%{http_code}' \
+    -X POST "${DAWAM_AUTH_LOGIN_URL}" \
+    -H "apikey: ${DAWAM_AUTH_ANON_KEY}" \
+    -H "Content-Type: application/json" \
+    --data-binary "@${AUTH_PAYLOAD_FILE}")"
+  if [[ "${HTTP_CODE}" != "200" ]] || ! grep -q '"access_token"' "${AUTH_RESP_FILE}"; then
+    echo "Post-restore Auth login verification failed (HTTP ${HTTP_CODE})." >&2
+    exit 1
+  fi
+  AUTH_LOGIN_STATUS="verified_http_200"
+fi
+
+echo "DAWAM_RESTORE_OK target=${TARGET_DB} tables=${PUBLIC_TABLES} companies=${COMPANY_COUNT} branches=${BRANCH_COUNT} employees=${EMPLOYEE_COUNT} punches=${PUNCH_COUNT} closures=${CLOSURE_COUNT} latest_punch=${LATEST_PUNCH} latest_closure=${LATEST_CLOSURE} isolation_scope=${ISOLATION_SCOPE} auth_login=${AUTH_LOGIN_STATUS}"

@@ -151,6 +151,25 @@ if [[ "${LOCAL_ONLY}" != "true" ]]; then
     exit 1
   fi
 
+  # Download and verify the ACTUAL remote encrypted archive contents against the
+  # local SHA-256 digest and HMAC (catches even a different file of the same size).
+  REMOTE_ENC="${WORK_DIR}/remote_archive.dump.enc"
+  aws "${AWS_ARGS[@]}" s3 cp "${DEST_BASE}/${ENC_NAME}" "${REMOTE_ENC}" --no-progress
+  if command -v sha256sum >/dev/null 2>&1; then
+    REMOTE_SHA_HEX="$(sha256sum "${REMOTE_ENC}" | awk '{print $1}')"
+  else
+    REMOTE_SHA_HEX="$(shasum -a 256 "${REMOTE_ENC}" | awk '{print $1}')"
+  fi
+  if [[ "${REMOTE_SHA_HEX}" != "${SHA_HEX}" ]]; then
+    echo "Remote encrypted archive content mismatch: expected sha256=${SHA_HEX}, got '${REMOTE_SHA_HEX}'." >&2
+    exit 1
+  fi
+  REMOTE_MAC_HEX="$({ printf '%s\n' "${ENC_NAME}"; cat "${REMOTE_ENC}"; } | openssl dgst -sha256 -mac HMAC -macopt "hexkey:${MAC_KEY_HEX}" -r | awk '{print $1}')"
+  if [[ "${REMOTE_MAC_HEX}" != "${MAC_HEX}" ]]; then
+    echo "Remote encrypted archive HMAC verification failed." >&2
+    exit 1
+  fi
+
   # Download and byte-compare both remote integrity files against local manifests.
   aws "${AWS_ARGS[@]}" s3 cp "${DEST_BASE}/${SHA_NAME}" "${WORK_DIR}/remote.sha256" --no-progress
   aws "${AWS_ARGS[@]}" s3 cp "${DEST_BASE}/${MAC_NAME}" "${WORK_DIR}/remote.mac" --no-progress

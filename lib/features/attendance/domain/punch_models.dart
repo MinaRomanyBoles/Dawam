@@ -28,6 +28,7 @@ class PreparePunchResult {
     this.challenge,
     this.requiresQr = false,
     this.requiresLocation = false,
+    this.allowedRadiusM,
     this.existingReceipt,
     this.retryAfterSeconds,
   });
@@ -36,6 +37,7 @@ class PreparePunchResult {
   final String? challenge;
   final bool requiresQr;
   final bool requiresLocation;
+  final int? allowedRadiusM;
   final PunchReceipt? existingReceipt;
   final int? retryAfterSeconds;
 }

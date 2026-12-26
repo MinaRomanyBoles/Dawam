@@ -181,6 +181,10 @@ class _PunchPageState extends State<PunchPage> {
                             ? l10n.gpsWeak
                             : state.message == 'gps_failed'
                             ? l10n.gpsFailed
+                            : state.message == 'policy_changed'
+                            ? l10n.policyChangedRetry
+                            : state.message == 'location_config_invalid'
+                            ? l10n.locationConfigInvalid
                             : state.message == 'offline'
                             ? l10n.offlineTitle
                             : l10n.genericPunchError,

@@ -9,7 +9,7 @@ Welcome to **Dawam** for Android attendance and check-out management.
 
 ## 2. Companies, Branches & Departments
 - One manager account can own multiple companies; switching companies strictly isolates dashboards, employees, alerts, reports, and closures.
-- Configure each branch's name, GPS coordinates, and allowed radius (when location verification is enabled).
+- Configure each branch's name, GPS coordinates, and allowed verification radius in whole meters (defaults to **50 m**, accepts any positive whole number with a quick reset to 50 m; edits take effect immediately on active and stopped sessions without altering past attendance records or reports).
 
 ## 3. Employees, PINs & Bulk Import
 - Add employees individually (up to 100 active employees per company) or import a batch from **CSV** or **Excel**.

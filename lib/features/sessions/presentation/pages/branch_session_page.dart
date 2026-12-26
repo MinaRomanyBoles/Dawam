@@ -31,6 +31,15 @@ class _BranchSessionPageState extends State<BranchSessionPage> {
     _reload();
   }
 
+  @override
+  void didUpdateWidget(covariant BranchSessionPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.companyId != widget.companyId ||
+        oldWidget.branchId != widget.branchId) {
+      setState(_reload);
+    }
+  }
+
   void _reload() {
     _future = context.read<BranchSessionRepository>().load(
       widget.companyId,
@@ -160,7 +169,7 @@ class _BranchSessionPageState extends State<BranchSessionPage> {
                     : (value) =>
                           _control(session, 'policy', requiresLocation: value),
               ),
-              Text(l10n.allowedRadiusFixed),
+              Text(l10n.allowedRadiusFixed('${session.verificationRadiusM}')),
               Text(l10n.manualStopHint),
               Text(l10n.autoEndHint),
             ],
