@@ -8,9 +8,7 @@ import '../../../../core/l10n/l10n.dart';
 import '../bloc/punch_bloc.dart';
 
 class ScanQrPage extends StatefulWidget {
-  const ScanQrPage({super.key, this.branchToken});
-
-  final String? branchToken;
+  const ScanQrPage({super.key});
 
   @override
   State<ScanQrPage> createState() => _ScanQrPageState();
@@ -20,15 +18,6 @@ class _ScanQrPageState extends State<ScanQrPage> {
   final _controller = MobileScannerController();
   bool _handled = false;
   String? _error;
-
-  @override
-  void initState() {
-    super.initState();
-    final token = widget.branchToken;
-    if (token != null && token.isNotEmpty) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _accept(token));
-    }
-  }
 
   @override
   void dispose() {
@@ -68,7 +57,10 @@ class _ScanQrPageState extends State<ScanQrPage> {
     return AuroraScaffold(
       header: AuroraHeader(
         title: l10n.scanBranchQr,
-        onBack: () => context.go('/'),
+        onBack: () {
+          context.read<PunchBloc>().add(PunchAttemptAbandoned());
+          context.go('/');
+        },
         trailing: IconButton(
           tooltip: l10n.toggleFlash,
           onPressed: () => _controller.toggleTorch(),

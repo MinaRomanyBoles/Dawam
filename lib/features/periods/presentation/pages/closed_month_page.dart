@@ -25,18 +25,17 @@ class ClosedMonthPage extends StatefulWidget {
 }
 
 class _ClosedMonthPageState extends State<ClosedMonthPage> {
-  late Future<ClosedMonthSummary> _future;
   final _reason = TextEditingController();
+  ClosedMonthSummary? _record;
+  bool _loading = true;
+  bool _busy = false;
+  String? _loadError;
   String? _error;
 
   @override
   void initState() {
     super.initState();
-    _future = context.read<PeriodRepository>().closedRecord(
-      companyId: widget.companyId,
-      branchId: widget.branchId,
-      month: widget.month,
-    );
+    _load();
   }
 
   @override
@@ -45,67 +44,145 @@ class _ClosedMonthPageState extends State<ClosedMonthPage> {
     super.dispose();
   }
 
+  Future<void> _load({String? preserveBanner}) async {
+    setState(() {
+      _loading = true;
+      _loadError = null;
+      _error = preserveBanner;
+    });
+    try {
+      final record = await context.read<PeriodRepository>().closedRecord(
+        companyId: widget.companyId,
+        branchId: widget.branchId,
+        month: widget.month,
+      );
+      if (!mounted) return;
+      setState(() {
+        _record = record;
+        _loading = false;
+      });
+    } on AppFailure catch (failure) {
+      if (!mounted) return;
+      setState(() {
+        _record = null;
+        _loadError = failure.message;
+        _loading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _record = null;
+        _loadError = context.l10n.errorTitle;
+        _loading = false;
+      });
+    }
+  }
+
+  Future<void> _reopen() async {
+    if (_busy || _loading) return;
+    final record = _record;
+    final closureId = record?.closureId;
+    final revision = record?.revision;
+    if (record == null ||
+        closureId == null ||
+        closureId.isEmpty ||
+        revision == null ||
+        revision <= 0) {
+      return;
+    }
+    final reason = _reason.text.trim();
+    if (reason.isEmpty) {
+      setState(() => _error = context.l10n.requiredField);
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await context.read<PeriodRepository>().reopen(
+        companyId: widget.companyId,
+        branchId: widget.branchId,
+        month: widget.month,
+        closureId: closureId,
+        expectedRevision: revision,
+        reason: reason,
+      );
+      if (!mounted) return;
+      context.go('/manager/${widget.companyId}/periods');
+    } on AppFailure catch (failure) {
+      if (!mounted) return;
+      if (failure.code == 'closure_stale' ||
+          failure.code == 'closure_inactive') {
+        _reason.clear();
+        setState(() => _busy = false);
+        await _load(preserveBanner: context.l10n.closureStaleReload);
+        return;
+      }
+      setState(() => _error = failure.message);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _error = context.l10n.errorTitle);
+    } finally {
+      if (mounted && _busy) {
+        setState(() => _busy = false);
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final record = _record;
+    final canReopen =
+        !_loading &&
+        !_busy &&
+        record != null &&
+        (record.closureId?.isNotEmpty ?? false) &&
+        (record.revision ?? 0) > 0;
+
     return AuroraScaffold(
       header: AuroraHeader(
         title: l10n.closedMonthRecord,
         onBack: () => context.go('/manager/${widget.companyId}/periods'),
       ),
-      body: FutureBuilder<ClosedMonthSummary>(
-        future: _future,
-        builder: (context, snapshot) {
-          if (!snapshot.hasData) {
-            return SystemStateView(
-              kind: snapshot.hasError
-                  ? SystemStateKind.error
-                  : SystemStateKind.loading,
-              title: snapshot.hasError ? l10n.errorTitle : l10n.loading,
-              body: snapshot.error?.toString() ?? l10n.closedMonthRecord,
-            );
-          }
-          final record = snapshot.data!;
-          return ListView(
-            children: [
-              StatusBadge(
-                label: l10n.closed,
-                color: Theme.of(context).colorScheme.primary,
-                background: Theme.of(context).colorScheme.primaryContainer,
-              ),
-              Text(record.monthLabel),
-              Text('${l10n.closedBy}: ${record.closedBy}'),
-              Text(l10n.closedOn),
-              LtrText(record.closedAt.toIso8601String()),
-              Text('${record.employeeCount} • ${record.punchCount}'),
-              Text(l10n.reopenHint),
-              AuroraField(label: l10n.reopenReason, controller: _reason),
-              if (_error != null) Text(_error!),
-            ],
-          );
-        },
-      ),
+      body: _loading
+          ? SystemStateView(
+              kind: SystemStateKind.loading,
+              title: l10n.loading,
+              body: l10n.closedMonthRecord,
+            )
+          : _loadError != null || record == null
+          ? SystemStateView(
+              kind: SystemStateKind.error,
+              title: l10n.errorTitle,
+              body: _loadError ?? l10n.closedMonthRecord,
+              actionLabel: l10n.retry,
+              onAction: _load,
+            )
+          : ListView(
+              children: [
+                StatusBadge(
+                  label: l10n.closed,
+                  color: Theme.of(context).colorScheme.primary,
+                  background: Theme.of(context).colorScheme.primaryContainer,
+                ),
+                Text(record.monthLabel),
+                if (record.revision != null)
+                  Text(l10n.closureRevision(record.revision!)),
+                Text('${l10n.closedBy}: ${record.closedBy}'),
+                Text(l10n.closedOn),
+                LtrText(record.closedAt.toIso8601String()),
+                Text('${record.employeeCount} • ${record.punchCount}'),
+                Text(l10n.reopenHint),
+                AuroraField(label: l10n.reopenReason, controller: _reason),
+                if (_error != null) Text(_error!),
+              ],
+            ),
       footer: PrimaryButton(
         label: l10n.reopenMonth,
-        onPressed: () async {
-          if (_reason.text.trim().isEmpty) {
-            setState(() => _error = l10n.requiredField);
-            return;
-          }
-          try {
-            await context.read<PeriodRepository>().reopen(
-              companyId: widget.companyId,
-              branchId: widget.branchId,
-              month: widget.month,
-              reason: _reason.text.trim(),
-            );
-            if (context.mounted) {
-              context.go('/manager/${widget.companyId}/periods');
-            }
-          } on AppFailure catch (failure) {
-            setState(() => _error = failure.message);
-          }
-        },
+        busy: _busy,
+        onPressed: canReopen ? _reopen : null,
       ),
     );
   }

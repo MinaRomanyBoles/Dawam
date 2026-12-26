@@ -41,7 +41,10 @@ class OutsideRangePage extends StatelessWidget {
           return AuroraScaffold(
             header: AuroraHeader(
               title: l10n.outsideTitle,
-              onBack: () => context.go('/'),
+              onBack: () {
+                context.read<PunchBloc>().add(PunchAttemptAbandoned());
+                context.go('/');
+              },
             ),
             body: ListView(
               children: [

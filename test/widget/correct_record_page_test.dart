@@ -108,6 +108,30 @@ void main() {
     expect(repo.lastUtc, isNull);
   });
 
+  testWidgets('partial exit time does not crash the correction form', (
+    tester,
+  ) async {
+    await openCorrection(
+      tester,
+      repo: ScriptedReviewRepository(detail: dstOctoberDetail()),
+    );
+    await tester.enterText(find.byType(TextField).at(0), '2');
+    await tester.pump();
+    expect(find.byType(CorrectRecordPage), findsOneWidget);
+    expect(find.text('Save correction'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).at(0), '23:');
+    await tester.pump();
+    expect(find.byType(CorrectRecordPage), findsOneWidget);
+    await tester.enterText(find.byType(TextField).at(0), '23:30');
+    await tester.pump();
+    expect(
+      find.text(
+        'This local time occurs twice. Choose the intended UTC offset.',
+      ),
+      findsWidgets,
+    );
+  });
+
   testWidgets('version conflict asks to reload', (tester) async {
     await openCorrection(
       tester,

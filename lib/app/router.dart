@@ -46,6 +46,7 @@ import '../features/settings/presentation/pages/more_page.dart';
 import '../features/settings/presentation/pages/settings_page.dart';
 import 'company_flow_coordinator.dart';
 import 'connectivity_cubit.dart';
+import 'os_sheet_guard.dart';
 
 GoRouter createRouter({
   required SessionBloc sessionBloc,
@@ -85,13 +86,26 @@ GoRouter createRouter({
       final branchLink = path == '/branch' || state.uri.host == 'branch';
 
       if (branchLink) {
-        // Branch QR never restores or opens a manager session.
+        // Branch QR never restores or opens a manager session, and never
+        // auto-submits an active or stale punch attempt.
+        final token = state.uri.queryParameters['token']?.trim() ?? '';
+        if (path == '/branch' && token.isNotEmpty) {
+          return '/punch?branchToken=${Uri.encodeQueryComponent(token)}';
+        }
         return null;
+      }
+
+      if (path == '/punch/scan') {
+        final externalToken = state.uri.queryParameters['token']?.trim() ?? '';
+        if (externalToken.isNotEmpty) {
+          return '/punch?branchToken=${Uri.encodeQueryComponent(externalToken)}';
+        }
       }
 
       if (session.status == AuthStatus.locked &&
           managerPath &&
-          path != '/auth/lock') {
+          path != '/auth/lock' &&
+          !OsSheetGuard.active) {
         return '/auth/lock';
       }
 
@@ -119,12 +133,12 @@ GoRouter createRouter({
           initialAction: PunchActionWire.parse(
             state.uri.queryParameters['action'],
           ),
+          externalBranchToken: state.uri.queryParameters['branchToken'],
         ),
       ),
       GoRoute(
         path: '/punch/scan',
-        builder: (context, state) =>
-            ScanQrPage(branchToken: state.uri.queryParameters['token']),
+        builder: (context, state) => const ScanQrPage(),
       ),
       GoRoute(
         path: '/punch/location',

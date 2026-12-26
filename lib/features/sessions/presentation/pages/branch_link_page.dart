@@ -13,25 +13,13 @@ class BranchLinkPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    if (token == null || token!.isEmpty) {
-      return AuroraScaffold(
-        body: SystemStateView(
-          kind: SystemStateKind.error,
-          title: l10n.invalidLink,
-          body: l10n.invalidBranchLink,
-          actionLabel: l10n.backToHome,
-          onAction: () => context.go('/'),
-        ),
-      );
-    }
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.go('/punch/scan?token=$token');
-    });
     return AuroraScaffold(
       body: SystemStateView(
-        kind: SystemStateKind.loading,
-        title: l10n.scanBranchQr,
-        body: l10n.pointCamera,
+        kind: SystemStateKind.error,
+        title: l10n.invalidLink,
+        body: l10n.invalidBranchLink,
+        actionLabel: l10n.backToHome,
+        onAction: () => context.go('/'),
       ),
     );
   }

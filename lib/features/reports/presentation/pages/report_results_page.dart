@@ -7,8 +7,11 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/company_flow_coordinator.dart';
+import '../../../../app/os_sheet_guard.dart';
+import '../../../../core/design/aurora_tokens.dart';
 import '../../../../core/design/aurora_widgets.dart';
 import '../../../../core/l10n/l10n.dart';
+import '../../../auth/presentation/bloc/session_bloc.dart';
 import '../../domain/report_models.dart';
 import '../../domain/report_repository.dart';
 
@@ -42,7 +45,9 @@ class ReportResultsPage extends StatefulWidget {
 class _ReportResultsPageState extends State<ReportResultsPage> {
   ReportRun? _run;
   Object? _error;
+  bool _exporting = false;
   String? _exportMessage;
+  bool _exportFailed = false;
 
   ReportFilters get _filters => ReportFilters(
     kind: widget.kind,
@@ -54,6 +59,20 @@ class _ReportResultsPageState extends State<ReportResultsPage> {
     status: widget.status,
     runId: widget.runId,
   );
+
+  ReportFilters _exportFiltersFor(ReportRun run) {
+    final stored = run.filters;
+    return ReportFilters(
+      kind: widget.kind,
+      branchId: stored['branch_id']?.toString() ?? widget.branchId,
+      departmentId: stored['department_id']?.toString() ?? widget.departmentId,
+      employeeId: stored['employee_id']?.toString() ?? widget.employeeId,
+      from: stored['from']?.toString() ?? widget.from,
+      to: stored['to']?.toString() ?? widget.to,
+      status: stored['status']?.toString() ?? widget.status,
+      runId: run.id,
+    );
+  }
 
   @override
   void initState() {
@@ -94,42 +113,81 @@ class _ReportResultsPageState extends State<ReportResultsPage> {
   }
 
   Future<void> _export() async {
+    if (_exporting) return;
     final run = _run;
     if (run == null) return;
     final coordinator = context.read<CompanyFlowCoordinator>();
+    final sessionBloc = context.read<SessionBloc>();
     final started = coordinator.generation;
-    final csv = await context.read<ReportRepository>().exportCsv(
-      widget.companyId,
-      run.id,
-      filters: _filters,
-    );
-    if (!mounted ||
-        coordinator.acceptIfCurrent(
-              companyId: widget.companyId,
-              startedGeneration: started,
-              value: csv,
-            ) ==
-            null) {
-      return;
-    }
-    final path = await FilePicker.platform.saveFile(
-      fileName: 'dawam-report.csv',
-      bytes: Uint8List.fromList(utf8.encode(csv)),
-    );
-    if (!mounted ||
-        coordinator.acceptIfCurrent(
-              companyId: widget.companyId,
-              startedGeneration: started,
-              value: true,
-            ) ==
-            null) {
-      return;
-    }
+
+    // Clear any prior export status immediately so a failed or cancelled export
+    // never leaves a stale success banner on screen.
     setState(() {
-      _exportMessage = path == null
-          ? context.l10n.csvCancelled
-          : context.l10n.csvSaved;
+      _exporting = true;
+      _exportMessage = null;
+      _exportFailed = false;
     });
+
+    try {
+      final csv = await context.read<ReportRepository>().exportCsv(
+        widget.companyId,
+        run.id,
+        filters: _exportFiltersFor(run),
+      );
+      if (!mounted ||
+          coordinator.acceptIfCurrent(
+                companyId: widget.companyId,
+                startedGeneration: started,
+                value: csv,
+              ) ==
+              null) {
+        return;
+      }
+      final outcome = await OsSheetGuard.runWithSession(
+        sessionBloc,
+        () => FilePicker.platform.saveFile(
+          fileName: 'dawam-report.csv',
+          bytes: Uint8List.fromList(utf8.encode(csv)),
+        ),
+      );
+      if (!mounted ||
+          coordinator.acceptIfCurrent(
+                companyId: widget.companyId,
+                startedGeneration: started,
+                value: true,
+              ) ==
+              null) {
+        return;
+      }
+      if (!outcome.completed) {
+        return;
+      }
+      final path = outcome.value;
+      setState(() {
+        _exportFailed = false;
+        _exportMessage = path == null
+            ? context.l10n.csvCancelled
+            : context.l10n.csvSaved;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      if (coordinator.acceptIfCurrent(
+            companyId: widget.companyId,
+            startedGeneration: started,
+            value: true,
+          ) ==
+          null) {
+        return;
+      }
+      setState(() {
+        _exportFailed = true;
+        _exportMessage = context.l10n.csvExportFailed;
+      });
+    } finally {
+      if (mounted) {
+        setState(() => _exporting = false);
+      }
+    }
   }
 
   @override
@@ -182,12 +240,22 @@ class _ReportResultsPageState extends State<ReportResultsPage> {
                       ],
                     ),
                   ),
-                if (_exportMessage != null) Text(_exportMessage!),
+                if (_exportMessage != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: Text(
+                      _exportMessage!,
+                      style: _exportFailed
+                          ? const TextStyle(color: AuroraTokens.error)
+                          : null,
+                    ),
+                  ),
               ],
             ),
       footer: PrimaryButton(
         label: l10n.saveCsv,
-        onPressed: _run == null ? null : _export,
+        busy: _exporting,
+        onPressed: _run == null || _exporting ? null : _export,
       ),
     );
   }

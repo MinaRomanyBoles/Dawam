@@ -7,6 +7,7 @@ import '../../../../core/l10n/l10n.dart';
 import '../../../../core/time/cairo_time.dart';
 import '../../domain/period_models.dart';
 import '../../domain/period_repository.dart';
+import '../period_blocker_text.dart';
 
 class MonthClosurePage extends StatefulWidget {
   const MonthClosurePage({super.key, required this.companyId});
@@ -95,10 +96,19 @@ class _MonthClosurePageState extends State<MonthClosurePage> {
                     children: [
                       Text(check.branchName),
                       Text(check.monthLabel),
-                      if (!check.ready) ...[
+                      if (check.closedMonths.isNotEmpty) ...[
+                        Text(l10n.closed),
+                        TextButton(
+                          onPressed: () => context.go(
+                            '/manager/${widget.companyId}/periods/closed?branchId=${check.branchId}&month=${check.monthLabel}',
+                          ),
+                          child: Text(l10n.viewClosedMonth),
+                        ),
+                      ] else if (!check.ready) ...[
                         Text(l10n.openCases(check.blockers.length)),
                         Text(l10n.resolveBeforeClose),
-                        for (final blocker in check.blockers) Text(blocker),
+                        for (final blocker in check.blockers)
+                          Text(formatPeriodBlocker(l10n, blocker)),
                         TextButton(
                           onPressed: () =>
                               context.go('/manager/${widget.companyId}/alerts'),

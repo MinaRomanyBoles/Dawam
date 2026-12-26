@@ -17,6 +17,8 @@ abstract class PeriodRepository {
     required String companyId,
     required String branchId,
     required String month,
+    required String closureId,
+    required int expectedRevision,
     required String reason,
   });
 }
