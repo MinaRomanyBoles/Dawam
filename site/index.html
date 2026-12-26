@@ -1,0 +1,464 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-lang="ar"
+  data-title-ar="دوام (Dawam) — نظام الحضور والانصراف للشركات متعددة الفروع"
+  data-title-en="Dawam — Branch-Verified Employee Attendance for Multi-Branch Teams">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>دوام (Dawam) — نظام الحضور والانصراف للشركات متعددة الفروع</title>
+  <meta name="description" content="تطبيق دوام (Dawam) لتسجيل ومتابعة حضور وانصراف الموظفين بنطاق GPS قابل للتخصيص لكل فرع ورمز QR متجدد، تقارير CSV وإغلاق شهري — دون رواتب أو تتبع في الخلفية." />
+  <link rel="icon" type="image/svg+xml" href="/assets/dawam-icon.svg" />
+  <link rel="canonical" href="https://dawam.minaromany.online/" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&family=Inter:wght@400;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="aurora-bg" aria-hidden="true"></div>
+
+  <header class="site-header">
+    <div class="container nav-inner">
+      <a class="brand" href="/">
+        <img src="/assets/dawam-icon.svg" alt="Dawam icon" width="38" height="38" />
+        <span class="lang-ar">دوام</span>
+        <span class="lang-en">Dawam</span>
+      </a>
+      <nav class="nav-links" aria-label="Main navigation">
+        <a href="#features">
+          <span class="lang-ar">المزايا</span>
+          <span class="lang-en">Features</span>
+        </a>
+        <a href="#screenshots">
+          <span class="lang-ar">لقطات التطبيق</span>
+          <span class="lang-en">Screenshots</span>
+        </a>
+        <a href="#support">
+          <span class="lang-ar">الدعم والتثبيت</span>
+          <span class="lang-en">Install &amp; Support</span>
+        </a>
+        <a href="/privacy">
+          <span class="lang-ar">سياسة الخصوصية</span>
+          <span class="lang-en">Privacy Policy</span>
+        </a>
+        <button id="lang-toggle" class="lang-toggle" type="button">English</button>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="container hero-grid">
+        <div>
+          <div class="badge">
+            <span class="lang-ar">تطبيق أندرويد • عربي / English • v1.0.0</span>
+            <span class="lang-en">Android App • Arabic &amp; English • v1.0.0</span>
+          </div>
+          <h1>
+            <span class="lang-ar">حضور وانصراف موثّق لكل فرع بوقت الخادم</span>
+            <span class="lang-en">Server-verified branch attendance, without background tracking</span>
+          </h1>
+          <p class="lead">
+            <span class="lang-ar">
+              <strong>دوام</strong> تطبيق أندرويد مخصص للشركات متعددة الفروع لإدارة حضور وانصراف الموظفين
+              عبر الرقم الوظيفي والرمز السري، مع تحقق مرن عبر نطاق GPS قابل للتخصيص لكل فرع ورمز QR متجدد،
+              وإيصالات فورية بتوقيت القاهرة، وتقارير CSV، وإغلاق شهري منضبط لكل فرع.
+            </span>
+            <span class="lang-en">
+              <strong>Dawam</strong> is a bilingual Android attendance system for multi-branch businesses.
+              Employees check in and out using their employee ID and 6-digit PIN with optional rotating branch QR
+              and configurable per-branch foreground GPS verification, backed by server-enforced Cairo time,
+              CSV reporting, and monthly branch closure.
+            </span>
+          </p>
+          <div class="cta-row">
+            <a class="btn btn-primary" href="https://github.com/MinaRomanyBoles/Dawam/releases" target="_blank" rel="noopener noreferrer">
+              <span class="lang-ar">إصدارات أندرويد على GitHub</span>
+              <span class="lang-en">Android Releases on GitHub</span>
+            </a>
+            <a class="btn btn-secondary" href="/privacy">
+              <span class="lang-ar">سياسة الخصوصية</span>
+              <span class="lang-en">Privacy Policy</span>
+            </a>
+            <a class="btn btn-secondary" href="https://github.com/MinaRomanyBoles/Dawam" target="_blank" rel="noopener noreferrer">
+              <span class="lang-ar">المستودع والتوثيق</span>
+              <span class="lang-en">GitHub &amp; Docs</span>
+            </a>
+          </div>
+          <div class="hero-notes">
+            <span class="lang-ar">توقيت القاهرة من الخادم فقط</span>
+            <span class="lang-en">Server-only Africa/Cairo time</span>
+            <span class="lang-ar">بدون تتبع GPS في الخلفية</span>
+            <span class="lang-en">No background GPS tracking</span>
+            <span class="lang-ar">مفتوح التوثيق والخصوصية</span>
+            <span class="lang-en">Transparent permissions &amp; privacy</span>
+          </div>
+        </div>
+
+        <div class="hero-visual">
+          <div class="phone-frame">
+            <img src="/assets/screenshots/01-welcome-ar.png" alt="Dawam Arabic welcome screen showing check-in, QR scan, and manager sign-in" loading="eager" />
+          </div>
+          <div class="phone-frame secondary">
+            <img src="/assets/screenshots/08-punch-receipt-ar.png" alt="Dawam verified attendance receipt showing Cairo time and branch name" loading="eager" />
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="features">
+      <div class="container">
+        <div class="section-head">
+          <h2>
+            <span class="lang-ar">قدرات تشغيلية مصممة لوضوح العمل اليومي</span>
+            <span class="lang-en">Operational safeguards built for real branch teams</span>
+          </h2>
+          <p>
+            <span class="lang-ar">كل قرار تحقق وحساب وتقارير يُنفذ على الخادم مع عزل كامل لبيانات كل شركة عبر Row Level Security.</span>
+            <span class="lang-en">Every verification check, attendance calculation, and report runs server-side with strict per-company Row Level Security isolation.</span>
+          </p>
+        </div>
+
+        <div class="grid-3">
+          <article class="glass-card">
+            <div class="icon-pill" aria-hidden="true">◎</div>
+            <h3>
+              <span class="lang-ar">نطاق GPS قابل للتخصيص لكل فرع</span>
+              <span class="lang-en">Per-branch configurable GPS radius</span>
+            </h3>
+            <p class="card-text">
+              <span class="lang-ar">يضبط المدير نطاق التحقق لكل فرع (افتراضيًا 50 مترًا) مع حماية ضد تعارض التعديلات، وتُقرأ إحداثيات الموظف عند محاولة التسجيل فقط دون تتبع في الخلفية أو إظهار إحداثيات الفرع.</span>
+              <span class="lang-en">Managers configure each branch's verification radius (50 m default) with version-conflict protection. Foreground GPS is read once per punch attempt—never in the background and never revealing branch coordinates.</span>
+            </p>
+          </article>
+
+          <article class="glass-card">
+            <div class="icon-pill" aria-hidden="true">⊞</div>
+            <h3>
+              <span class="lang-ar">جلسات فروع ورموز QR متجددة</span>
+              <span class="lang-en">Rotating branch QR &amp; shift sessions</span>
+            </h3>
+            <p class="card-text">
+              <span class="lang-ar">فتح وإيقاف جلسات الحضور لكل فرع بشكل مستمر أو مؤقت، وتفعيل أو تعطيل التحقق عبر QR أو الموقع، وتدوير رمز الفرع فورًا دون كشف بيانات المدير.</span>
+              <span class="lang-en">Start, pause, or schedule branch sessions, toggle QR and location enforcement independently, and rotate branch QR tokens instantly without exposing manager access.</span>
+            </p>
+          </article>
+
+          <article class="glass-card">
+            <div class="icon-pill" aria-hidden="true">✓</div>
+            <h3>
+              <span class="lang-ar">إيصالات كاملة واسترداد آمن عند انقطاع الشبكة</span>
+              <span class="lang-en">Complete receipts &amp; safe drop recovery</span>
+            </h3>
+            <p class="card-text">
+              <span class="lang-ar">حماية idempotent تمنع تكرار الحركة عند تقطع الإنترنت، مع حفظ اسم الفرع التاريخي ووقت القاهرة داخل إيصال الحركة.</span>
+              <span class="lang-en">Idempotent punch requests prevent duplicate entries on flaky networks and preserve the historical branch name and server Cairo timestamp inside every receipt.</span>
+            </p>
+          </article>
+
+          <article class="glass-card">
+            <div class="icon-pill" aria-hidden="true">⛨</div>
+            <h3>
+              <span class="lang-ar">دخول المدير وحماية قفل الشاشة</span>
+              <span class="lang-en">Manager auth &amp; biometric lock barrier</span>
+            </h3>
+            <p class="card-text">
+              <span class="lang-ar">تسجيل دخول بالبريد وكلمة المرور أو عبر Google (PKCE في متصفح النظام بنطاقات الهوية الأساسية فقط)، مع قفل فوري لبيانات الإدارة عند خروج التطبيق للخلفية.</span>
+              <span class="lang-en">Sign in via confirmed email/password or Google Sign-In (system-browser PKCE with basic identity scopes only), paired with immediate lock-screen protection when backgrounded.</span>
+            </p>
+          </article>
+
+          <article class="glass-card">
+            <div class="icon-pill" aria-hidden="true">▤</div>
+            <h3>
+              <span class="lang-ar">تقارير دقيقة وتصدير CSV</span>
+              <span class="lang-en">Server-computed reports &amp; CSV export</span>
+            </h3>
+            <p class="card-text">
+              <span class="lang-ar">ملخص ساعات الحضور والتأخير والانقطاع والإضافي قبل وبعد الوردية، مع تحديث صريح وحفظ CSV عبر منتقي ملفات النظام دون صلاحيات تخزين واسعة.</span>
+              <span class="lang-en">Review worked hours, lateness, gaps, and pre/post-shift overtime with explicit refresh and CSV export through Android's system file picker—no broad storage permission required.</span>
+            </p>
+          </article>
+
+          <article class="glass-card">
+            <div class="icon-pill" aria-hidden="true">◷</div>
+            <h3>
+              <span class="lang-ar">مراجعة التصحيحات وإغلاق شهري لكل فرع</span>
+              <span class="lang-en">Audited corrections &amp; monthly closure</span>
+            </h3>
+            <p class="card-text">
+              <span class="lang-ar">كشف الحالات المفتوحة قبل الإغلاق الشهري لكل فرع، مع سجل تدقيق وتصحيحات مؤرخة بالأسباب وإعادة فتح مقيدة بمعرّف ومراجعة الإغلاق.</span>
+              <span class="lang-en">Surface unresolved blockers before closing each branch month, keep immutable audit trails for manual adjustments, and bind reopens to the exact displayed closure revision.</span>
+            </p>
+          </article>
+        </div>
+
+        <div class="scope-callout">
+          <div class="lang-ar">
+            <strong>نطاق المنتج بوضوح:</strong> يركز دوام حصريًا على تسجيل الحضور والانصراف، المراجعة والتصحيح، التقارير، والإغلاق الشهري للفروع. <strong>لا يشمل التطبيق حساب الرواتب أو الأجور أو الخصومات المالية</strong>، كما لا يستخدم أي تتبع موقعي في الخلفية.
+          </div>
+          <div class="lang-en">
+            <strong>Explicit product boundary:</strong> Dawam focuses exclusively on attendance tracking, review/corrections, reporting, and branch monthly closure. <strong>It does not calculate payroll, wages, or financial deductions</strong>, and it never performs background location tracking.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="screenshots">
+      <div class="container">
+        <div class="section-head">
+          <h2>
+            <span class="lang-ar">لقطات حقيقية من التطبيق قيد التشغيل</span>
+            <span class="lang-en">Authentic screenshots from the running Android app</span>
+          </h2>
+          <p>
+            <span class="lang-ar">جميع الصور التالية مأخوذة مباشرةً من تطبيق دوام على أندرويد باستخدام بيانات تجريبية اصطناعية (اضغط على أي لقطة للتكبير).</span>
+            <span class="lang-en">Captured directly from the live Flutter Android app using synthetic demo data—no mockups or private records (click any screen to zoom).</span>
+          </p>
+        </div>
+
+        <div class="gallery-grid">
+          <figure class="shot-card">
+            <img src="/assets/screenshots/01-welcome-ar.png" alt="Dawam Arabic welcome screen" loading="lazy" />
+            <figcaption>
+              <strong class="lang-ar">شاشة الترحيب (عربي RTL)</strong>
+              <strong class="lang-en">Welcome Screen (Arabic RTL)</strong>
+              <span class="lang-ar">مدخل سريع لتسجيل حركة الموظف أو مسح رمز QR أو دخول المدير وتبديل اللغة.</span>
+              <span class="lang-en">Fast split entry for employee check-in, QR scan, manager sign-in, and language switch.</span>
+            </figcaption>
+          </figure>
+
+          <figure class="shot-card">
+            <img src="/assets/screenshots/02-manager-sign-in-en.png" alt="Dawam manager sign-in screen in English with Google sign-in button" loading="lazy" />
+            <figcaption>
+              <strong class="lang-ar">دخول المدير (English LTR)</strong>
+              <strong class="lang-en">Manager Sign-In (English LTR)</strong>
+              <span class="lang-ar">تسجيل الدخول بالبريد وكلمة المرور أو المتابعة عبر حساب Google.</span>
+              <span class="lang-en">Email/password sign-in, password recovery, and Google Sign-In via system browser.</span>
+            </figcaption>
+          </figure>
+
+          <figure class="shot-card">
+            <img src="/assets/screenshots/03-dashboard-ar.png" alt="Dawam manager dashboard showing daily attendance counts and recent punches" loading="lazy" />
+            <figcaption>
+              <strong class="lang-ar">لوحة تحكم المدير</strong>
+              <strong class="lang-en">Manager Dashboard</strong>
+              <span class="lang-ar">ملخص الحضور اليومي، عدد الحركات التي تحتاج مراجعة، وأحدث الحركات المسجلة.</span>
+              <span class="lang-en">Live daily counts, review queue status, and latest recorded branch activity.</span>
+            </figcaption>
+          </figure>
+
+          <figure class="shot-card">
+            <img src="/assets/screenshots/04-branch-radius-ar.png" alt="Dawam branch settings showing configurable 75 meter GPS verification radius" loading="lazy" />
+            <figcaption>
+              <strong class="lang-ar">إعدادات الفرع ونطاق التحقق</strong>
+              <strong class="lang-en">Branch &amp; GPS Radius Settings</strong>
+              <span class="lang-ar">تخصيص نطاق التحقق من الموقع بالمتر لكل فرع (75 مترًا في المثال) وإدارة الأقسام.</span>
+              <span class="lang-en">Configure each branch's verification radius in meters (75 m example) and departments.</span>
+            </figcaption>
+          </figure>
+
+          <figure class="shot-card">
+            <img src="/assets/screenshots/05-employees-en.png" alt="Dawam employees directory screen in English" loading="lazy" />
+            <figcaption>
+              <strong class="lang-ar">دليل الموظفين</strong>
+              <strong class="lang-en">Employee Management</strong>
+              <span class="lang-ar">البحث بالاسم أو الرقم الوظيفي، إضافة الموظفين، واستيراد CSV/Excel.</span>
+              <span class="lang-en">Search by name or employee ID, add employees, and import spreadsheets safely.</span>
+            </figcaption>
+          </figure>
+
+          <figure class="shot-card">
+            <img src="/assets/screenshots/06-branch-session-ar.png" alt="Dawam branch session policy screen showing QR and location verification toggles" loading="lazy" />
+            <figcaption>
+              <strong class="lang-ar">جلسة الفرع وسياسة التحقق</strong>
+              <strong class="lang-en">Branch Session Controls</strong>
+              <span class="lang-ar">تشغيل الجلسة المستمرة أو المؤقتة وتفعيل التحقق عبر QR والموقع بنطاق الفرع.</span>
+              <span class="lang-en">Control continuous or timed sessions and toggle QR and per-branch GPS enforcement.</span>
+            </figcaption>
+          </figure>
+
+          <figure class="shot-card">
+            <img src="/assets/screenshots/07-employee-punch-ar.png" alt="Dawam employee check-in and check-out form" loading="lazy" />
+            <figcaption>
+              <strong class="lang-ar">تسجيل حركة الموظف</strong>
+              <strong class="lang-en">Employee Check-In / Out</strong>
+              <span class="lang-ar">واجهة واضحة لتسجيل الحضور والانصراف بالرقم الوظيفي والرمز السري ذي 6 أرقام.</span>
+              <span class="lang-en">Focused check-in/out flow with employee ID, 6-digit PIN, and optional QR scan.</span>
+            </figcaption>
+          </figure>
+
+          <figure class="shot-card">
+            <img src="/assets/screenshots/08-punch-receipt-ar.png" alt="Dawam verified punch receipt showing Cairo time and historical branch name" loading="lazy" />
+            <figcaption>
+              <strong class="lang-ar">إيصال الحركة الموثّق</strong>
+              <strong class="lang-en">Verified Attendance Receipt</strong>
+              <span class="lang-ar">يؤكد الوقت المسجل بتوقيت القاهرة، اسم الفرع، والرقم الوظيفي فور الحفظ.</span>
+              <span class="lang-en">Confirms server-recorded Cairo time, historical branch name, and employee ID.</span>
+            </figcaption>
+          </figure>
+
+          <figure class="shot-card">
+            <img src="/assets/screenshots/09-outside-range-en.png" alt="Dawam outside branch range feedback showing current distance and 25 meter allowed range" loading="lazy" />
+            <figcaption>
+              <strong class="lang-ar">التحقق خارج النطاق (S03)</strong>
+              <strong class="lang-en">Outside-Range Feedback (S03)</strong>
+              <span class="lang-ar">يعرض المسافة المقاسة ونطاق الفرع المسموح (25 مترًا) بوضوح دون كشف إحداثيات الفرع.</span>
+              <span class="lang-en">Shows measured distance and exact branch allowed radius (25 m) without exposing coordinates.</span>
+            </figcaption>
+          </figure>
+
+          <figure class="shot-card">
+            <img src="/assets/screenshots/10-reports-ar.png" alt="Dawam attendance summary report results with CSV export button" loading="lazy" />
+            <figcaption>
+              <strong class="lang-ar">التقارير وتصدير CSV</strong>
+              <strong class="lang-en">Attendance Reports &amp; CSV</strong>
+              <span class="lang-ar">تفصيل ساعات العمل والتأخير والإضافي قبل وبعد الوردية مع زر حفظ CSV.</span>
+              <span class="lang-en">Breakdown of worked time, lateness, and pre/post-shift overtime with CSV export.</span>
+            </figcaption>
+          </figure>
+
+          <figure class="shot-card">
+            <img src="/assets/screenshots/11-month-closure-en.png" alt="Dawam monthly branch closure screen showing open cases and blocker details" loading="lazy" />
+            <figcaption>
+              <strong class="lang-ar">الإغلاق الشهري للفروع</strong>
+              <strong class="lang-en">Monthly Branch Closure</strong>
+              <span class="lang-ar">حصر جميع الحالات المفتوحة والعوائق قبل اعتماد إغلاق شهر الفرع.</span>
+              <span class="lang-en">Lists open attendance intervals and schedule blockers before closing a branch month.</span>
+            </figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section id="support">
+      <div class="container">
+        <div class="section-head">
+          <h2>
+            <span class="lang-ar">التثبيت، الأدلة، والدعم الفني</span>
+            <span class="lang-en">Installation, Guides &amp; Support</span>
+          </h2>
+          <p>
+            <span class="lang-ar">للمديرين وفرق التشغيل: راجع الأدلة التفصيلية أو تواصل معنا مباشرة عبر قناة الدعم الرسمية.</span>
+            <span class="lang-en">For managers and operations teams: review the bilingual guides or reach out through the official support channel.</span>
+          </p>
+        </div>
+
+        <div class="grid-2">
+          <div class="glass-card">
+            <h3>
+              <span class="lang-ar">التثبيت وأدلة الاستخدام</span>
+              <span class="lang-en">Android Install &amp; User Guides</span>
+            </h3>
+            <p class="card-text">
+              <span class="lang-ar">
+                يتوفر دوام حاليًا كتطبيق أندرويد (APK موقّع). تحقق دائمًا من بصمة <code>SHA-256</code>
+                المنشورة في صفحة الإصدارات الرسمية قبل التثبيت.
+              </span>
+              <span class="lang-en">
+                Dawam is distributed as a signed Android APK. Always verify the published
+                <code>SHA-256</code> checksum on the official GitHub Releases page before installing.
+              </span>
+            </p>
+            <div class="cta-row" style="margin-top:16px; margin-bottom:0;">
+              <a class="btn btn-secondary" href="https://github.com/MinaRomanyBoles/Dawam/blob/main/docs/guides/manager-guide-ar.md" target="_blank" rel="noopener noreferrer">
+                <span class="lang-ar">دليل المدير (عربي)</span>
+                <span class="lang-en">Manager Guide (AR)</span>
+              </a>
+              <a class="btn btn-secondary" href="https://github.com/MinaRomanyBoles/Dawam/blob/main/docs/guides/manager-guide-en.md" target="_blank" rel="noopener noreferrer">
+                <span class="lang-ar">دليل المدير (EN)</span>
+                <span class="lang-en">Manager Guide (EN)</span>
+              </a>
+              <a class="btn btn-secondary" href="https://github.com/MinaRomanyBoles/Dawam/blob/main/docs/guides/employee-guide-ar.md" target="_blank" rel="noopener noreferrer">
+                <span class="lang-ar">دليل الموظف (عربي)</span>
+                <span class="lang-en">Employee Guide (AR)</span>
+              </a>
+              <a class="btn btn-secondary" href="https://github.com/MinaRomanyBoles/Dawam/blob/main/docs/guides/employee-guide-en.md" target="_blank" rel="noopener noreferrer">
+                <span class="lang-ar">دليل الموظف (EN)</span>
+                <span class="lang-en">Employee Guide (EN)</span>
+              </a>
+            </div>
+          </div>
+
+          <div class="glass-card">
+            <h3>
+              <span class="lang-ar">التواصل والدعم</span>
+              <span class="lang-en">Support &amp; Contact</span>
+            </h3>
+            <p class="card-text">
+              <span class="lang-ar">
+                • <strong>الموظفون:</strong> في حال نسيان الرمز السري أو ظهور نتيجة غير مؤكدة أو خارج النطاق، يُرجى الرجوع لمدير الشركة.<br />
+                • <strong>المديرون والدعم التقني:</strong> لاستعادة كلمة المرور استخدم خيار استعادة الحساب داخل التطبيق، أو تواصل عبر البريد الرسمي:<br />
+                <a href="mailto:minaromanyofficial@gmail.com"><code>minaromanyofficial@gmail.com</code></a>
+              </span>
+              <span class="lang-en">
+                • <strong>Employees:</strong> For forgotten PINs, unknown punch outcomes, or out-of-range checks, contact your company manager.<br />
+                • <strong>Managers &amp; technical support:</strong> Use the in-app password recovery link or email the official support address:<br />
+                <a href="mailto:minaromanyofficial@gmail.com"><code>minaromanyofficial@gmail.com</code></a>
+              </span>
+            </p>
+          </div>
+        </div>
+
+        <div class="faq-list" style="margin-top:22px;">
+          <details class="faq-item">
+            <summary>
+              <span class="lang-ar">هل يتتبع تطبيق دوام موقع الموظفين في الخلفية؟</span>
+              <span class="lang-en">Does Dawam track employee location in the background?</span>
+            </summary>
+            <p>
+              <span class="lang-ar">لا. التطبيق لا يطلب ولا يستخدم صلاحية الموقع في الخلفية مطلقًا. تُقرأ قراءة GPS واحدة فقط أثناء ضغط الموظف على تأكيد الحضور أو الانصراف عندما يكون التحقق من الموقع مفعّلًا في جلسة الفرع.</span>
+              <span class="lang-en">No. Dawam neither declares nor uses background location permissions. A single foreground GPS reading is requested only during an explicit check-in/out attempt when the branch session requires location verification.</span>
+            </p>
+          </details>
+
+          <details class="faq-item">
+            <summary>
+              <span class="lang-ar">ما البيانات التي يطلبها تسجيل الدخول بحساب Google؟</span>
+              <span class="lang-en">What data does Google Sign-In request?</span>
+            </summary>
+            <p>
+              <span class="lang-ar">يقتصر تسجيل الدخول عبر Google على حسابات المديرين وبنطاقات الهوية الأساسية فقط (<code>openid</code> و<code>email</code> و<code>profile</code>) للتعريف بحساب المدير، دون طلب أي صلاحيات للوصول إلى البريد أو الملفات أو جهات الاتصال.</span>
+              <span class="lang-en">Google Sign-In is optional for manager accounts only and requests strictly basic identity scopes (<code>openid</code>, <code>email</code>, <code>profile</code>)—never Gmail, Drive, Contacts, or Calendar access.</span>
+            </p>
+          </details>
+
+          <details class="faq-item">
+            <summary>
+              <span class="lang-ar">هل يدعم التطبيق الوضع الداكن أو حساب الرواتب؟</span>
+              <span class="lang-en">Does Dawam calculate payroll or support dark mode?</span>
+            </summary>
+            <p>
+              <span class="lang-ar">يركز دوام على الحضور والانصراف والتقارير والإغلاق الشهري فقط (بدون حساب رواتب أو خصومات)، ويعتمد حاليًا مظهر Aurora Glass الفاتح المصمم لقراءة عالية الوضوح باللغتين العربية والإنجليزية.</span>
+              <span class="lang-en">Dawam covers attendance, corrections, CSV reports, and monthly branch closure only (no payroll calculations), and currently ships with the high-contrast light Aurora Glass theme in Arabic (RTL) and English (LTR).</span>
+            </p>
+          </details>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>
+        <span class="lang-ar">© 2026 دوام (Dawam) — جميع الحقوق محفوظة.</span>
+        <span class="lang-en">© 2026 Dawam — All rights reserved.</span>
+      </div>
+      <div class="footer-links">
+        <a href="/privacy">
+          <span class="lang-ar">سياسة الخصوصية</span>
+          <span class="lang-en">Privacy Policy</span>
+        </a>
+        <a href="https://github.com/MinaRomanyBoles/Dawam" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="mailto:minaromanyofficial@gmail.com">minaromanyofficial@gmail.com</a>
+      </div>
+    </div>
+  </footer>
+
+  <div id="lightbox" class="lightbox" role="dialog" aria-modal="true" aria-label="Screenshot preview">
+    <img id="lightbox-img" src="" alt="" />
+  </div>
+
+  <script src="/site.js"></script>
+</body>
+</html>

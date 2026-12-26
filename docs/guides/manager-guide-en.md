@@ -39,3 +39,4 @@ Welcome to **Dawam** for Android attendance and check-out management.
 - **Month cannot be closed**: Check the localized blocker checklist on Review Closure (unfinished shifts, pending reviews, missing check-in/out, missing schedules).
 - **Closure updated in another session**: Reload the latest closure revision before confirming reopen.
 - **Forgot password**: Request a recovery email from the sign-in screen to reset your password via `dawam://auth/recovery`.
+- **Scope & privacy**: Dawam tracks attendance and working time only (no payroll or salary calculations). Review the public privacy policy at [https://dawam.minaromany.online/privacy?lang=en](https://dawam.minaromany.online/privacy?lang=en) or contact manager support at `minaromanyofficial@gmail.com`.

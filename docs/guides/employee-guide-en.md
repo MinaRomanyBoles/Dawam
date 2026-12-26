@@ -19,3 +19,4 @@ Employees do not need an email account or password. You only need your **Employe
 ## 3. Privacy & Language
 - Dawam never tracks your location in the background and never exposes raw GPS coordinates on receipts.
 - Switch between **Arabic** and **English** anytime from Settings.
+- Full privacy policy: [https://dawam.minaromany.online/privacy?lang=en](https://dawam.minaromany.online/privacy?lang=en). For attendance records or PIN resets, contact your company manager directly.
