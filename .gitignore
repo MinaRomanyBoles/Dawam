@@ -1,0 +1,87 @@
+# Miscellaneous
+*.class
+*.log
+*.pyc
+*.swp
+.DS_Store
+.atom/
+.build/
+.buildlog/
+.history
+.svn/
+.swiftpm/
+migrate_working_dir/
+
+# IntelliJ related
+*.iml
+*.ipr
+*.iws
+.idea/
+
+# The .vscode folder contains launch configuration and tasks you configure in
+# VS Code which you may wish to be included in version control, so this line
+# is commented out by default.
+#.vscode/
+
+# Flutter/Dart/Pub related
+**/doc/api/
+**/ios/Flutter/.last_build_id
+.dart_tool/
+.flutter-plugins-dependencies
+.pub-cache/
+.pub/
+/build/
+/coverage/
+
+# Symbolication related
+app.*.symbols
+
+# Obfuscation related
+app.*.map.json
+
+# Android Studio will place build artifacts here
+/android/build/
+/android/app/debug
+/android/app/profile
+/android/app/release
+
+# Secrets and local environment
+.env
+.env.local
+.env.emulator
+test/acceptance/live_ids.json
+*.pem
+supabase/.temp/
+supabase/.branches/
+
+# Stitch archive, temp extracts, and the untracked working plan
+stitch_dawam_arabic_attendance_app.zip
+Dawam-Plan-Phases-2-4.md
+.tools/
+
+# Local audit and acceptance reports
+Dawam-Acceptance-Evidence.md
+Dawam-Audit-Fixes-Report.md
+Dawam-Implementation-Audit.md
+Dawam-Phases-3-5-Final-Report.md
+Dawam-PR1-Remediation-and-Acceptance.md
+Dawam-PR1-Review.md
+Dawam-PR1-Recheck.md
+Dawam-PR1-Verification-8ed4bc0.md
+Dawam-PR1-Device-Acceptance.md
+Dawam-PR1-Review.patch
+Dawam-End-to-End-Release-Report*.md
+Dawam-Remaining-Changes.patch
+test/acceptance/_probe_*.sql
+
+# Release signing and private database exports
+android/key.properties
+*.jks
+*.keystore
+*.p12
+*.dump
+*.dump.enc
+
+# Generated localization
+lib/core/l10n/app_localizations*.dart
+

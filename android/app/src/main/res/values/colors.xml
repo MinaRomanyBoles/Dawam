@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="dawam_splash_bg">#F3F5FF</color>
+    <color name="dawam_splash_bg_night">#101322</color>
+    <color name="dawam_brand_indigo">#5968F1</color>
+    <color name="dawam_brand_dark">#4D50D9</color>
+</resources>
