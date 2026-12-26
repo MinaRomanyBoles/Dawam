@@ -66,4 +66,4 @@ A branch session must be started before a new punch is accepted. Seed branches r
 
 ## Tests
 
-`npx supabase test db` runs `supabase/tests/*.sql`. Expected public business table count is 26. Challenge and rate-limit tables live in the `private` schema. Apply forward migrations through `202612240025`; do not rewrite published files. The working database must not be reset to apply them.
+`npx supabase test db` runs `supabase/tests/*.sql`. Expected public business table count is 26. Challenge and rate-limit tables live in the `private` schema. Apply forward migrations through `202612240031`; do not rewrite published files. The working database must not be reset to apply them. Cloud Dawam uses the same forward sequence and is documented separately from this local stack.

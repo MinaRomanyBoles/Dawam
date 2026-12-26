@@ -1,13 +1,23 @@
-# تفعيل Google في بيئة اختبار محلية
+# تفعيل Google في بيئة اختبار Dawam
 
-Google يبقى معطّلًا في `supabase/config.jsonc` حتى تتوفر بيانات اعتماد خارج Git.
+Google يبقى معطّلًا حتى تتوفر بيانات اعتماد خارج Git. لا تُستخدم اعتمادات أي مشروع آخر.
 
-## ما يحتاجه التفعيل
+## الحالة الحالية
 
-1. عميل OAuth من نوع Web في Google Cloud، مع شاشة موافقة وحساب اختبار مصرّح به.
-2. عنوان callback الذي يعرضه خادم Supabase المحلي لمسار `/auth/v1/callback`.
-3. إدخال Client ID وClient Secret في إعداد الخادم المحلي فقط، وليس في Git أو APK أو dart-define.
-4. الإبقاء على وجهة عودة التطبيق `dawam://auth/callback`، ومسار الاستعادة `dawam://auth/recovery`.
-5. تشغيل التطبيق مع `--dart-define=GOOGLE_AUTH_ENABLED=true` بعد تفعيل المزوّد على الخادم.
+- المشروع السحابي: Dawam.
+- المزوّد: غير مفعّل.
+- callback الخادم: `https://kchpjxxrixxsbiaueojt.supabase.co/auth/v1/callback`
+- عودة التطبيق للدخول: `dawam://auth/callback`
+- عودة الاستعادة: `dawam://auth/recovery`
+- رابط الفرع منفصل: `dawam://branch`
 
-لا يُدَّعى نجاح Google ما لم يكتمل التدفق على جهاز فعلي بجلسة Supabase حقيقية.
+## أقصر خطوات الشاشة
+
+1. في Google Auth Platform أنشئ عميل OAuth من نوع Web application لمشروع Dawam، مع شاشة موافقة وحساب الاختبار المصرّح.
+2. الصق callback أعلاه في العميل.
+3. في لوحة Dawam: Authentication → Providers → Google. أدخل Client ID وClient Secret هناك فقط، ثم فعّل المزوّد.
+4. في Authentication → URL Configuration أبقِ `dawam://auth/callback` و`dawam://auth/recovery`، ولا تخلطهما مع `dawam://branch`.
+5. ابنِ اختبار الهاتف فقط مع `GOOGLE_AUTH_ENABLED=true` بعد تفعيل المزوّد.
+6. اختبر الإلغاء ثم النجاح والعودة والقفل بعد الخلفية والخروج على الهاتف. لا تنسخ جلسة الهاتف إلى المحاكي.
+
+لا يُدَّعى نجاح Google ما لم يكتمل التدفق على جهاز فعلي بجلسة Supabase حقيقية. لا ترسل السر في المحادثة.
