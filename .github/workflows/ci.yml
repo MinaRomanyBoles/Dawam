@@ -1,0 +1,126 @@
+name: Dawam CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  flutter:
+    name: Flutter verify & non-prod Android APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.4'
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Generate l10n and verify Freezed/JSON codegen
+        run: |
+          flutter gen-l10n
+          dart run build_runner build --delete-conflicting-outputs
+          git diff --exit-code
+
+      - name: Check formatting
+        run: dart format --output=none --set-exit-if-changed lib test integration_test
+
+      - name: Analyze Dart code
+        run: flutter analyze
+
+      - name: Run Flutter unit and widget tests
+        run: flutter test
+
+      - name: Verify unsigned release build fails closed with exact signing diagnostic
+        run: |
+          set +e
+          flutter build apk --release \
+            --dart-define=SUPABASE_URL=https://example.invalid \
+            --dart-define=SUPABASE_ANON_KEY=ci-placeholder > /tmp/unsigned-release.log 2>&1
+          EXIT_CODE=$?
+          set -e
+          cat /tmp/unsigned-release.log
+          if [ "${EXIT_CODE}" -eq 0 ]; then
+            echo "ERROR: Release APK unexpectedly succeeded without release signing config!"
+            exit 1
+          fi
+          if ! grep -Fq "Dawam release signing is not configured." /tmp/unsigned-release.log; then
+            echo "ERROR: Release build failed for an unrelated reason instead of the missing-signing guard!"
+            exit 1
+          fi
+          if ! grep -Fq "Debug signing fallback is disabled for release builds." /tmp/unsigned-release.log; then
+            echo "ERROR: Expected no-debug-fallback diagnostic missing from unsigned release output!"
+            exit 1
+          fi
+
+      - name: Build non-production Android debug APK
+        run: |
+          flutter build apk --debug \
+            --dart-define=SUPABASE_URL=https://example.invalid \
+            --dart-define=SUPABASE_ANON_KEY=ci-placeholder
+
+  edge-functions:
+    name: Edge Function handler tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Run punch receipt Edge Function tests
+        run: node --test supabase/functions/punch_receipt.test.ts
+
+  database:
+    name: Clean DB migrations, 030/031/032->033 upgrade & pgTAP
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Start ephemeral local Supabase (DB + Auth)
+        run: supabase start -x studio,inbucket,imgproxy,edge-runtime,logflare,vector,supavisor
+
+      - name: Verify clean migration replay and 030/031/032->033 upgrades
+        run: |
+          PG_CONTAINER="$(docker ps --format '{{.Names}}' | grep '^supabase_db_' | head -n 1)"
+          DAWAM_PG_CONTAINER="${PG_CONTAINER}" bash scripts/verify_migrations_upgrade.sh
+
+      - name: Run pgTAP database test suite
+        run: supabase test db
+
+      - name: Stop local Supabase
+        if: always()
+        run: supabase stop --no-backup

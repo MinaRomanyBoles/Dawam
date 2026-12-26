@@ -1,0 +1,69 @@
+# Local Supabase
+
+This project uses the local Supabase CLI (`npx supabase`) with Postgres 17. On this Windows machine Docker runs inside WSL. The Windows `docker` command is not on the default PATH.
+
+## Prerequisites
+
+- Node.js so `npx supabase` can run
+- WSL with a running Docker engine and a default `docker0` bridge (`172.17.0.1/16`)
+- Flutter dart-defines from an untracked env file. `.env` is not loaded automatically.
+
+If WSL Docker was started with `"bridge":"none"`, restore the default bridge before `npx supabase start`. Host-gateway mapping fails without `docker0`.
+
+Do not put service-role keys in tracked files.
+
+## Start and reset
+
+From WSL, in the repository root:
+
+```bash
+npx supabase start
+npx supabase db reset
+npx supabase test db
+```
+
+`npx supabase start` prints the local API URL and publishable key. Copy those into untracked `.env`:
+
+```
+SUPABASE_URL=http://127.0.0.1:54321
+SUPABASE_ANON_KEY=your-local-publishable-key
+```
+
+On this Windows + WSL setup the local API listens on `127.0.0.1:54321` only. The emulator alias `http://10.0.2.2:54321` cannot reach that bind. Map the port, then point the emulator build at localhost:
+
+```powershell
+adb reverse tcp:54321 tcp:54321
+```
+
+Keep `SUPABASE_URL=http://127.0.0.1:54321` in untracked `.env.emulator`.
+
+Run the app with:
+
+```powershell
+flutter run --dart-define-from-file=.env
+```
+
+On the emulator use `--dart-define-from-file=.env.emulator` after `adb reverse`.
+
+Stop the stack with:
+
+```bash
+npx supabase stop
+```
+
+## What reset applies
+
+1. Migrations under `supabase/migrations/`
+2. Synthetic seed in `supabase/seed.sql` (two managers, companies, branches, hashed PINs)
+
+Email confirmation is enabled locally. Google stays disabled until real provider credentials exist outside git. Auth redirects include `dawam://auth/callback` and `dawam://auth/recovery`. Branch QR uses the separate `dawam://branch` scheme and is not an Auth callback.
+
+## Employee punch functions
+
+`prepare-punch` and `record-punch` are Edge Functions. They do not require a manager JWT. The service role key stays in the local function runtime and is never written into seed, docs, or `.env.example`.
+
+A branch session must be started before a new punch is accepted. Seed branches require a one-off location reading.
+
+## Tests
+
+`npx supabase test db` runs `supabase/tests/*.sql`. Expected public business table count is 26. Challenge and rate-limit tables live in the `private` schema. Apply forward migrations through `202612240031`; do not rewrite published files. The working database must not be reset to apply them. Cloud Dawam uses the same forward sequence and is documented separately from this local stack.
