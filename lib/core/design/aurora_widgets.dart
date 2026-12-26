@@ -263,6 +263,7 @@ class AuroraField extends StatelessWidget {
     this.onChanged,
     this.suffix,
     this.errorText,
+    this.enabled = true,
   });
 
   final String label;
@@ -274,11 +275,13 @@ class AuroraField extends StatelessWidget {
   final ValueChanged<String>? onChanged;
   final Widget? suffix;
   final String? errorText;
+  final bool enabled;
 
   @override
   Widget build(BuildContext context) {
     final field = TextField(
       controller: controller,
+      enabled: enabled,
       obscureText: obscure,
       keyboardType: keyboardType,
       onChanged: onChanged,

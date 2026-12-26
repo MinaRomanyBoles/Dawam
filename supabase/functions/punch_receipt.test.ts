@@ -314,3 +314,107 @@ test("record-punch forwards refreshed allowed_radius_m on policy_changed without
   assert.equal("latitude" in body, false);
   assert.equal("longitude" in body, false);
 });
+
+test("T35/Q47 monitoring privacy: Edge logs emit only error codes without PII, PINs, tokens, or coordinates", async () => {
+  const captured: string[] = [];
+  const origError = console.error;
+  const origWarn = console.warn;
+  const origLog = console.log;
+  console.error = (...args: unknown[]) => captured.push(args.map(String).join(" "));
+  console.warn = (...args: unknown[]) => captured.push(args.map(String).join(" "));
+  console.log = (...args: unknown[]) => captured.push(args.map(String).join(" "));
+
+  const secretPin = "918273";
+  const secretEmpCode = "EMP-778899";
+  const secretToken = "qr-secret-token-xyz";
+  const secretLat = "30.0448498";
+  const secretLng = "31.2357123";
+
+  try {
+    // 1. Failed credentials (prepare-punch 401/400)
+    const prepFail = createPreparePunchHandler({
+      getEnv: env,
+      fetchImpl: async () =>
+        new Response(JSON.stringify({ ok: false, error: "invalid_credentials" }), {
+          status: 400,
+        }),
+    });
+    await prepFail(
+      new Request("http://local/prepare-punch", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          request_id: "11111111-1111-1111-1111-111111111111",
+          employee_code: secretEmpCode,
+          pin: secretPin,
+          action: "IN",
+          branch_token: secretToken,
+        }),
+      }),
+    );
+
+    // 2. Outside-range rejection (record-punch with GPS coordinates)
+    const recOutside = createRecordPunchHandler({
+      getEnv: env,
+      fetchImpl: async () =>
+        new Response(
+          JSON.stringify({
+            ok: false,
+            error: "location_outside",
+            distance_m: 62.5,
+            allowed_radius_m: 25,
+            lat: Number(secretLat),
+            lng: Number(secretLng),
+          }),
+          { status: 200 },
+        ),
+    });
+    const outRes = await recOutside(
+      new Request("http://local/record-punch", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          request_id: "22222222-2222-2222-2222-222222222222",
+          challenge: secretToken,
+          lat: Number(secretLat),
+          lng: Number(secretLng),
+          accuracy_m: 5,
+        }),
+      }),
+    );
+    const outBody = JSON.stringify(await outRes.json());
+    assert.equal(outBody.includes(secretLat), false);
+    assert.equal(outBody.includes(secretLng), false);
+
+    // 3. Network/transport failure (record-punch 503 unknown_outcome)
+    const recDrop = createRecordPunchHandler({
+      getEnv: env,
+      fetchImpl: async () => {
+        throw new Error(`socket drop near ${secretLat},${secretLng} for ${secretEmpCode}`);
+      },
+    });
+    await recDrop(
+      new Request("http://local/record-punch", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          request_id: "33333333-3333-3333-3333-333333333333",
+          challenge: secretToken,
+          lat: Number(secretLat),
+          lng: Number(secretLng),
+        }),
+      }),
+    );
+  } finally {
+    console.error = origError;
+    console.warn = origWarn;
+    console.log = origLog;
+  }
+
+  const combined = captured.join("\n");
+  assert.equal(combined.includes(secretPin), false, "PIN must never appear in logs");
+  assert.equal(combined.includes(secretEmpCode), false, "employee code must never appear in logs");
+  assert.equal(combined.includes(secretToken), false, "token/challenge must never appear in logs");
+  assert.equal(combined.includes(secretLat), false, "latitude must never appear in logs");
+  assert.equal(combined.includes(secretLng), false, "longitude must never appear in logs");
+});

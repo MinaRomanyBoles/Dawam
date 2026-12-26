@@ -6,6 +6,7 @@ import '../../../../core/design/aurora_tokens.dart';
 import '../../../../core/design/aurora_widgets.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/network/app_failure.dart';
+import '../../domain/org_models.dart';
 import '../../domain/organization_repository.dart';
 import '../../domain/radius_validator.dart';
 
@@ -27,17 +28,27 @@ class _EditBranchPageState extends State<EditBranchPage> {
   final _name = TextEditingController();
   final _lat = TextEditingController();
   final _lng = TextEditingController();
-  final _radius = TextEditingController(text: '$kDefaultVerificationRadiusM');
+  final _radius = TextEditingController();
   final _dept = TextEditingController();
   final _departments = <String>[];
   int? _loadedVersion;
+  bool _loading = false;
+  bool _loadFailed = false;
   bool _busy = false;
+  int _loadSeq = 0;
   String? _error;
   String? _radiusError;
+
+  bool get _isNew => widget.branchId == 'new';
+
+  bool get _canEdit => _isNew
+      ? !_busy
+      : (!_loading && !_loadFailed && _loadedVersion != null && !_busy);
 
   @override
   void initState() {
     super.initState();
+    _resetForCurrentTarget();
     _loadBranch();
   }
 
@@ -46,59 +57,130 @@ class _EditBranchPageState extends State<EditBranchPage> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.companyId != widget.companyId ||
         oldWidget.branchId != widget.branchId) {
+      _resetForCurrentTarget();
       _loadBranch();
     }
   }
 
+  void _resetForCurrentTarget() {
+    _name.clear();
+    _lat.clear();
+    _lng.clear();
+    _radius.text = _isNew ? '$kDefaultVerificationRadiusM' : '';
+    _dept.clear();
+    _departments.clear();
+    _loadedVersion = null;
+    _loading = !_isNew;
+    _loadFailed = false;
+    _error = null;
+    _radiusError = null;
+  }
+
   Future<void> _loadBranch({String? preserveBanner}) async {
-    if (widget.branchId == 'new') {
+    final seq = ++_loadSeq;
+    final targetCompanyId = widget.companyId;
+    final targetBranchId = widget.branchId;
+
+    if (targetBranchId == 'new') {
       if (mounted) {
         setState(() {
-          _name.clear();
-          _lat.clear();
-          _lng.clear();
-          _radius.text = '$kDefaultVerificationRadiusM';
-          _departments.clear();
-          _loadedVersion = null;
+          _resetForCurrentTarget();
           _error = preserveBanner;
-          _radiusError = null;
         });
       }
       return;
     }
+
+    if (mounted) {
+      setState(() {
+        _name.clear();
+        _lat.clear();
+        _lng.clear();
+        _radius.clear();
+        _dept.clear();
+        _departments.clear();
+        _loadedVersion = null;
+        _loading = true;
+        _loadFailed = false;
+        _error = preserveBanner;
+        _radiusError = null;
+      });
+    }
+
     try {
       final branches = await context
           .read<OrganizationRepository>()
-          .listBranches(widget.companyId);
-      if (!mounted) {
+          .listBranches(targetCompanyId);
+      if (!mounted ||
+          seq != _loadSeq ||
+          widget.companyId != targetCompanyId ||
+          widget.branchId != targetBranchId) {
         return;
       }
+      BranchSummary? matched;
       for (final branch in branches) {
-        if (branch.id == widget.branchId) {
-          setState(() {
-            _name.text = branch.name;
-            _lat.text = branch.latitude?.toString() ?? '';
-            _lng.text = branch.longitude?.toString() ?? '';
-            _radius.text = '${branch.verificationRadiusM}';
-            _loadedVersion = branch.version;
-            _departments
-              ..clear()
-              ..addAll(branch.departments);
-            _error = preserveBanner;
-            _radiusError = null;
-          });
+        if (branch.id == targetBranchId) {
+          matched = branch;
           break;
         }
       }
-    } catch (error) {
-      if (mounted) {
-        setState(() => _error = error.toString());
+      if (matched == null) {
+        setState(() {
+          _loading = false;
+          _loadFailed = true;
+          _loadedVersion = null;
+          _error = context.l10n.branchLoadFailed;
+        });
+        return;
       }
+      setState(() {
+        _name.text = matched!.name;
+        _lat.text = matched.latitude?.toString() ?? '';
+        _lng.text = matched.longitude?.toString() ?? '';
+        _radius.text = '${matched.verificationRadiusM}';
+        _loadedVersion = matched.version;
+        _departments
+          ..clear()
+          ..addAll(matched.departments);
+        _loading = false;
+        _loadFailed = false;
+        _error = preserveBanner;
+        _radiusError = null;
+      });
+    } on AppFailure catch (failure) {
+      if (!mounted ||
+          seq != _loadSeq ||
+          widget.companyId != targetCompanyId ||
+          widget.branchId != targetBranchId) {
+        return;
+      }
+      setState(() {
+        _loading = false;
+        _loadFailed = true;
+        _loadedVersion = null;
+        _error = failure.code == 'backend_upgrade_required'
+            ? context.l10n.backendUpgradeRequired
+            : context.l10n.branchLoadFailed;
+      });
+    } catch (_) {
+      if (!mounted ||
+          seq != _loadSeq ||
+          widget.companyId != targetCompanyId ||
+          widget.branchId != targetBranchId) {
+        return;
+      }
+      setState(() {
+        _loading = false;
+        _loadFailed = true;
+        _loadedVersion = null;
+        _error = context.l10n.branchLoadFailed;
+      });
     }
   }
 
   @override
   void dispose() {
+    _loadSeq++;
     _name.dispose();
     _lat.dispose();
     _lng.dispose();
@@ -122,6 +204,12 @@ class _EditBranchPageState extends State<EditBranchPage> {
   }
 
   Future<void> _save() async {
+    if (!_canEdit) {
+      return;
+    }
+    if (!_isNew && _loadedVersion == null) {
+      return;
+    }
     final l10n = context.l10n;
     final parsedRadius = parseVerificationRadius(_radius.text);
     if (!parsedRadius.isValid) {
@@ -139,12 +227,12 @@ class _EditBranchPageState extends State<EditBranchPage> {
     try {
       await context.read<OrganizationRepository>().saveBranch(
         companyId: widget.companyId,
-        branchId: widget.branchId == 'new' ? null : widget.branchId,
+        branchId: _isNew ? null : widget.branchId,
         name: _name.text.trim(),
         latitude: double.tryParse(normalizeArabicDigits(_lat.text.trim())),
         longitude: double.tryParse(normalizeArabicDigits(_lng.text.trim())),
         verificationRadiusM: parsedRadius.value!,
-        expectedVersion: widget.branchId == 'new' ? null : _loadedVersion,
+        expectedVersion: _isNew ? null : _loadedVersion,
         departments: _departments,
       );
       if (mounted) {
@@ -152,7 +240,10 @@ class _EditBranchPageState extends State<EditBranchPage> {
       }
     } on AppFailure catch (failure) {
       if (!mounted) return;
-      if (failure.code == 'version_conflict' ||
+      if (failure.code == 'backend_upgrade_required') {
+        setState(() => _error = l10n.backendUpgradeRequired);
+      } else if (failure.code == 'version_conflict' ||
+          failure.code == 'version_required' ||
           failure.kind == FailureKind.conflict) {
         await _loadBranch(preserveBanner: l10n.branchVersionConflict);
       } else if (failure.code == 'invalid_verification_radius') {
@@ -170,6 +261,7 @@ class _EditBranchPageState extends State<EditBranchPage> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final editable = _canEdit;
     return AuroraScaffold(
       header: AuroraHeader(
         title: l10n.editBranch,
@@ -177,16 +269,44 @@ class _EditBranchPageState extends State<EditBranchPage> {
       ),
       body: ListView(
         children: [
-          if (_error != null) ...[
-            Text(_error!, style: const TextStyle(color: AuroraTokens.error)),
+          if (_loading) ...[
+            const LinearProgressIndicator(),
             const SizedBox(height: 12),
           ],
-          AuroraField(label: l10n.branchName, controller: _name),
+          if (_error != null) ...[
+            Text(_error!, style: const TextStyle(color: AuroraTokens.error)),
+            const SizedBox(height: 8),
+          ],
+          if (_loadFailed) ...[
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: OutlinedButton(
+                onPressed: _loading ? null : () => _loadBranch(),
+                child: Text(l10n.retry),
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
+          AuroraField(
+            label: l10n.branchName,
+            controller: _name,
+            enabled: editable,
+          ),
           const SizedBox(height: 16),
           Text(l10n.manualCoordinates),
-          AuroraField(label: l10n.latitude, controller: _lat, ltr: true),
+          AuroraField(
+            label: l10n.latitude,
+            controller: _lat,
+            ltr: true,
+            enabled: editable,
+          ),
           const SizedBox(height: 12),
-          AuroraField(label: l10n.longitude, controller: _lng, ltr: true),
+          AuroraField(
+            label: l10n.longitude,
+            controller: _lng,
+            ltr: true,
+            enabled: editable,
+          ),
           const SizedBox(height: 16),
           AuroraField(
             label: l10n.verificationRadiusLabel,
@@ -194,18 +314,19 @@ class _EditBranchPageState extends State<EditBranchPage> {
             hint: l10n.verificationRadiusHint,
             keyboardType: TextInputType.number,
             ltr: true,
+            enabled: editable,
           ),
           Align(
             alignment: AlignmentDirectional.centerStart,
             child: TextButton(
-              onPressed: _busy
-                  ? null
-                  : () {
+              onPressed: editable
+                  ? () {
                       setState(() {
                         _radius.text = '$kDefaultVerificationRadiusM';
                         _radiusError = null;
                       });
-                    },
+                    }
+                  : null,
               child: Text(l10n.resetToDefaultRadius),
             ),
           ),
@@ -223,19 +344,27 @@ class _EditBranchPageState extends State<EditBranchPage> {
               for (final dept in _departments)
                 InputChip(
                   label: Text(dept),
-                  onDeleted: () => setState(() => _departments.remove(dept)),
+                  onDeleted: editable
+                      ? () => setState(() => _departments.remove(dept))
+                      : null,
                 ),
             ],
           ),
-          AuroraField(label: l10n.addDepartment, controller: _dept),
+          AuroraField(
+            label: l10n.addDepartment,
+            controller: _dept,
+            enabled: editable,
+          ),
           TextButton(
-            onPressed: () {
-              if (_dept.text.trim().isEmpty) return;
-              setState(() {
-                _departments.add(_dept.text.trim());
-                _dept.clear();
-              });
-            },
+            onPressed: editable
+                ? () {
+                    if (_dept.text.trim().isEmpty) return;
+                    setState(() {
+                      _departments.add(_dept.text.trim());
+                      _dept.clear();
+                    });
+                  }
+                : null,
             child: Text(l10n.add),
           ),
         ],
@@ -243,7 +372,7 @@ class _EditBranchPageState extends State<EditBranchPage> {
       footer: PrimaryButton(
         label: l10n.saveBranch,
         busy: _busy,
-        onPressed: _save,
+        onPressed: editable ? _save : null,
       ),
     );
   }

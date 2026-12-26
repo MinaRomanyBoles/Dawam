@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/design/aurora_widgets.dart';
 import '../../../../core/l10n/l10n.dart';
+import '../../../../core/network/app_failure.dart';
 import '../../domain/org_models.dart';
 import '../../domain/organization_repository.dart';
 
@@ -63,10 +64,17 @@ class _CompaniesBranchesPageState extends State<CompaniesBranchesPage> {
             );
           }
           if (snapshot.hasError) {
+            final err = snapshot.error;
+            final body =
+                err is AppFailure && err.code == 'backend_upgrade_required'
+                ? l10n.backendUpgradeRequired
+                : err.toString();
             return SystemStateView(
               kind: SystemStateKind.error,
               title: l10n.errorTitle,
-              body: snapshot.error.toString(),
+              body: body,
+              actionLabel: l10n.retry,
+              onAction: () => setState(_reload),
             );
           }
           final branches = snapshot.data ?? const [];

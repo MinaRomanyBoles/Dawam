@@ -22,6 +22,12 @@ class RpcClient with FailClosed {
     return selectEq(table, {'company_id': ?companyId}, columns: columns);
   }
 
+  Future<void> probeColumn(String table, String column) {
+    return closedAsync(() async {
+      await gateway.requireClient().from(table).select(column).limit(1);
+    });
+  }
+
   Future<List<Map<String, dynamic>>> selectEq(
     String table,
     Map<String, dynamic> filters, {

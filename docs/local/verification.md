@@ -1,6 +1,6 @@
 # نتائج التحقق · مرشح الإصدار على الفرع `feat/dawam-phases-3-5`
 
-التاريخ: 26 ديسمبر 2026. الفرع: `feat/dawam-phases-3-5`. لم يُطلب اعتماد بصري. المثيل العامل لقاعدة البيانات المحلية لم يُعد ضبطه. آخر ترحيل محلي: `202612240031_complete_punch_receipt.sql`. الترحيلات السحابية على مشروع Dawam (`kchpjxxrixxsbiaueojt`) عند `030` (`closed_month_guard`) بانتظار اجتياز بوابات المراجعة والدمج قبل الترقية الإنتاجية. الرقمان المعتمدان لـT34 بقيا كما هما دون إعادة حمل محلي: محلي **100/100 وp95 = 48ms**، سحابي **100/100 وp95 = 432ms ودفعة 20/20**.
+التاريخ: 26 ديسمبر 2026. الفرع: `feat/dawam-phases-3-5`. لم يُطلب اعتماد بصري ولم تُنشأ حسابات تجريبية. المثيل العامل لقاعدة البيانات المحلية لم يُعد ضبطه. آخر ترحيل محلي: `202612240033_branch_radius_version_guard.sql`. تم دمج التزام إزالة النسخ الاحتياطي الخارجي المخصص (`798ef745ada2748e7ada8ffaece577c514f2c6dd`) بحيث يقتصر `T35` على خصوصية سجلات رصد الأعطال (`Q47`) مع الإبقاء على النسخ الاحتياطي المدار عبر Supabase واسترداد مفتاح التوقيع ومنطق استرداد التطبيق وسلامة الترحيلات. الترحيلات السحابية على مشروع Dawam (`kchpjxxrixxsbiaueojt`) عند `030` (`closed_month_guard`) بانتظار استكمال بوابات المراجعة والدمج قبل الترقية الإنتاجية (`031` → `032` → `033`). الرقمان المعتمدان لـ `T34`: محلي **100/100 وp95 = 48ms**، سحابي **100/100 وp95 = 432ms ودفعة 20/20**.
 
 ## البيئة
 
@@ -8,52 +8,36 @@
 |---|---|
 | Flutter / Dart | 3.44.4 / 3.12.2 |
 | Node.js | v24.11.1 (Windows) لاختبار دوال Edge مباشرة عبر `node --test` |
-| الهوية والإصدار | `com.dawam.dawam` · `1.0.0+1` · `minSdk=24` · `targetSdk=36` |
-| الهاتف الفعلي `phone-a` | غير ظاهر في `adb devices -l` ولا في أجهزة USB للنظام أثناء هذه الجولة (محجوب خارجيًا) |
-| المحاكي | `dawam_api36` في `D:\dawam-avd` |
-| Supabase المحلي (WSL) | يعمل بسلامة، آخر ترحيل `202612240031_complete_punch_receipt.sql`، ودالتا `prepare-punch` و`record-punch` محدّثتان |
-| Dawam السحابي | `kchpjxxrixxsbiaueojt` (`eu-west-3`, `ACTIVE_HEALTHY`). مشروعا Uniform خارج النطاق تمامًا ولم يُمسّا |
-| Google OAuth وSMTP | المزوّد السحابي لـGoogle غير مفعّل ولا توجد بيانات اعتماد Web OAuth أو SMTP خارجي مهيأة |
+| الهوية والإصدار | `com.dawam.dawam` · `1.0.0+2` (مرشح ما قبل الترقية؛ إصدار الإنتاج الموقّع يستخدم `versionCode >= 3` من `main` المعتمد) · `minSdk=24` · `targetSdk=36` |
+| الهاتف الفعلي `phone-a` | `SM-A566B` (`Android 17`) متصل ومفوّض عبر USB (`adb reverse tcp:54321 tcp:54321`) — نُفّذ عليه `integration_test/physical_device_acceptance_test.dart` بالكامل؛ شاشة القفل (`isKeyguardShowing=true`) أوقفت إطارات Choreographer لاختبارات الواجهة المصوّرة فاستُكملت الواجهة المصوّرة على `dawam_api36` |
+| المحاكي | `dawam_api36` (`Android 16`, `D:\dawam-avd`) — نُفّذت عليه اختبارات التكامل الثلاثة (`app_smoke_test.dart`، `branch_link_camera_test.dart`، `physical_device_acceptance_test.dart`) بنجاح كامل |
+| Supabase المحلي (WSL) | يعمل بسلامة، آخر ترحيل `202612240033_branch_radius_version_guard.sql`، ودالتا `prepare-punch` و`record-punch` حيّتان |
+| Dawam السحابي | `kchpjxxrixxsbiaueojt` (`eu-west-3`, `ACTIVE_HEALTHY`, PG 17.12). مشروعا Uniform خارج النطاق تمامًا ولم يُمسّا |
+| فحص صلاحيات المصادقة | `Supabase`: وصول MCP لمشروع Dawam فقط مع قراءة GoTrue العامة (`email=true`, `google=false`) وغياب Management API لتعديل Auth؛ `Google Cloud`: مفقود (`MISSING`)؛ `SMTP`: مفقود (`MISSING` — AWS SES/Route53 أعادا `AccessDeniedException` ولا نطاقات في Vercel) |
 
-## نتائج الفحوص الآلية والاختبارات الحية
+## نتائج الفحوص الآلية واختبارات الجهاز الحقيقي
 
 | الفحص | النتيجة الفعلية |
 |---|---|
-| `dart format --output=none --set-exit-if-changed lib test` | خروج 0 (لا فروق) |
+| `flutter gen-l10n` + `build_runner` + `dart format --output=none --set-exit-if-changed lib test integration_test` | خروج 0 (لا فروق) |
 | `flutter analyze` | No issues found |
-| `flutter test` (بدون dart-defines) | **142/142 PASS** |
-| `node --test supabase/functions/punch_receipt.test.ts` | **4/4 PASS** (توحيد الإيصال وحقل `branch_name` في المسارات الأولية والمعادة والمستعادة) |
-| `npx supabase test db` (pgTAP) | **26 ملفًا · 458 اختبارًا · PASS** |
-| `bash scripts/verify_migrations_upgrade.sh` (قاعدتان معزولتان) | `CLEAN_REPLAY_OK migrations=31` و`UPGRADE_FROM_030_OK forward_migrations=1 backfilled_branch=Legacy Maadi` |
-| `live_t14_s03_test.dart` (مع `.env` و`dawam-acc-live.env`) | **6/6 PASS** |
-| `live_t15_drop_test.dart` (مع التحقق من `branch_name` في الإيصال المستعاد) | **6/6 PASS** |
-| `live_m07_t19_t20_test.dart` | **2/2 PASS** |
-| `run_local_email.mjs` (Mailpit تسجيل + تأكيد + استعادة + رفض كلمة المرور القديمة) | **PASS** |
-| `run_t02_delayed_switch.mjs` | **PASS** |
-| `run_t12_concurrent.mjs` | **PASS** (حركة واحدة مقبولة + الثانية `cooldown`) |
-| `run_t15_rpc_drop_edge.mjs` و`run_csv_owner.mjs` و`run_t31_job_gap.mjs` | **PASS** |
+| `flutter test` | **162/162 PASS** (يشمل `branch_compatibility_and_loading_test.dart` و`branch_verification_radius_test.dart` و`monitoring_privacy_t35_test.dart`) |
+| `node --test supabase/functions/punch_receipt.test.ts` | **8/8 PASS** (توحيد الإيصال و`branch_name` و`allowed_radius_m` و`policy_changed` واختبار خصوصية السجلات `T35/Q47`) |
+| `npx supabase test db` (pgTAP) | **28 ملفًا · 504 اختبارات · PASS** (يشمل `branch_verification_radius_test.sql` و`branch_radius_version_guard_test.sql`) |
+| `bash scripts/verify_migrations_upgrade.sh` (4 قواعد معزولة) | `CLEAN_REPLAY_OK migrations=33` و`UPGRADE_FROM_030_OK` (`42703` مؤكد + ترقية `031..033`) و`UPGRADE_FROM_031_OK` (`42703` مؤكد + ترقية `032..033`) و`UPGRADE_FROM_032_OK` (`version_required` + حفظ التحديثات القديمة) |
+| `integration_test/physical_device_acceptance_test.dart` على **`phone-a` (`SM-A566B`, Android 17)** | **PASS** (تخصيص النطاق وحفظه وإعادة الجلب الباردة وحارس `033` `version_required`/`version_conflict` + `T09` تدوير QR ورفض الرمز القديم والفرع الخطأ + `T13`/`T14` قراءة ~40م ترفض عند 25م وتقبل عند 100م دخولًا وخروجًا مع `policy_changed` وتعطيل GPS وإيصال `branch_name` + سباق `T12` بعميلين مستقلين + سباق `T26` بعميلين مستقلين + قفل المدير `Q16`؛ `CLEANUP_REMAINING_USERS=0`) |
+| `app_smoke_test.dart` + `branch_link_camera_test.dart` + `physical_device_acceptance_test.dart` على **`dawam_api36` (`Android 16`)** | **4/4 PASS** (مسار الموظف البارد والدافئ، تحليل الروابط دون تسجيل تلقائي، وكامل مصفوفة `033` وT09/T12/T13/T14/T26/Q16) |
+| اختبارات القبول الحية السابقة (`live_t14_s03`, `live_t15_drop`, `live_m07_t19_t20`, `run_local_email`, `run_t02_delayed_switch`, `run_t12_concurrent`, `run_t15_rpc_drop_edge`, `run_csv_owner`, `run_t31_job_gap`) | **PASS** محليًا (مع إزالة `run_t35_restore.mjs` وسكربتات النسخ الاحتياطي المخصصة بموجب `798ef745`) |
 | `flutter build apk --release` بدون بيانات توقيع | **يفشل بوضوح (`exit 1`)** مع تعطيل التوقيع التجريبي |
-| `flutter build apk --debug --dart-define-from-file=.env` | **PASS** (`app-debug.apk` بالأيقونة التكيفية وشاشة البداية والـ Manifest المحصّن) |
 
-## إصلاحات النتائج A–E وT16 وT28
+## إصلاحات مراجعة `6c3601f` (المخاطران 1 و2 + T35/Q47)
 
-- **A (روابط الفرع الخارجية)**: `dawam://branch?token=...` يُحدّد رمز الفرع فقط عبر `PunchBranchLinkSelected` داخل شاشة `/punch` مع تفريغ حقول الموظف والتحدي السابقين، دون إرسال تلقائي أو كسر استعادة `unknown_outcome`.
-- **B (اكتمال الإيصال و`branch_name`)**: الترحيل الأمامي `202612240031_complete_punch_receipt.sql` أضاف `public.punches.branch_name` و`private.build_punch_receipt(...)`، وحفظ اسم الفرع تاريخيًا عند الإدراج (مع معالجة تعارض اسم المتغير `attempt_id` في مسار الإعادة)، ووحدت دوال `prepare-punch` و`record-punch` و`SupabasePunchRepository` الإيصال كاملًا.
-- **C (إغلاق وإعادة فتح الشهر)**: `reopen` يرتبط صراحة بـ`closureId` و`expectedRevision` المعروضين ويرفض النسخة المتقادمة برسالة محلية مع إعادة تحميل؛ وشاشة مراجعة الإغلاق لم تعد تحوّل `close_blocked` إلى رسالة «الشهر مغلق مسبقًا» بل تعرض الموانع الموطّنة بوضوح.
-- **D (قفل المدير الفوري Q16)**: أُزيل تجاوز القفل عند فتح منتقي الملفات؛ أي خلفية (`paused`/`hidden`) تقفل الجلسة فورًا خلف حاجز `ManagerLockPage` المعتم وتستأنف بعد فتح القفل أو تتجاهل النتيجة عند اختيار إعادة تسجيل الدخول.
-- **E (أمان الاستيراد والتصدير) + T16 + T28**: مسح المعاينة فور اختيار ملف جديد وربط المعاينات بالشركة ومعالجة BOM/CRLF والملفات التالفة؛ مسح رسالة التصدير السابقة ومعالجة أخطاء الحفظ دون نجاح مضلل؛ إضافة `save_exception` وباقي الدوال لمصفوفة `anon` في `pr1_device_anon_rpc_test.sql`؛ ومنع سباق تبديل نوع التقرير أثناء التحديث في `ReportsPage`.
+- **المخاطر 1 (التوافق ضد `030`/`031` مقابل `032`/`033`)**: `SupabaseOrganizationRepository` يفحص وجود `branches.verification_radius_m` قبل أي تعديل في `createCompany` (لمنع إنشاء شركة يتيمة) و`saveBranch`، ويرفض أي استجابة `manage_organization` تخلو من `verification_radius_m` أو تخالف القيمة المطلوبة بدل تعويضها بقيمة الطلب، مع رسالة موطّنة (`backendUpgradeRequired`).
+- **المخاطر 2 (تحميل `EditBranchPage` والقفل التفاؤلي `033`)**: تعطيل الحقول وزر الحفظ وإعادة التعيين حتى يكتمل تحميل الفرع ونسخته `version` بنجاح، تصفير الحقول وتجاهل الاستجابات المتقادمة عند تبديل `branchId`/`companyId`، زر إعادة المحاولة عند الفشل أو غياب الفرع، والترحيل الأمامي الجديد `202612240033_branch_radius_version_guard.sql` الذي يفرض `version_required` عند تعديل `verification_radius_m` دون `p_expected_version` مع الإبقاء على التحديثات القديمة التي لا ترسل النطاق.
+- **خصوصية سجلات الأعطال (`T35 / Q47`)**: لا توجد أي نداءات `print`/`debugPrint` في `lib/`، وطبقة `FailClosed` تخفي تفاصيل أخطاء الشبكة الخام خلف `unknown_outcome`، وسجلات دوال Edge تسجّل رموزًا ثابتة وحالة HTTP فقط بلا أي PIN أو بريد أو رمز QR أو إحداثيات (`monitoring_privacy_t35_test.dart` + `punch_receipt.test.ts`).
 
-## مصفوفة الصلاحيات المختصرة (T16)
+## العوائق الخارجية المتبقية قبل الدمج والترقية الإنتاجية
 
-| الدور | `employee_*_punch` (SQL) | RPCs الإدارية (`save_exception`, `close_month`, `export_csv`, `refresh_report`, `amend_punch`, إلخ) | قراءة الجداول المباشرة / `employee_secrets` |
-|---|---|---|---|
-| `anon` | ممنوع (`REVOKE`) | ممنوع (`REVOKE` في 027 + مُثبت في `pr1_device_anon_rpc_test.sql`) | ممنوع (RLS + منح مقيدة) |
-| `authenticated` (مدير موثق) | ممنوع (`REVOKE`) | مسموح مع فحص ملكية الشركة `private.require_owner(p_company_id)` داخل كل RPC | مقيد بشركته عبر RLS؛ `employee_secrets` بلا سياسات (ممنوع كليًا) |
-| `service_role` (Edge Functions فقط) | مسموح (`GRANT EXECUTE`) | مسموح تشغيليًا من الخادم فقط | وصول خادمي محصور ببيئة الدوال الطرفية |
-
-## العوائق الخارجية المتبقية قبل الدمج والإصدار
-
-1. توصيل الهاتف الفعلي `phone-a` لإكمال الأدلة الفعلية لـ `T01` (كاميرا QR) و`T09` و`T12`/`T13` (GPS والسباق مع AVD) و`T26` (جلستا تطبيق حقيقيتان).
-2. توفير بيانات اعتماد Google Web OAuth وخدمة SMTP مصرحة لمشروع Dawam السحابي لإكمال `T03` السحابي.
-3. توثيق فحص خصوصية سجلات رصد الأعطال وفق `T35` و`Q47`.
-4. إعداد `keystore` إصدار خارج Git في حفظ آمن تحت إشراف المالك لإنتاج `app-release.apk` الموقّع واختباره منفصلًا عن USB.
+1. **مسح الكاميرا الحي (`T01`) وGPS الميداني الخارجي (`T13`) على شاشة `phone-a` المفتوحة**: اختُبر التوجيه وتحليل الروابط والقراءات المحددة برمجيًا على `phone-a` و`dawam_api36`، لكن مسح رمز QR مطبوع/معروض بكاميرا الهاتف الحقيقية وتجربة GPS الميدانية في الهواء الطلق يتطلبان تشغيلًا يدويًا من المالك على شاشة الهاتف المفتوحة.
+2. **ضبط Google Web OAuth وخدمة SMTP المخصصة على Dawam السحابي (`T03`)**: يتطلب تنفيذ المالك في Google Cloud Console ومزوّد SMTP ولوحة تحكم Supabase (`kchpjxxrixxsbiaueojt`) وفق جدول فحص الصلاحيات.
+3. **المراجعة المستقلة واعتماد طلب الدمج PR #1 (`T36`)**: قبل الدمج وترقية السحابة (`031` → `032` → `033`) ونشر دوال Edge وبناء APK الإنتاج النهائي (`versionCode >= 3`).
