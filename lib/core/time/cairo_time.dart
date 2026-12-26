@@ -134,6 +134,10 @@ class CairoTime {
     ).subtract(offset);
   }
 
+  static bool isCompleteHm(String hm) {
+    return RegExp(r'^([01]\d|2[0-3]):([0-5]\d)$').hasMatch(hm.trim());
+  }
+
   static (int, int) parseHm(String hm) {
     final match = RegExp(r'^([01]\d|2[0-3]):([0-5]\d)$').firstMatch(hm.trim());
     if (match == null) {

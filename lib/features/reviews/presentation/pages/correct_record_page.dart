@@ -205,13 +205,11 @@ class _CorrectRecordPageState extends State<CorrectRecordPage> {
           final dates = detail.candidateLocalDates;
           final selected =
               _localDate ?? (dates.length == 1 ? dates.first : null);
+          final typedHm = _exit.text.trim();
           final repeated =
               selected != null &&
-              _exit.text.trim().isNotEmpty &&
-              CairoTime.isRepeatedLocal(
-                localDate: selected,
-                hm: _exit.text.trim(),
-              );
+              CairoTime.isCompleteHm(typedHm) &&
+              CairoTime.isRepeatedLocal(localDate: selected, hm: typedHm);
           return ListView(
             children: [
               Text(detail.employeeName),

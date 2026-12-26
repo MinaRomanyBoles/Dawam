@@ -1,3 +1,4 @@
+import '../../../core/network/app_failure.dart';
 import '../../../core/network/rpc_client.dart';
 import '../../../core/network/supabase_gateway.dart';
 import '../../../core/time/cairo_time.dart';
@@ -107,13 +108,32 @@ class SupabaseScheduleRepository implements ScheduleRepository {
             for (final entry in current.weekPattern.entries)
               entry.key: {'start': startHm, 'end': endHm},
           };
-    await _rpc.rpc('save_schedule', {
-      'p_company_id': companyId,
-      'p_payload': {
-        'start_on': effectiveOn.toIso8601String().split('T').first,
-        'week_pattern': pattern,
-      },
-    });
+    try {
+      await _rpc.rpc('save_schedule', {
+        'p_company_id': companyId,
+        'p_payload': {
+          'start_on': effectiveOn.toIso8601String().split('T').first,
+          'week_pattern': pattern,
+        },
+      });
+    } catch (error) {
+      final text = error.toString();
+      if (text.contains('period_closed')) {
+        throw const AppFailure(
+          FailureKind.conflict,
+          'This month is closed for the branch.',
+          code: 'period_closed',
+        );
+      }
+      if (text.contains('schedule_conflict')) {
+        throw const AppFailure(
+          FailureKind.conflict,
+          'This schedule overlaps an existing version.',
+          code: 'schedule_conflict',
+        );
+      }
+      rethrow;
+    }
   }
 
   @override

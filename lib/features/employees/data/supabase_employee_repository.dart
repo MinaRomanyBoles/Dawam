@@ -94,6 +94,7 @@ class SupabaseEmployeeRepository implements EmployeeRepository {
     required String fileName,
     required List<int> bytes,
   }) async {
+    _previews.removeWhere((key, _) => key.startsWith('$companyId:'));
     final rows = _parseRows(fileName, bytes);
     final data = await _rpc.rpc('preview_import', {
       'p_company_id': companyId,
@@ -101,7 +102,7 @@ class SupabaseEmployeeRepository implements EmployeeRepository {
     });
     final map = _rpc.asMap(data);
     final previewId = map['preview_key']?.toString() ?? '';
-    _previews[previewId] = rows;
+    _previews['$companyId:$previewId'] = rows;
     final errors = _rpc.asList(map['errors']).map((row) {
       return ImportRowError(
         row: (row['row'] as num?)?.toInt() ?? 0,
@@ -121,7 +122,8 @@ class SupabaseEmployeeRepository implements EmployeeRepository {
     required String companyId,
     required String previewId,
   }) async {
-    final rows = _previews[previewId];
+    final key = '$companyId:$previewId';
+    final rows = _previews[key];
     if (rows == null) {
       throw const AppFailure(FailureKind.validation, 'Import preview expired.');
     }
@@ -137,7 +139,7 @@ class SupabaseEmployeeRepository implements EmployeeRepository {
         'Import was not committed.',
       );
     }
-    _previews.remove(previewId);
+    _previews.remove(key);
   }
 
   @override
@@ -230,39 +232,78 @@ class SupabaseEmployeeRepository implements EmployeeRepository {
   }
 
   List<Map<String, dynamic>> _parseRows(String fileName, List<int> bytes) {
+    if (bytes.isEmpty) {
+      throw const AppFailure(
+        FailureKind.validation,
+        'Selected file is empty.',
+        code: 'import_file_invalid',
+      );
+    }
     final lower = fileName.toLowerCase();
-    if (lower.endsWith('.csv')) {
-      final text = utf8.decode(bytes, allowMalformed: true);
-      final table = const CsvToListConverter(eol: '\n').convert(text);
-      if (table.isEmpty) {
+    try {
+      if (lower.endsWith('.csv')) {
+        var text = utf8.decode(bytes, allowMalformed: true);
+        if (text.startsWith('\uFEFF')) {
+          text = text.substring(1);
+        }
+        text = text.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
+        final table = const CsvToListConverter(eol: '\n').convert(text);
+        if (table.isEmpty) {
+          return const [];
+        }
+        final headers = table.first
+            .map((cell) => cell.toString().trim().toLowerCase())
+            .toList();
+        return table
+            .skip(1)
+            .where(
+              (line) =>
+                  line.any((c) => c != null && c.toString().trim().isNotEmpty),
+            )
+            .map((line) {
+              final row = <String, dynamic>{};
+              for (var i = 0; i < headers.length && i < line.length; i++) {
+                row[headers[i]] = line[i]?.toString().trim();
+              }
+              return _normalizeImportRow(row);
+            })
+            .toList();
+      }
+      final excel = Excel.decodeBytes(Uint8List.fromList(bytes));
+      if (excel.tables.isEmpty) {
         return const [];
       }
-      final headers = table.first
-          .map((cell) => cell.toString().trim().toLowerCase())
-          .toList();
-      return table.skip(1).map((line) {
-        final row = <String, dynamic>{};
-        for (var i = 0; i < headers.length && i < line.length; i++) {
-          row[headers[i]] = line[i]?.toString();
-        }
-        return _normalizeImportRow(row);
-      }).toList();
-    }
-    final excel = Excel.decodeBytes(Uint8List.fromList(bytes));
-    final sheet = excel.tables.values.first;
-    if (sheet.rows.isEmpty) {
-      return const [];
-    }
-    final headers = sheet.rows.first
-        .map((cell) => cell?.value?.toString().trim().toLowerCase() ?? '')
-        .toList();
-    return sheet.rows.skip(1).map((line) {
-      final row = <String, dynamic>{};
-      for (var i = 0; i < headers.length && i < line.length; i++) {
-        row[headers[i]] = line[i]?.value?.toString();
+      final sheet = excel.tables.values.first;
+      if (sheet.rows.isEmpty) {
+        return const [];
       }
-      return _normalizeImportRow(row);
-    }).toList();
+      final headers = sheet.rows.first
+          .map((cell) => cell?.value?.toString().trim().toLowerCase() ?? '')
+          .toList();
+      return sheet.rows
+          .skip(1)
+          .where(
+            (line) => line.any(
+              (c) => c?.value != null && c!.value.toString().trim().isNotEmpty,
+            ),
+          )
+          .map((line) {
+            final row = <String, dynamic>{};
+            for (var i = 0; i < headers.length && i < line.length; i++) {
+              row[headers[i]] = line[i]?.value?.toString().trim();
+            }
+            return _normalizeImportRow(row);
+          })
+          .toList();
+    } on AppFailure {
+      rethrow;
+    } catch (_) {
+      throw const AppFailure(
+        FailureKind.validation,
+        'Could not parse the selected file.',
+        code: 'import_file_invalid',
+      );
+    }
   }
 
   Map<String, dynamic> _normalizeImportRow(Map<String, dynamic> row) {

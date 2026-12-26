@@ -10,9 +10,14 @@ import '../../domain/punch_models.dart';
 import '../bloc/punch_bloc.dart';
 
 class PunchPage extends StatefulWidget {
-  const PunchPage({super.key, this.initialAction = PunchAction.inn});
+  const PunchPage({
+    super.key,
+    this.initialAction = PunchAction.inn,
+    this.externalBranchToken,
+  });
 
   final PunchAction initialAction;
+  final String? externalBranchToken;
 
   @override
   State<PunchPage> createState() => _PunchPageState();
@@ -21,11 +26,20 @@ class PunchPage extends StatefulWidget {
 class _PunchPageState extends State<PunchPage> {
   final _code = TextEditingController();
   final _pin = TextEditingController();
+  int _lastBranchLinkNonce = 0;
 
   @override
   void initState() {
     super.initState();
     final bloc = context.read<PunchBloc>();
+    _lastBranchLinkNonce = bloc.state.branchLinkNonce;
+    final externalToken = widget.externalBranchToken?.trim();
+    if (externalToken != null && externalToken.isNotEmpty) {
+      _code.clear();
+      _pin.clear();
+      bloc.add(PunchBranchLinkSelected(externalToken));
+      return;
+    }
     final restart =
         !bloc.state.unresolved &&
         bloc.state.challenge == null &&
@@ -43,6 +57,19 @@ class _PunchPageState extends State<PunchPage> {
   }
 
   @override
+  void didUpdateWidget(covariant PunchPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final nextToken = widget.externalBranchToken?.trim();
+    if (nextToken != null &&
+        nextToken.isNotEmpty &&
+        nextToken != oldWidget.externalBranchToken?.trim()) {
+      _code.clear();
+      _pin.clear();
+      context.read<PunchBloc>().add(PunchBranchLinkSelected(nextToken));
+    }
+  }
+
+  @override
   void dispose() {
     _code.dispose();
     _pin.dispose();
@@ -54,6 +81,11 @@ class _PunchPageState extends State<PunchPage> {
     final l10n = context.l10n;
     return BlocConsumer<PunchBloc, PunchState>(
       listener: (context, state) {
+        if (state.branchLinkNonce != _lastBranchLinkNonce) {
+          _lastBranchLinkNonce = state.branchLinkNonce;
+          _code.clear();
+          _pin.clear();
+        }
         if (state.message == 'offline') {
           context.go('/reconnect');
         } else if (state.phase == PunchPhase.needQr) {
@@ -75,7 +107,12 @@ class _PunchPageState extends State<PunchPage> {
         return AuroraScaffold(
           header: AuroraHeader(
             title: isOut ? l10n.checkOut : l10n.recordAttendance,
-            onBack: () => context.go('/'),
+            onBack: () {
+              _code.clear();
+              _pin.clear();
+              context.read<PunchBloc>().add(PunchAttemptAbandoned());
+              context.go('/');
+            },
           ),
           body: ListView(
             children: [

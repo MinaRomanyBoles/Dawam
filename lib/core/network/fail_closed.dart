@@ -1,5 +1,10 @@
+import 'dart:async';
+
 import 'app_failure.dart';
 import 'supabase_gateway.dart';
+
+/// Bound every RPC so a hung transport cannot leave the UI spinning.
+Duration failClosedRequestTimeout = const Duration(seconds: 12);
 
 mixin FailClosed {
   SupabaseGateway get gateway;
@@ -16,7 +21,7 @@ mixin FailClosed {
       throw const ConfigFailure();
     }
     try {
-      return await run();
+      return await run().timeout(failClosedRequestTimeout);
     } on AppFailure {
       rethrow;
     } catch (error) {

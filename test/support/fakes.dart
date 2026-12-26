@@ -492,6 +492,8 @@ class EmptyPeriodRepository implements PeriodRepository {
       closedBy: 'Sara',
       employeeCount: 0,
       punchCount: 0,
+      closureId: 'cl-1',
+      revision: 1,
     );
   }
 
@@ -500,6 +502,8 @@ class EmptyPeriodRepository implements PeriodRepository {
     required String companyId,
     required String branchId,
     required String month,
+    required String closureId,
+    required int expectedRevision,
     required String reason,
   }) async {}
 }
@@ -507,10 +511,13 @@ class EmptyPeriodRepository implements PeriodRepository {
 AppDependencies fakeDependencies({
   FakeConnectivity? connectivity,
   FakeAuthRepository? auth,
+  BiometricGateway? biometricGateway,
+  EmployeeRepository? employeeRepository,
   PunchRepository? punchRepository,
   LocationGateway? locationGateway,
   ReviewRepository? reviewRepository,
   ReportRepository? reportRepository,
+  PeriodRepository? periodRepository,
   ScheduleRepository? scheduleRepository,
   DashboardRepository? dashboardRepository,
   CompanyFlowCoordinator? coordinator,
@@ -521,9 +528,9 @@ AppDependencies fakeDependencies({
     gateway: SupabaseGateway(config),
     connectivity: connectivity ?? FakeConnectivity(),
     authRepository: auth ?? FakeAuthRepository(),
-    biometricGateway: FakeBiometricGateway(),
+    biometricGateway: biometricGateway ?? FakeBiometricGateway(),
     organizationRepository: EmptyOrgRepository(),
-    employeeRepository: EmptyEmployeeRepository(),
+    employeeRepository: employeeRepository ?? EmptyEmployeeRepository(),
     scheduleRepository: scheduleRepository ?? EmptyScheduleRepository(),
     sessionRepository: EmptySessionRepository(),
     punchRepository: punchRepository ?? FakePunchRepository(),
@@ -532,7 +539,7 @@ AppDependencies fakeDependencies({
     alertsRepository: EmptyAlertsRepository(),
     reviewRepository: reviewRepository ?? EmptyReviewRepository(),
     reportRepository: reportRepository ?? EmptyReportRepository(),
-    periodRepository: EmptyPeriodRepository(),
+    periodRepository: periodRepository ?? EmptyPeriodRepository(),
     preferencesRepository: FakePreferencesRepository(),
     companyFlowCoordinator: coordinator ?? CompanyFlowCoordinator(),
   );

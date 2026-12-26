@@ -21,10 +21,12 @@ class ReportsPage extends StatefulWidget {
 class _ReportsPageState extends State<ReportsPage> {
   ReportFilters _filters = const ReportFilters();
   ReportRun? _last;
+  String _lastKind = 'summary';
   Object? _error;
   bool _loading = true;
   bool _refreshing = false;
   String? _refreshError;
+  int _opSeq = 0;
   final _from = TextEditingController();
   final _to = TextEditingController();
   final _status = TextEditingController();
@@ -53,11 +55,11 @@ class _ReportsPageState extends State<ReportsPage> {
   bool _validDate(String value) =>
       value.isEmpty || RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(value);
 
-  String _resultQuery(String runId) {
-    final saved = _last?.filters ?? const <String, dynamic>{};
+  String _resultQuery(ReportRun run, String kind) {
+    final saved = run.filters;
     final params = <String, String>{
-      'runId': runId,
-      'kind': _filters.kind,
+      'runId': run.id,
+      'kind': kind,
       if (saved['branch_id'] != null) 'branchId': saved['branch_id'].toString(),
       if (saved['department_id'] != null)
         'departmentId': saved['department_id'].toString(),
@@ -109,12 +111,15 @@ class _ReportsPageState extends State<ReportsPage> {
   Future<void> _loadLast() async {
     final coordinator = context.read<CompanyFlowCoordinator>();
     final started = coordinator.generation;
+    final op = ++_opSeq;
+    final requested = _filters;
     try {
       final last = await context.read<ReportRepository>().readLast(
         widget.companyId,
-        _filters,
+        requested,
       );
       if (!mounted ||
+          op != _opSeq ||
           coordinator.acceptIfCurrent(
                 companyId: widget.companyId,
                 startedGeneration: started,
@@ -126,10 +131,12 @@ class _ReportsPageState extends State<ReportsPage> {
       _restoreSavedFilters(last);
       setState(() {
         _last = last;
+        _lastKind = requested.kind;
+        _error = null;
         _loading = false;
       });
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted || op != _opSeq) return;
       if (coordinator.acceptIfCurrent(
             companyId: widget.companyId,
             startedGeneration: started,
@@ -146,11 +153,14 @@ class _ReportsPageState extends State<ReportsPage> {
   }
 
   Future<void> _refresh() async {
+    if (_refreshing) return;
     if (!_applyFieldFilters()) {
       return;
     }
     final coordinator = context.read<CompanyFlowCoordinator>();
     final started = coordinator.generation;
+    final op = ++_opSeq;
+    final requested = _filters;
     setState(() {
       _refreshing = true;
       _refreshError = null;
@@ -158,20 +168,23 @@ class _ReportsPageState extends State<ReportsPage> {
     try {
       final run = await context.read<ReportRepository>().refresh(
         widget.companyId,
-        _filters,
+        requested,
       );
       final accepted = coordinator.acceptIfCurrent(
         companyId: widget.companyId,
         startedGeneration: started,
         value: run,
       );
-      if (!mounted || accepted == null) return;
-      setState(() => _last = accepted);
+      if (!mounted || op != _opSeq || accepted == null) return;
+      setState(() {
+        _last = accepted;
+        _lastKind = requested.kind;
+      });
       context.go(
-        '/manager/${widget.companyId}/reports/result?${_resultQuery(accepted.id)}',
+        '/manager/${widget.companyId}/reports/result?${_resultQuery(accepted, requested.kind)}',
       );
-    } catch (error) {
-      if (!mounted) return;
+    } catch (_) {
+      if (!mounted || op != _opSeq) return;
       if (coordinator.acceptIfCurrent(
             companyId: widget.companyId,
             startedGeneration: started,
@@ -182,7 +195,9 @@ class _ReportsPageState extends State<ReportsPage> {
       }
       setState(() => _refreshError = context.l10n.refreshFailedKeepLast);
     } finally {
-      if (mounted) setState(() => _refreshing = false);
+      if (mounted && op == _opSeq) {
+        setState(() => _refreshing = false);
+      }
     }
   }
 
@@ -233,6 +248,10 @@ class _ReportsPageState extends State<ReportsPage> {
                               to: _filters.to,
                               status: _filters.status,
                             );
+                            _last = null;
+                            _error = null;
+                            _refreshError = null;
+                            _refreshing = false;
                             _loading = true;
                           });
                           _loadLast();
@@ -279,8 +298,9 @@ class _ReportsPageState extends State<ReportsPage> {
                   ),
                   TextButton(
                     onPressed: () {
+                      final run = _last!;
                       context.go(
-                        '/manager/${widget.companyId}/reports/result?${_resultQuery(_last!.id)}',
+                        '/manager/${widget.companyId}/reports/result?${_resultQuery(run, _lastKind)}',
                       );
                     },
                     child: Text(l10n.reportResults),
@@ -297,7 +317,7 @@ class _ReportsPageState extends State<ReportsPage> {
       footer: PrimaryButton(
         label: l10n.refreshReport,
         busy: _refreshing,
-        onPressed: _refresh,
+        onPressed: _refreshing ? null : _refresh,
       ),
     );
   }

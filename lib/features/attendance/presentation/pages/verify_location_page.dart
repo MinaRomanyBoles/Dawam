@@ -44,7 +44,10 @@ class _VerifyLocationPageState extends State<VerifyLocationPage> {
         return AuroraScaffold(
           header: AuroraHeader(
             title: l10n.verifyLocation,
-            onBack: () => context.go('/punch'),
+            onBack: () {
+              context.read<PunchBloc>().add(PunchAttemptAbandoned());
+              context.go('/punch');
+            },
           ),
           body: ListView(
             children: [

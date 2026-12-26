@@ -7,6 +7,7 @@ import '../../../../core/l10n/l10n.dart';
 import '../../../../core/network/app_failure.dart';
 import '../../domain/period_models.dart';
 import '../../domain/period_repository.dart';
+import '../period_blocker_text.dart';
 
 class ReviewClosurePage extends StatefulWidget {
   const ReviewClosurePage({
@@ -35,7 +36,7 @@ class _ReviewClosurePageState extends State<ReviewClosurePage> {
     _load();
   }
 
-  Future<void> _load() async {
+  Future<void> _load({String? preserveError}) async {
     try {
       final checks = await context.read<PeriodRepository>().check(
         widget.companyId,
@@ -49,36 +50,62 @@ class _ReviewClosurePageState extends State<ReviewClosurePage> {
         }
       }
       if (!mounted) return;
-      setState(() => _check = match);
-    } catch (error) {
-      if (mounted) setState(() => _error = error.toString());
+      setState(() {
+        _check = match;
+        if (preserveError != null) {
+          _error = preserveError;
+        }
+      });
+    } on AppFailure catch (failure) {
+      if (!mounted) return;
+      setState(() => _error = failure.message);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _error = context.l10n.errorTitle);
     }
   }
 
   Future<void> _close() async {
-    setState(() => _busy = true);
+    if (_busy) return;
+    final previewVersion = _check?.previewVersion;
+    if (previewVersion == null) {
+      setState(() => _error = context.l10n.errorTitle);
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
     try {
-      final previewVersion = _check?.previewVersion;
-      if (previewVersion == null) {
-        throw const AppFailure(
-          FailureKind.server,
-          'Period preview is missing.',
-          code: 'period_missing',
-        );
-      }
       await context.read<PeriodRepository>().close(
         companyId: widget.companyId,
         branchId: widget.branchId,
         month: widget.month,
         previewVersion: previewVersion,
       );
-      if (mounted) {
-        context.go(
-          '/manager/${widget.companyId}/periods/closed?branchId=${widget.branchId}&month=${widget.month}',
-        );
-      }
+      if (!mounted) return;
+      context.go(
+        '/manager/${widget.companyId}/periods/closed?branchId=${widget.branchId}&month=${widget.month}',
+      );
     } on AppFailure catch (failure) {
-      setState(() => _error = failure.message);
+      if (!mounted) return;
+      final l10n = context.l10n;
+      final message = switch (failure.code) {
+        'already_closed' || 'period_closed' => l10n.monthAlreadyClosed,
+        'version_conflict' => l10n.versionConflict,
+        'close_blocked' => l10n.closeBlockedSummary,
+        _ => l10n.errorTitle,
+      };
+      setState(() => _error = message);
+      if (failure.code == 'close_blocked' ||
+          failure.code == 'version_conflict' ||
+          failure.code == 'already_closed' ||
+          failure.code == 'period_closed') {
+        await _load(preserveError: message);
+      }
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _error = context.l10n.errorTitle);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -104,7 +131,8 @@ class _ReviewClosurePageState extends State<ReviewClosurePage> {
           else if (check.ready)
             Text(l10n.shiftsComplete)
           else
-            for (final blocker in check.blockers) Text(blocker),
+            for (final blocker in check.blockers)
+              Text(formatPeriodBlocker(l10n, blocker)),
           if (_error != null) Text(_error!),
         ],
       ),
@@ -113,7 +141,7 @@ class _ReviewClosurePageState extends State<ReviewClosurePage> {
           PrimaryButton(
             label: l10n.confirmMonthClosure,
             busy: _busy,
-            onPressed: check?.ready == true ? _close : null,
+            onPressed: check?.ready == true && !_busy ? _close : null,
           ),
           TextButton(
             onPressed: () => context.go('/manager/${widget.companyId}/periods'),

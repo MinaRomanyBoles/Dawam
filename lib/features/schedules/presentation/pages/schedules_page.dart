@@ -101,9 +101,14 @@ class _SchedulesPageState extends State<SchedulesPage> {
       setState(_reload);
     } on AppFailure catch (failure) {
       if (mounted) {
+        final message = failure.code == 'period_closed'
+            ? context.l10n.periodClosedEdit
+            : failure.code == 'schedule_conflict'
+            ? context.l10n.scheduleConflict
+            : failure.message;
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text(failure.message)));
+        ).showSnackBar(SnackBar(content: Text(message)));
       }
     } finally {
       start.dispose();

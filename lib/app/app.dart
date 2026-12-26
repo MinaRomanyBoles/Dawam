@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:app_links/app_links.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -16,6 +15,7 @@ import '../features/auth/domain/auth_repository.dart';
 import '../features/auth/domain/biometric_gateway.dart';
 import '../features/auth/domain/session_models.dart';
 import '../features/auth/presentation/bloc/session_bloc.dart';
+import '../features/auth/presentation/pages/lock_page.dart';
 import '../features/dashboard/domain/dashboard_repository.dart';
 import '../features/employees/domain/employee_repository.dart';
 import '../features/organizations/domain/organization_repository.dart';
@@ -25,16 +25,24 @@ import '../features/reviews/domain/review_repository.dart';
 import '../features/schedules/domain/schedule_repository.dart';
 import '../features/sessions/domain/branch_session_repository.dart';
 import '../features/settings/presentation/bloc/preferences_bloc.dart';
+import 'app_link_source.dart';
 import 'company_flow_coordinator.dart';
 import 'connectivity_cubit.dart';
 import 'di.dart';
+import 'os_sheet_guard.dart';
 import 'router.dart';
 
 class DawamApp extends StatefulWidget {
-  const DawamApp({super.key, required this.dependencies, this.locale});
+  const DawamApp({
+    super.key,
+    required this.dependencies,
+    this.locale,
+    this.linkSource,
+  });
 
   final AppDependencies dependencies;
   final Locale? locale;
+  final AppLinkSource? linkSource;
 
   @override
   State<DawamApp> createState() => _DawamAppState();
@@ -49,6 +57,8 @@ class _DawamAppState extends State<DawamApp> with WidgetsBindingObserver {
   StreamSubscription<Uri>? _links;
   StreamSubscription<SessionState>? _sessionSub;
   StreamSubscription<bool>? _connectivitySub;
+  String? _initialDuplicateCandidate;
+  DateTime? _initialHandledAt;
 
   @override
   void initState() {
@@ -82,22 +92,55 @@ class _DawamAppState extends State<DawamApp> with WidgetsBindingObserver {
 
   Future<void> _listenLinks() async {
     try {
-      final appLinks = AppLinks();
-      final initial = await appLinks.getInitialLink();
-      if (initial != null) {
-        _handleUri(initial);
+      final source = widget.linkSource ?? PlatformAppLinkSource();
+      _links = source.uriLinkStream.listen(
+        (uri) => _handleUri(uri, fromInitial: false),
+        onError: (_) {},
+      );
+      final initial = await source.getInitialLink();
+      if (initial != null && mounted) {
+        _handleUri(initial, fromInitial: true);
       }
-      _links = appLinks.uriLinkStream.listen(_handleUri);
     } catch (_) {}
   }
 
-  void _handleUri(Uri uri) {
+  void _handleUri(Uri uri, {required bool fromInitial}) {
     if (uri.scheme != 'dawam') {
       return;
     }
+    final raw = uri.toString();
+    final now = DateTime.now().toUtc();
+    if (fromInitial) {
+      _initialDuplicateCandidate = raw;
+      _initialHandledAt = now;
+    } else if (_initialDuplicateCandidate == raw &&
+        _initialHandledAt != null &&
+        now.difference(_initialHandledAt!).inMilliseconds < 2000) {
+      // Skip only a single immediate stream echo of the cold-start initial URI.
+      // Subsequent legitimate re-opens of the same branch link are always honored.
+      _initialDuplicateCandidate = null;
+      return;
+    } else {
+      _initialDuplicateCandidate = null;
+    }
+
     if (uri.host == 'branch') {
-      final token = uri.queryParameters['token'] ?? '';
-      _router.go('/branch?token=$token');
+      if (_punchBloc.state.unresolved) {
+        // Never discard, overwrite, or resubmit an unresolved punch recovery.
+        _router.refresh();
+        return;
+      }
+      final queryToken = uri.queryParameters['token']?.trim() ?? '';
+      final pathToken = uri.pathSegments.isEmpty
+          ? ''
+          : uri.pathSegments.last.trim();
+      final token = queryToken.isNotEmpty ? queryToken : pathToken;
+      if (token.isEmpty) {
+        _router.go('/branch');
+        return;
+      }
+      _punchBloc.add(PunchBranchLinkSelected(token));
+      _router.go('/punch');
       return;
     }
     if (uri.host == 'auth' && uri.path == '/recovery') {
@@ -117,14 +160,25 @@ class _DawamAppState extends State<DawamApp> with WidgetsBindingObserver {
     return '$path$query$fragment';
   }
 
+  bool _isManagerPath(String path) =>
+      path.startsWith('/manager') || path == '/auth/company';
+
   void _onSessionChanged(SessionState state) {
     _router.refresh();
     final path = _router.routerDelegate.currentConfiguration.uri.path;
-    final managerVisible =
-        path.startsWith('/manager') || path == '/auth/company';
-    if (state.status == AuthStatus.locked && managerVisible) {
+    final managerVisible = _isManagerPath(path);
+    if (state.status == AuthStatus.locked &&
+        managerVisible &&
+        !OsSheetGuard.active) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (_sessionBloc.state.status == AuthStatus.locked) {
+        if (!mounted) {
+          return;
+        }
+        if (_sessionBloc.state.status == AuthStatus.locked &&
+            !OsSheetGuard.active &&
+            _isManagerPath(
+              _router.routerDelegate.currentConfiguration.uri.path,
+            )) {
           _router.go('/auth/lock');
         }
       });
@@ -135,6 +189,8 @@ class _DawamAppState extends State<DawamApp> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden) {
+      // Fail-closed Q16: always lock an authenticated manager session on pause,
+      // even if a system file picker is active.
       if (_sessionBloc.state.status == AuthStatus.authenticated) {
         _sessionBloc.add(const SessionBackgrounded());
       }
@@ -226,6 +282,39 @@ class _DawamAppState extends State<DawamApp> with WidgetsBindingObserver {
                   return const Locale('ar');
                 }
                 return const Locale('en');
+              },
+              builder: (context, child) {
+                if (child == null) {
+                  return const SizedBox.shrink();
+                }
+                return BlocBuilder<SessionBloc, SessionState>(
+                  builder: (context, session) {
+                    final path =
+                        _router.routerDelegate.currentConfiguration.uri.path;
+                    final showLockBarrier =
+                        session.status == AuthStatus.locked &&
+                        _isManagerPath(path);
+                    return Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        IgnorePointer(
+                          ignoring: showLockBarrier,
+                          child: ExcludeSemantics(
+                            excluding: showLockBarrier,
+                            child: child,
+                          ),
+                        ),
+                        if (showLockBarrier)
+                          Positioned.fill(
+                            child: ManagerLockPage(
+                              resumeInPlace: true,
+                              onReauth: () => _router.go('/auth/sign-in'),
+                            ),
+                          ),
+                      ],
+                    );
+                  },
+                );
               },
               routerConfig: _router,
             );

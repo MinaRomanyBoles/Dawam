@@ -89,3 +89,21 @@ ReviewDetail overnightMarchDetail() {
     employeeId: 'emp-1',
   );
 }
+
+ReviewDetail dstOctoberDetail() {
+  return ReviewDetail(
+    id: 'r-dst',
+    employeeName: 'Dst Emp',
+    employeeCode: 'DW-DST',
+    shiftLabel: '2026-10-29',
+    checkInHm: '09:00',
+    version: 1,
+    workday: DateTime.utc(2026, 10, 29),
+    candidateLocalDates: [DateTime.utc(2026, 10, 29)],
+    startsAtUtc: DateTime.utc(2026, 10, 29, 6),
+    endsAtUtc: DateTime.utc(2026, 10, 29, 15),
+    punchId: null,
+    shiftId: 'shift-dst',
+    employeeId: 'emp-dst',
+  );
+}

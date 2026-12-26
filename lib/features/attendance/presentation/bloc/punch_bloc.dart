@@ -31,6 +31,13 @@ class PunchQrCaptured extends PunchEvent {
   final String token;
 }
 
+class PunchBranchLinkSelected extends PunchEvent {
+  PunchBranchLinkSelected(this.token);
+  final String token;
+}
+
+class PunchAttemptAbandoned extends PunchEvent {}
+
 class PunchLocationConfirmed extends PunchEvent {}
 
 class PunchRecoverRequested extends PunchEvent {
@@ -73,6 +80,7 @@ class PunchState {
     this.busy = false,
     this.requiresQr = false,
     this.requiresLocation = false,
+    this.branchLinkNonce = 0,
   });
 
   final PunchPhase phase;
@@ -89,6 +97,7 @@ class PunchState {
   final bool busy;
   final bool requiresQr;
   final bool requiresLocation;
+  final int branchLinkNonce;
 
   bool get unresolved =>
       requestId != null &&
@@ -111,6 +120,7 @@ class PunchState {
     bool? busy,
     bool? requiresQr,
     bool? requiresLocation,
+    int? branchLinkNonce,
     bool clearReceipt = false,
     bool clearSecrets = false,
   }) {
@@ -129,6 +139,7 @@ class PunchState {
       busy: busy ?? this.busy,
       requiresQr: requiresQr ?? this.requiresQr,
       requiresLocation: requiresLocation ?? this.requiresLocation,
+      branchLinkNonce: branchLinkNonce ?? this.branchLinkNonce,
     );
   }
 }
@@ -151,6 +162,8 @@ class PunchBloc extends Bloc<PunchEvent, PunchState> {
     });
     on<PunchSubmitted>(_onSubmit);
     on<PunchQrCaptured>(_onQr);
+    on<PunchBranchLinkSelected>(_onBranchLinkSelected);
+    on<PunchAttemptAbandoned>(_onAttemptAbandoned);
     on<PunchLocationConfirmed>(_onLocation);
     on<PunchRecoverRequested>(_onRecover);
     on<PunchRetryAfterRejection>(_onRetryAfterRejection);
@@ -179,6 +192,7 @@ class PunchBloc extends Bloc<PunchEvent, PunchState> {
         action: event.action,
         branchToken: event.branchToken ?? state.branchToken,
         requestId: const Uuid().v4(),
+        branchLinkNonce: state.branchLinkNonce,
       ),
     );
   }
@@ -284,7 +298,54 @@ class PunchBloc extends Bloc<PunchEvent, PunchState> {
     await _record(emit);
   }
 
+  void _onBranchLinkSelected(
+    PunchBranchLinkSelected event,
+    Emitter<PunchState> emit,
+  ) {
+    if (state.unresolved) {
+      return;
+    }
+    final token = event.token.trim();
+    if (token.isEmpty) {
+      return;
+    }
+    emit(
+      PunchState(
+        phase: PunchPhase.editing,
+        action: state.action,
+        branchToken: token,
+        requestId: const Uuid().v4(),
+        branchLinkNonce: state.branchLinkNonce + 1,
+      ),
+    );
+  }
+
+  void _onAttemptAbandoned(
+    PunchAttemptAbandoned event,
+    Emitter<PunchState> emit,
+  ) {
+    if (state.unresolved) {
+      return;
+    }
+    emit(PunchState(branchLinkNonce: state.branchLinkNonce));
+  }
+
   Future<void> _onQr(PunchQrCaptured event, Emitter<PunchState> emit) async {
+    if (state.unresolved) {
+      return;
+    }
+    if (state.phase != PunchPhase.needQr) {
+      emit(
+        PunchState(
+          phase: PunchPhase.editing,
+          action: state.action,
+          branchToken: event.token,
+          requestId: const Uuid().v4(),
+          branchLinkNonce: state.branchLinkNonce,
+        ),
+      );
+      return;
+    }
     emit(state.copyWith(branchToken: event.token));
     if (state.challenge == null) {
       if (state.employeeCode.isEmpty || state.pin.isEmpty) {

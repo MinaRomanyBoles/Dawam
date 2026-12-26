@@ -103,6 +103,12 @@ void main() {
     );
   });
 
+  test('incomplete hour-minute text is not a complete Cairo clock', () {
+    expect(CairoTime.isCompleteHm('2'), isFalse);
+    expect(CairoTime.isCompleteHm('23:'), isFalse);
+    expect(CairoTime.isCompleteHm('23:30'), isTrue);
+  });
+
   test('repeated fall-back local time requires an explicit offset', () {
     final date = DateTime.utc(2026, 10, 29);
     expect(CairoTime.isRepeatedLocal(localDate: date, hm: '23:30'), isTrue);

@@ -8,17 +8,27 @@ import '../../../../core/l10n/l10n.dart';
 import '../bloc/session_bloc.dart';
 
 class ManagerLockPage extends StatelessWidget {
-  const ManagerLockPage({super.key});
+  const ManagerLockPage({super.key, this.resumeInPlace = false, this.onReauth});
+
+  /// When true, this lock screen is rendered as an opaque barrier over an
+  /// active manager page (for example, while awaiting a system file dialog).
+  /// Unlocking dismisses the barrier in place without destroying page state.
+  final bool resumeInPlace;
+  final VoidCallback? onReauth;
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return BlocListener<SessionBloc, SessionState>(
       listener: (context, state) {
-        if (state.status.name == 'authenticated') {
+        if (state.status.name == 'authenticated' && !resumeInPlace) {
           context.go('/manager/companies');
         } else if (state.status.name == 'unauthenticated') {
-          context.go('/auth/sign-in');
+          if (onReauth != null) {
+            onReauth!();
+          } else if (!resumeInPlace) {
+            context.go('/auth/sign-in');
+          }
         }
       },
       child: AuroraScaffold(
@@ -56,7 +66,11 @@ class ManagerLockPage extends StatelessWidget {
               icon: Icons.login,
               onPressed: () {
                 context.read<SessionBloc>().add(const SessionReauthRequested());
-                context.go('/auth/sign-in');
+                if (onReauth != null) {
+                  onReauth!();
+                } else if (!resumeInPlace) {
+                  context.go('/auth/sign-in');
+                }
               },
             ),
           ],
