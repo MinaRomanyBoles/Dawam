@@ -6,12 +6,45 @@ import '../domain/organization_repository.dart';
 import '../domain/radius_validator.dart';
 
 class SupabaseOrganizationRepository implements OrganizationRepository {
-  SupabaseOrganizationRepository(SupabaseGateway gateway)
+  SupabaseOrganizationRepository(SupabaseGateway gateway, {RpcClient? rpc})
     : _gateway = gateway,
-      _rpc = RpcClient(gateway);
+      _rpc = rpc ?? RpcClient(gateway);
 
   final SupabaseGateway _gateway;
   final RpcClient _rpc;
+
+  Future<void> _ensureBranchRadiusSupported() async {
+    try {
+      await _rpc.probeColumn('branches', 'verification_radius_m');
+    } on AppFailure catch (failure) {
+      final lower = failure.message.toLowerCase();
+      if (lower.contains('42703') ||
+          lower.contains('does not exist') ||
+          lower.contains('verification_radius_m') ||
+          failure.code == '42703') {
+        throw const AppFailure(
+          FailureKind.config,
+          'backend_upgrade_required',
+          code: 'backend_upgrade_required',
+        );
+      }
+      rethrow;
+    }
+  }
+
+  int _requireConfirmedRadius(Map<String, dynamic> response, {int? expected}) {
+    final confirmed = (response['verification_radius_m'] as num?)?.toInt();
+    if (confirmed == null ||
+        confirmed <= 0 ||
+        (expected != null && confirmed != expected)) {
+      throw const AppFailure(
+        FailureKind.config,
+        'backend_upgrade_required',
+        code: 'backend_upgrade_required',
+      );
+    }
+    return confirmed;
+  }
 
   @override
   Future<List<CompanySummary>> listCompanies() async {
@@ -42,6 +75,12 @@ class SupabaseOrganizationRepository implements OrganizationRepository {
     int? firstBranchRadiusM,
     String? department,
   }) async {
+    final hasFirstBranch = firstBranch != null && firstBranch.trim().isNotEmpty;
+    final requestedRadius = firstBranchRadiusM ?? kDefaultVerificationRadiusM;
+    if (hasFirstBranch) {
+      // Fail closed BEFORE mutating data (do not create an orphan company on 030/031).
+      await _ensureBranchRadiusSupported();
+    }
     final created = _rpc.asMap(
       await _rpc.rpc('manage_organization', {
         'p_company_id': null,
@@ -51,18 +90,18 @@ class SupabaseOrganizationRepository implements OrganizationRepository {
     );
     final companyId = created['id'].toString();
     var branchCount = 0;
-    if (firstBranch != null && firstBranch.trim().isNotEmpty) {
+    if (hasFirstBranch) {
       final branch = _rpc.asMap(
         await _rpc.rpc('manage_organization', {
           'p_company_id': companyId,
           'p_level': 'branch',
           'p_payload': {
             'name': firstBranch.trim(),
-            'verification_radius_m':
-                firstBranchRadiusM ?? kDefaultVerificationRadiusM,
+            'verification_radius_m': requestedRadius,
           },
         }),
       );
+      _requireConfirmedRadius(branch, expected: requestedRadius);
       branchCount = 1;
       if (department != null && department.trim().isNotEmpty) {
         await _rpc.rpc('manage_organization', {
@@ -98,14 +137,21 @@ class SupabaseOrganizationRepository implements OrganizationRepository {
     final assignments = await _rpc.select('assignments', companyId: companyId);
     return branches.where((row) => row['archived_at'] == null).map((row) {
       final id = row['id'].toString();
+      if (!row.containsKey('verification_radius_m') ||
+          row['verification_radius_m'] == null) {
+        throw const AppFailure(
+          FailureKind.config,
+          'backend_upgrade_required',
+          code: 'backend_upgrade_required',
+        );
+      }
+      final radius = (row['verification_radius_m'] as num).toInt();
       return BranchSummary(
         id: id,
         name: row['name']?.toString() ?? '',
         latitude: (row['latitude'] as num?)?.toDouble(),
         longitude: (row['longitude'] as num?)?.toDouble(),
-        verificationRadiusM:
-            (row['verification_radius_m'] as num?)?.toInt() ??
-            kDefaultVerificationRadiusM,
+        verificationRadiusM: radius,
         version: (row['version'] as num?)?.toInt() ?? 1,
         employeeCount: assignments
             .where((item) => item['branch_id'].toString() == id)
@@ -134,6 +180,18 @@ class SupabaseOrganizationRepository implements OrganizationRepository {
     int? expectedVersion,
     List<String> departments = const [],
   }) async {
+    if (verificationRadiusM != null) {
+      // Fail closed BEFORE mutating data on legacy 030/031 backends.
+      await _ensureBranchRadiusSupported();
+      // Never allow an existing-branch radius edit without an explicit version.
+      if (branchId != null && expectedVersion == null) {
+        throw const AppFailure(
+          FailureKind.conflict,
+          'version_required',
+          code: 'version_required',
+        );
+      }
+    }
     final payload = <String, dynamic>{
       'name': name,
       'id': ?branchId,
@@ -153,11 +211,16 @@ class SupabaseOrganizationRepository implements OrganizationRepository {
       );
     } on AppFailure catch (failure) {
       final lower = failure.message.toLowerCase();
-      if (lower.contains('version_conflict')) {
-        throw const AppFailure(
+      if (lower.contains('version_conflict') ||
+          lower.contains('version_required')) {
+        throw AppFailure(
           FailureKind.conflict,
-          'version_conflict',
-          code: 'version_conflict',
+          lower.contains('version_required')
+              ? 'version_required'
+              : 'version_conflict',
+          code: lower.contains('version_required')
+              ? 'version_required'
+              : 'version_conflict',
         );
       }
       if (lower.contains('invalid_verification_radius')) {
@@ -177,12 +240,15 @@ class SupabaseOrganizationRepository implements OrganizationRepository {
       rethrow;
     }
     final id = (saved['id'] ?? branchId).toString();
-    final savedRadius =
-        (saved['verification_radius_m'] as num?)?.toInt() ??
-        verificationRadiusM ??
-        kDefaultVerificationRadiusM;
-    final savedVersion =
-        (saved['version'] as num?)?.toInt() ?? ((expectedVersion ?? 0) + 1);
+    // Require authoritative server confirmation — never substitute requested value.
+    final savedRadius = _requireConfirmedRadius(
+      saved,
+      expected: verificationRadiusM,
+    );
+    final savedVersion = (saved['version'] as num?)?.toInt();
+    if (savedVersion == null || savedVersion < 1) {
+      throw const AppFailure(FailureKind.server, 'Unexpected server payload.');
+    }
     final existing = await _rpc.select('departments', companyId: companyId);
     for (final dep in departments) {
       final trimmed = dep.trim();

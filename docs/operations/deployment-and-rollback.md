@@ -5,25 +5,33 @@
 | Field | Value |
 |---|---|
 | Android `applicationId` / `namespace` | `com.dawam.dawam` |
-| Initial Version | `1.0.0+1` (`versionName=1.0.0`, `versionCode=1`) |
+| Current Branch Version | `1.0.0+2` (pre-cutover RC; production cutover APK uses `versionCode >= 3` from approved `main`) |
 | Android SDK | `minSdk=24`, `targetSdk=36` |
 | Deep Links | `dawam://auth/callback`, `dawam://auth/recovery`, `dawam://branch` (strictly separated) |
 | Production Supabase Project | `kchpjxxrixxsbiaueojt` (`eu-west-3`) — Uniform projects are strictly out of scope |
 
 ## 2. Database Migration Strategy (Forward-Only)
 
-- Never reset the working or production database, and never rewrite applied migration history.
-- **Migration identity note**: On the Dawam cloud project (`kchpjxxrixxsbiaueojt`), migration `030` was applied via MCP as version `20261225235943` (`closed_month_guard`), matching local `supabase/migrations/202612240030_closed_month_guard.sql`.
-- Pending forward migration for release candidate:
-  - `supabase/migrations/202612240031_complete_punch_receipt.sql`:
-    - Adds `public.punches.branch_name text` (`IF NOT EXISTS`) and backfills historical rows from `public.branches`.
-    - Creates `private.build_punch_receipt(...)` returning unified receipt fields (`branch_name` included) with legacy `NULL` fallback.
-    - Updates `employee_prepare_punch`, `employee_record_punch`, and `employee_recover_punch` (including fixing ambiguous `attempt_id` in replay) and keeps `EXECUTE` restricted to `service_role`.
-- Verify locally before any cloud push using `bash scripts/verify_migrations_upgrade.sh` (runs both clean 001..031 replay and 030→031 upgrade on isolated scratch databases).
+- Never reset the working or production database, and never rewrite or edit already-applied migrations.
+- **Cloud baseline**: On Dawam cloud (`kchpjxxrixxsbiaueojt`), migration `030` was applied as version `20261225235943` (`closed_month_guard`), matching local `supabase/migrations/202612240030_closed_month_guard.sql`.
+- **Required forward migrations in strict order before deploying the updated Edge Functions and APK**:
+  1. `supabase/migrations/202612240031_complete_punch_receipt.sql`:
+     - Adds `public.punches.branch_name text` (`IF NOT EXISTS`) and backfills historical rows from `public.branches`.
+     - Creates `private.build_punch_receipt(...)` returning unified receipt fields (`branch_name` included) with legacy `NULL` fallback.
+     - Updates `employee_prepare_punch`, `employee_record_punch`, and `employee_recover_punch` while keeping `EXECUTE` restricted to `service_role`.
+  2. `supabase/migrations/202612240032_branch_verification_radius.sql`:
+     - Adds `public.branches.verification_radius_m integer NOT NULL DEFAULT 50 CHECK (verification_radius_m > 0)` and `public.policy_versions.verification_radius_m integer NOT NULL DEFAULT 50 CHECK (verification_radius_m > 0)`.
+     - Adds `private.parse_verification_radius(...)` supporting Western and Arabic-Indic digits while rejecting blank, zero, negative, non-integer, and overflow values.
+     - Updates `manage_organization`, `control_session`, `employee_prepare_punch`, and `employee_record_punch` so each branch's effective `verification_radius_m` is snapshotted atomically on active policy revisions and returned as `allowed_radius_m` (never leaking branch coordinates).
+  3. `supabase/migrations/202612240033_branch_radius_version_guard.sql`:
+     - Hardens `public.manage_organization` branch updates so any update specifying `verification_radius_m` requires an explicit `p_expected_version` (`version_required` on `NULL`, `version_conflict` on mismatch), preventing stale/unloaded clients from silently resetting a custom radius to `50`.
+     - Preserves backward compatibility for legacy updates that omit `verification_radius_m` (keeping the saved radius intact).
+- **Client compatibility guard**: Before mutating a company/branch on an un-upgraded (`030`/`031`) backend, `SupabaseOrganizationRepository` probes `public.branches.verification_radius_m` (`SQLSTATE 42703` fails closed with localized `backend_upgrade_required` before any write) and refuses any `manage_organization` response that omits or mismatches `verification_radius_m`.
+- Verify locally before any cloud push using `bash scripts/verify_migrations_upgrade.sh` (runs clean `001..033` replay plus `030 -> 033`, `031 -> 033`, and `032 -> 033` upgrades on isolated scratch databases, including `42703` legacy probe and `version_required` guard assertions).
 
 ## 3. Edge Function Deployment
 
-Deploy reviewed functions after migration `031` is applied:
+Deploy reviewed functions **after** migrations `031`, `032`, and `033` are applied:
 
 ```bash
 supabase functions deploy prepare-punch --project-ref kchpjxxrixxsbiaueojt --no-verify-jwt
@@ -49,15 +57,15 @@ Confirm `dawam-recover-due-work` exists once in `cron.job`, runs `SELECT private
 
 ## 6. Safe Rollback Procedure
 
-1. **APK rollback**: Keep the prior verified signed APK and SHA-256 checksum; do not overwrite Git tags or GitHub Releases. Publish a new patch version (`1.0.1+2`) if a defect is discovered.
-2. **Edge Function rollback**: Redeploy the previous git commit's `supabase/functions/prepare-punch` and `record-punch` versions; migration `031` is backward-compatible because all pre-existing response keys remain present alongside `branch_name` and `receipt`.
-3. **Database rollback**. Stop the rollout if data integrity is at risk. Keep applied migrations intact and use a reviewed forward correction. Verify RLS, Auth, recent punches and closure history before resuming traffic.
+1. **APK rollback**: Keep the prior verified signed APK and SHA-256 checksum; do not overwrite Git tags or GitHub Releases. Publish a new patch version (`versionCode` incremented) if a defect is discovered.
+2. **Edge Function rollback**: Redeploy the previous git commit's `supabase/functions/prepare-punch` and `record-punch` versions; migrations `031`–`033` remain backward-compatible because pre-existing response keys remain present alongside `branch_name`, `receipt`, and `allowed_radius_m`, and legacy branch updates omitting `verification_radius_m` continue to work.
+3. **Database rollback**: Stop the rollout if data integrity is at risk. Keep applied migrations intact and use a reviewed forward correction (never destructive `DROP COLUMN`). Rely on Supabase-managed backups if platform recovery is required, and verify RLS, Auth, recent punches, and closure history before resuming traffic.
 
-## 7. First-Day Post-Launch Monitoring Checklist
+## 7. First-Day Post-Launch Monitoring Checklist (T35 / Q47)
 
 Run low-impact redacted checks at **T+0 (launch)**, **T+1h**, and **T+24h**:
 - Auth failures and unexpected lockout spikes (Supabase Auth logs).
 - Edge Function `prepare-punch` / `record-punch` 5xx rate, latency, and `unknown_outcome` counts.
 - Duplicate punch invariant check (`SELECT count(*) FROM public.punches GROUP BY company_id, attempt_id HAVING count(*) > 1` must return 0).
 - `cron.job_run_details` for `dawam-recover-due-work` healthy executions.
-- Database storage and quota headroom. Confirm error monitoring contains only error codes and timestamps.
+- Database storage and quota headroom. Confirm error monitoring contains only error codes and timestamps — never employee codes, PINs, emails, QR tokens, or coordinates (`Q47`).

@@ -98,7 +98,7 @@ jobs:
         run: node --test supabase/functions/punch_receipt.test.ts
 
   database:
-    name: Clean DB migrations, 030/031->032 upgrade & pgTAP
+    name: Clean DB migrations, 030/031/032->033 upgrade & pgTAP
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -113,7 +113,7 @@ jobs:
       - name: Start ephemeral local Supabase (DB + Auth)
         run: supabase start -x studio,inbucket,imgproxy,edge-runtime,logflare,vector,supavisor
 
-      - name: Verify clean migration replay and 030/031->032 upgrades
+      - name: Verify clean migration replay and 030/031/032->033 upgrades
         run: |
           PG_CONTAINER="$(docker ps --format '{{.Names}}' | grep '^supabase_db_' | head -n 1)"
           DAWAM_PG_CONTAINER="${PG_CONTAINER}" bash scripts/verify_migrations_upgrade.sh

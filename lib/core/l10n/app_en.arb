@@ -410,6 +410,8 @@
   "radiusErrorOverflow": "Verification radius exceeds the maximum supported value.",
   "allowedRadiusUnavailable": "Allowed radius unavailable",
   "branchVersionConflict": "This branch changed in another session. The latest branch details have been reloaded; review and save again.",
+  "backendUpgradeRequired": "Server upgrade required to save branch verification radius. No changes were saved.",
+  "branchLoadFailed": "Could not load the current branch details. Retry before editing.",
   "policyChangedRetry": "Branch policy changed during your attempt. Submit again using the updated policy.",
   "locationConfigInvalid": "Branch location settings are incomplete. Ask a manager to update the branch before retrying."
 }

@@ -89,11 +89,15 @@ class _CreateCompanyPageState extends State<CreateCompanyPage> {
       context.read<CompanyFlowCoordinator>().selectCompany(company.id);
       context.go('/manager/${company.id}');
     } on AppFailure catch (failure) {
-      setState(
-        () => _error = failure.kind == FailureKind.config
-            ? context.l10n.configMissing
-            : failure.message,
-      );
+      setState(() {
+        if (failure.code == 'backend_upgrade_required') {
+          _error = context.l10n.backendUpgradeRequired;
+        } else if (failure.kind == FailureKind.config) {
+          _error = context.l10n.configMissing;
+        } else {
+          _error = failure.message;
+        }
+      });
     } finally {
       if (mounted) setState(() => _busy = false);
     }

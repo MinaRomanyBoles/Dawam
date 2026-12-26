@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 # Verifies:
-#   1. Clean migration replay from 001..latest on an isolated empty database.
-#   2. Upgrade from the 030 baseline (with legacy punch lacking branch_name and
-#      branch/policy lacking verification_radius_m) through 031..032+.
-#   3. Upgrade from the 031 baseline (with existing branch/policy lacking
-#      verification_radius_m) through 032+.
+#   1. Clean migration replay from 001..latest (033) on an isolated empty database.
+#   2. Compatibility reproduction + upgrade from 030 -> 033 (proves 030 lacks
+#      branches.verification_radius_m [SQLSTATE 42703] and manage_organization
+#      returns no verification_radius_m, then upgrades cleanly through 031..033).
+#   3. Compatibility reproduction + upgrade from 031 -> 033.
+#   4. Upgrade from 032 -> 033 (proves 033 enforces version_required on radius
+#      updates while keeping legacy radius-omitting updates compatible).
 # Never modifies or resets the working `postgres` database.
 set -euo pipefail
 
@@ -14,6 +16,7 @@ SUFFIX="$(date -u +%s)_$$"
 CLEAN_DB="dawam_mig_clean_${SUFFIX}"
 UPGRADE_030_DB="dawam_mig_upg030_${SUFFIX}"
 UPGRADE_031_DB="dawam_mig_upg031_${SUFFIX}"
+UPGRADE_032_DB="dawam_mig_upg032_${SUFFIX}"
 
 psql_exec() {
   local db="$1"
@@ -25,7 +28,7 @@ cleanup() {
   local main_exit=$?
   local cleanup_err=0
   set +e
-  for db in "${CLEAN_DB}" "${UPGRADE_030_DB}" "${UPGRADE_031_DB}"; do
+  for db in "${CLEAN_DB}" "${UPGRADE_030_DB}" "${UPGRADE_031_DB}" "${UPGRADE_032_DB}"; do
     docker exec -i "${CONTAINER}" psql -U supabase_admin -d postgres -v ON_ERROR_STOP=1 -c \
       "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '${db}' AND pid <> pg_backend_pid();" >/dev/null
     if [[ $? -ne 0 ]]; then
@@ -88,6 +91,27 @@ apply_migration_file() {
   fi
 }
 
+assert_legacy_probe_fails_42703() {
+  local db="$1"
+  local label="$2"
+  local code
+  code="$(psql_exec "${db}" -t -A <<'SQL'
+DO $$
+BEGIN
+  EXECUTE 'SELECT verification_radius_m FROM public.branches LIMIT 1';
+  RAISE EXCEPTION 'unexpected_radius_column_on_legacy';
+EXCEPTION WHEN SQLSTATE '42703' THEN
+  NULL;
+END $$;
+SELECT 'PROBE_42703_CONFIRMED';
+SQL
+)"
+  if [[ "${code}" != *"PROBE_42703_CONFIRMED"* ]]; then
+    echo "Expected 42703 capability probe failure on ${label}, got: ${code}" >&2
+    exit 1
+  fi
+}
+
 echo "=== 1. Clean migration replay (001..latest) on ${CLEAN_DB} ==="
 prepare_db "${CLEAN_DB}"
 COUNT_CLEAN=0
@@ -108,7 +132,7 @@ if [[ "${CLEAN_CHECK}" != "1|1|1|1|1" ]]; then
 fi
 echo "CLEAN_REPLAY_OK migrations=${COUNT_CLEAN}"
 
-echo "=== 2. Upgrade replay (001..030 -> seed legacy data -> 031..032+) on ${UPGRADE_030_DB} ==="
+echo "=== 2. 030 compatibility check + upgrade replay (001..030 -> 031..033) on ${UPGRADE_030_DB} ==="
 prepare_db "${UPGRADE_030_DB}"
 for f in "${MIGRATIONS_DIR}"/*.sql; do
   base="$(basename "${f}")"
@@ -117,6 +141,7 @@ for f in "${MIGRATIONS_DIR}"/*.sql; do
   fi
   apply_migration_file "${UPGRADE_030_DB}" "${f}"
 done
+assert_legacy_probe_fails_42703 "${UPGRADE_030_DB}" "030"
 
 psql_exec "${UPGRADE_030_DB}" <<'SQL' >/dev/null
 INSERT INTO auth.users (id, email) VALUES ('11111111-1111-1111-1111-111111111111', 'upg030@example.test');
@@ -135,6 +160,19 @@ VALUES ('22222222-2222-2222-2222-222222222222', '55555555-5555-5555-5555-5555555
 INSERT INTO public.punches (company_id, id, employee_id, branch_id, assignment_id, shift_id, attempt_id, action, occurred_at, source)
 VALUES ('22222222-2222-2222-2222-222222222222', '77777777-7777-7777-7777-777777777777', '44444444-4444-4444-4444-444444444444', '33333333-3333-3333-3333-333333333333', '88888888-8888-8888-8888-888888888888', '99999999-9999-9999-9999-999999999999', '55555555-5555-5555-5555-555555555555', 'IN', '2026-03-10 09:05:00+02', 'self');
 SQL
+
+# Verify 030 manage_organization omits verification_radius_m (confirming the compatibility risk we guard against).
+LEGACY_030_HAS_RADIUS="$(psql_exec "${UPGRADE_030_DB}" -q -t -A <<'SQL'
+BEGIN;
+SELECT set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', true);
+SELECT (public.manage_organization('22222222-2222-2222-2222-222222222222'::uuid, 'branch', jsonb_build_object('name', 'Probe030', 'verification_radius_m', 90)) ? 'verification_radius_m')::text;
+ROLLBACK;
+SQL
+)"
+if [[ "${LEGACY_030_HAS_RADIUS}" != *"false"* ]]; then
+  echo "Expected 030 manage_organization to omit verification_radius_m, got: ${LEGACY_030_HAS_RADIUS}" >&2
+  exit 1
+fi
 
 COUNT_FWD_030=0
 for f in "${MIGRATIONS_DIR}"/*.sql; do
@@ -160,15 +198,16 @@ if [[ "${RES_030}" != "Legacy Maadi|50|50" ]]; then
 fi
 echo "UPGRADE_FROM_030_OK forward_migrations=${COUNT_FWD_030} result=${RES_030}"
 
-echo "=== 3. Upgrade replay (001..031 -> seed 031 data -> 032+) on ${UPGRADE_031_DB} ==="
+echo "=== 3. 031 compatibility check + upgrade replay (001..031 -> 032..033) on ${UPGRADE_031_DB} ==="
 prepare_db "${UPGRADE_031_DB}"
 for f in "${MIGRATIONS_DIR}"/*.sql; do
   base="$(basename "${f}")"
-  if [[ "${base}" > "202612240031_punch_receipt_branch_name.sql" ]]; then
+  if [[ "${base}" > "202612240031_complete_punch_receipt.sql" ]]; then
     continue
   fi
   apply_migration_file "${UPGRADE_031_DB}" "${f}"
 done
+assert_legacy_probe_fails_42703 "${UPGRADE_031_DB}" "031"
 
 psql_exec "${UPGRADE_031_DB}" <<'SQL' >/dev/null
 INSERT INTO auth.users (id, email) VALUES ('11111111-1111-1111-1111-111111111112', 'upg031@example.test');
@@ -182,7 +221,7 @@ SQL
 COUNT_FWD_031=0
 for f in "${MIGRATIONS_DIR}"/*.sql; do
   base="$(basename "${f}")"
-  if [[ ! "${base}" > "202612240031_punch_receipt_branch_name.sql" ]]; then
+  if [[ ! "${base}" > "202612240031_complete_punch_receipt.sql" ]]; then
     continue
   fi
   apply_migration_file "${UPGRADE_031_DB}" "${f}"
@@ -200,3 +239,52 @@ if [[ "${RES_031}" != "50|50" ]]; then
   exit 1
 fi
 echo "UPGRADE_FROM_031_OK forward_migrations=${COUNT_FWD_031} result=${RES_031}"
+
+echo "=== 4. Upgrade replay (001..032 -> 033) & version_required guard on ${UPGRADE_032_DB} ==="
+prepare_db "${UPGRADE_032_DB}"
+for f in "${MIGRATIONS_DIR}"/*.sql; do
+  base="$(basename "${f}")"
+  if [[ "${base}" > "202612240032_branch_verification_radius.sql" ]]; then
+    continue
+  fi
+  apply_migration_file "${UPGRADE_032_DB}" "${f}"
+done
+
+psql_exec "${UPGRADE_032_DB}" <<'SQL' >/dev/null
+INSERT INTO auth.users (id, email) VALUES ('11111111-1111-1111-1111-111111111113', 'upg032@example.test');
+INSERT INTO public.companies (id, owner_id, name) VALUES ('22222222-2222-2222-2222-222222222224', '11111111-1111-1111-1111-111111111113', 'Upgrade 032 Co');
+INSERT INTO public.branches (company_id, id, name, latitude, longitude, verification_radius_m) VALUES ('22222222-2222-2222-2222-222222222224', '33333333-3333-3333-3333-333333333335', 'Zamalek', 30.0609, 31.2197, 115);
+SQL
+
+COUNT_FWD_032=0
+for f in "${MIGRATIONS_DIR}"/*.sql; do
+  base="$(basename "${f}")"
+  if [[ ! "${base}" > "202612240032_branch_verification_radius.sql" ]]; then
+    continue
+  fi
+  apply_migration_file "${UPGRADE_032_DB}" "${f}"
+  COUNT_FWD_032=$((COUNT_FWD_032 + 1))
+done
+
+RES_032="$(psql_exec "${UPGRADE_032_DB}" -q -t -A <<'SQL'
+BEGIN;
+SELECT set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111113', true);
+DO $$
+BEGIN
+  PERFORM public.manage_organization('22222222-2222-2222-2222-222222222224'::uuid, 'branch', jsonb_build_object('id', '33333333-3333-3333-3333-333333333335', 'name', 'Zamalek', 'verification_radius_m', 50), NULL);
+  RAISE EXCEPTION 'expected_version_required';
+EXCEPTION WHEN OTHERS THEN
+  IF SQLERRM <> 'version_required' THEN
+    RAISE;
+  END IF;
+END $$;
+-- Legacy update omitting verification_radius_m still succeeds and preserves 115m:
+SELECT (public.manage_organization('22222222-2222-2222-2222-222222222224'::uuid, 'branch', jsonb_build_object('id', '33333333-3333-3333-3333-333333333335', 'name', 'Zamalek HQ'), NULL)->>'verification_radius_m') || '|' || (SELECT verification_radius_m::text FROM public.branches WHERE id = '33333333-3333-3333-3333-333333333335');
+COMMIT;
+SQL
+)"
+if [[ "${RES_032}" != *"115|115"* ]]; then
+  echo "Upgrade from 032 failed: expected '115|115', got '${RES_032}'" >&2
+  exit 1
+fi
+echo "UPGRADE_FROM_032_OK forward_migrations=${COUNT_FWD_032} result=115|115"
