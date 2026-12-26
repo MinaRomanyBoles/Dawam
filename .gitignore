@@ -74,7 +74,7 @@ Dawam-End-to-End-Release-Report*.md
 Dawam-Remaining-Changes.patch
 test/acceptance/_probe_*.sql
 
-# Release signing and local backup artifacts
+# Release signing and private database exports
 android/key.properties
 *.jks
 *.keystore

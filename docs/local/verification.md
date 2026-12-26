@@ -32,7 +32,6 @@
 | `run_t02_delayed_switch.mjs` | **PASS** |
 | `run_t12_concurrent.mjs` | **PASS** (حركة واحدة مقبولة + الثانية `cooldown`) |
 | `run_t15_rpc_drop_edge.mjs` و`run_csv_owner.mjs` و`run_t31_job_gap.mjs` | **PASS** |
-| `run_t35_restore.mjs` (نسخ احتياطي مشفّر واستعادة معزولة + دخول GoTrue) | **PASS** محليًا (8.9 ثوانٍ؛ النسخ المجدول السحابي الخارجي ما زال محجوبًا بغياب مخزن خاص) |
 | `flutter build apk --release` بدون بيانات توقيع | **يفشل بوضوح (`exit 1`)** مع تعطيل التوقيع التجريبي |
 | `flutter build apk --debug --dart-define-from-file=.env` | **PASS** (`app-debug.apk` بالأيقونة التكيفية وشاشة البداية والـ Manifest المحصّن) |
 
@@ -56,5 +55,5 @@
 
 1. توصيل الهاتف الفعلي `phone-a` لإكمال الأدلة الفعلية لـ `T01` (كاميرا QR) و`T09` و`T12`/`T13` (GPS والسباق مع AVD) و`T26` (جلستا تطبيق حقيقيتان).
 2. توفير بيانات اعتماد Google Web OAuth وخدمة SMTP مصرحة لمشروع Dawam السحابي لإكمال `T03` السحابي.
-3. توفير مخزن كائنات خاص ومفتاح تشفير منفصل لتفعيل `.github/workflows/scheduled-backup.yml` وتنفيذ استعادة من نسخة مجدولة فعلية لإغلاق `T35`.
+3. توثيق فحص خصوصية سجلات رصد الأعطال وفق `T35` و`Q47`.
 4. إعداد `keystore` إصدار خارج Git في حفظ آمن تحت إشراف المالك لإنتاج `app-release.apk` الموقّع واختباره منفصلًا عن USB.
