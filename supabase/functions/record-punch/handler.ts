@@ -25,6 +25,30 @@ function unknown(requestId: string) {
   });
 }
 
+export function sanitizePunchResponse(
+  result: Record<string, unknown>,
+): Record<string, unknown> {
+  const sanitized: Record<string, unknown> = { ...result };
+  // Never expose trusted branch coordinates in any employee-facing response.
+  delete sanitized.lat;
+  delete sanitized.lng;
+  delete sanitized.latitude;
+  delete sanitized.longitude;
+  delete sanitized.branch_lat;
+  delete sanitized.branch_lng;
+  const radius =
+    typeof sanitized.allowed_radius_m === "number"
+      ? sanitized.allowed_radius_m
+      : typeof sanitized.verification_radius_m === "number"
+      ? sanitized.verification_radius_m
+      : undefined;
+  if (radius !== undefined && Number.isInteger(radius) && radius > 0) {
+    sanitized.allowed_radius_m = radius;
+    sanitized.verification_radius_m = radius;
+  }
+  return sanitized;
+}
+
 export function normalizeReceiptResult(
   result: Record<string, unknown>,
 ): Record<string, unknown> {
@@ -123,13 +147,13 @@ export function createRecordPunchHandler(deps: HandlerDeps) {
       }
 
       if (rawResult?.ok === true) {
-        return json(200, normalizeReceiptResult(rawResult));
+        return json(200, sanitizePunchResponse(normalizeReceiptResult(rawResult)));
       }
       if (
         typeof rawResult?.error === "string" &&
         rawResult.error !== "unknown_outcome"
       ) {
-        return json(400, rawResult);
+        return json(400, sanitizePunchResponse(rawResult));
       }
       return unknown(requestId);
     } catch (_err) {

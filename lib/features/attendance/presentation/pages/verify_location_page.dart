@@ -64,7 +64,11 @@ class _VerifyLocationPageState extends State<VerifyLocationPage> {
                     ),
                     const SizedBox(height: 16),
                     Text(l10n.allowedRadius),
-                    LtrText(l10n.meters('50')),
+                    LtrText(
+                      state.allowedRadiusM == null
+                          ? l10n.allowedRadiusUnavailable
+                          : l10n.meters('${state.allowedRadiusM}'),
+                    ),
                     const SizedBox(height: 12),
                     Text(l10n.coordinates),
                     LtrText(

@@ -7,14 +7,31 @@ class PunchMappedError {
     required this.code,
     required this.message,
     this.distanceM,
+    this.allowedRadiusM,
   });
 
   final String code;
   final String message;
   final double? distanceM;
+  final int? allowedRadiusM;
 }
 
 class PunchErrorMapper {
+  static int? parsePositiveRadius(Object? raw) {
+    int? parsed;
+    if (raw is int) {
+      parsed = raw;
+    } else if (raw is num && raw == raw.truncateToDouble()) {
+      parsed = raw.toInt();
+    } else if (raw is String) {
+      parsed = int.tryParse(raw.trim());
+    }
+    if (parsed == null || parsed <= 0) {
+      return null;
+    }
+    return parsed;
+  }
+
   static PunchMappedError fromFunctionFailure({
     required int status,
     required Object? details,
@@ -23,12 +40,16 @@ class PunchErrorMapper {
     final code = (map['error'] ?? map['reason'] ?? 'verification_failed')
         .toString();
     final distance = map['distance_m'];
+    final allowedRadius = parsePositiveRadius(
+      map['allowed_radius_m'] ?? map['verification_radius_m'],
+    );
     return PunchMappedError(
       code: code,
       message: code,
       distanceM: distance is num
           ? distance.toDouble()
           : double.tryParse('$distance'),
+      allowedRadiusM: allowedRadius,
     );
   }
 
@@ -38,6 +59,7 @@ class PunchErrorMapper {
       mapped.message,
       code: mapped.code,
       distanceM: mapped.distanceM,
+      allowedRadiusM: mapped.allowedRadiusM,
     );
   }
 

@@ -10,12 +10,19 @@ enum FailureKind {
 }
 
 class AppFailure implements Exception {
-  const AppFailure(this.kind, this.message, {this.code, this.distanceM});
+  const AppFailure(
+    this.kind,
+    this.message, {
+    this.code,
+    this.distanceM,
+    this.allowedRadiusM,
+  });
 
   final FailureKind kind;
   final String message;
   final String? code;
   final double? distanceM;
+  final int? allowedRadiusM;
 
   bool get isUnknownOutcome => kind == FailureKind.unknownOutcome;
 

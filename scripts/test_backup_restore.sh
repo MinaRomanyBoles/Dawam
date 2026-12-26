@@ -13,10 +13,24 @@ BASE_URL="postgresql://${DB_USER}:${DB_PASS}@${DB_HOST}:${DB_PORT}"
 
 SUFFIX="$(date -u +%s)_$$"
 SRC_DB="dawam_bkp_src_${SUFFIX}"
+SINGLE_OWNER_SRC_DB="dawam_bkp_one_${SUFFIX}"
 RECOVERY_DB="dawam_recovery_ok_${SUFFIX}"
+RECOVERY_SINGLE_FAIL_DB="dawam_recovery_onefail_${SUFFIX}"
+RECOVERY_SINGLE_FIX_DB="dawam_recovery_onefix_${SUFFIX}"
 UNMARKED_DB="dawam_unmarked_${SUFFIX}"
 NONEMPTY_REC_DB="dawam_recovery_dirty_${SUFFIX}"
 BADGRANT_DB="dawam_recovery_bad_${SUFFIX}"
+
+ALL_SCRATCH_DBS=(
+  "${SRC_DB}"
+  "${SINGLE_OWNER_SRC_DB}"
+  "${RECOVERY_DB}"
+  "${RECOVERY_SINGLE_FAIL_DB}"
+  "${RECOVERY_SINGLE_FIX_DB}"
+  "${UNMARKED_DB}"
+  "${NONEMPTY_REC_DB}"
+  "${BADGRANT_DB}"
+)
 
 WORK="$(mktemp -d)"
 FAKE_BIN="${WORK}/bin"
@@ -45,12 +59,49 @@ psql_admin() {
   docker exec -i "${CONTAINER}" psql -U "${DB_USER}" -d "${db}" -v ON_ERROR_STOP=1 "$@"
 }
 
+# Split database cleanup into separate requests (terminate, then DROP DATABASE),
+# surface every cleanup error, and verify zero current-run scratch DBs remain.
 cleanup() {
-  for db in "${SRC_DB}" "${RECOVERY_DB}" "${UNMARKED_DB}" "${NONEMPTY_REC_DB}" "${BADGRANT_DB}"; do
-    docker exec -i "${CONTAINER}" psql -U "${DB_USER}" -d postgres -c \
-      "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '${db}' AND pid <> pg_backend_pid(); DROP DATABASE IF EXISTS ${db};" >/dev/null 2>&1 || true
+  local main_exit=$?
+  local cleanup_err=0
+  set +e
+
+  for db in "${ALL_SCRATCH_DBS[@]}"; do
+    docker exec -i "${CONTAINER}" psql -U "${DB_USER}" -d postgres -v ON_ERROR_STOP=1 -c \
+      "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '${db}' AND pid <> pg_backend_pid();" >/dev/null
+    if [[ $? -ne 0 ]]; then
+      echo "CLEANUP_ERROR: failed to terminate backends for ${db}" >&2
+      cleanup_err=1
+    fi
+
+    docker exec -i "${CONTAINER}" psql -U "${DB_USER}" -d postgres -v ON_ERROR_STOP=1 -c \
+      "DROP DATABASE IF EXISTS \"${db}\";" >/dev/null
+    if [[ $? -ne 0 ]]; then
+      echo "CLEANUP_ERROR: failed to drop scratch database ${db}" >&2
+      cleanup_err=1
+    fi
   done
+
+  local remaining
+  remaining="$(docker exec -i "${CONTAINER}" psql -U "${DB_USER}" -d postgres -v ON_ERROR_STOP=1 -t -A -c \
+    "SELECT count(*) FROM pg_database WHERE datname LIKE '%_${SUFFIX}';" | tr -d '[:space:]')"
+  if [[ $? -ne 0 || "${remaining}" != "0" ]]; then
+    echo "CLEANUP_ERROR: ${remaining:-unknown} scratch database(s) with suffix _${SUFFIX} still remain!" >&2
+    cleanup_err=1
+  fi
+
   rm -rf "${WORK}"
+  if [[ $? -ne 0 ]]; then
+    echo "CLEANUP_ERROR: failed to remove temp dir ${WORK}" >&2
+    cleanup_err=1
+  fi
+
+  if [[ "${main_exit}" -ne 0 ]]; then
+    exit "${main_exit}"
+  fi
+  if [[ "${cleanup_err}" -ne 0 ]]; then
+    exit 1
+  fi
 }
 trap cleanup EXIT
 
@@ -61,7 +112,6 @@ set -euo pipefail
 ROOT="${FAKE_AWS_S3_DIR:?}"
 MODE="${FAKE_AWS_MODE:-ok}"
 
-# Strip optional --endpoint-url <val>
 ARGS=()
 while [[ $# -gt 0 ]]; do
   if [[ "$1" == "--endpoint-url" ]]; then
@@ -88,6 +138,11 @@ if [[ "${svc}" == "s3" && "${op}" == "cp" ]]; then
     fi
     if [[ "${MODE}" == "drop_remote_mac" && "${dst}" == *.mac ]]; then
       rm -f "${ROOT}/${rel}"
+    fi
+    if [[ "${MODE}" == "same_size_substitute" && "${dst}" == *.dump.enc ]]; then
+      # Replace remote encrypted archive with a different file of the EXACT SAME byte size.
+      sz="$(wc -c < "${ROOT}/${rel}" | tr -d '[:space:]')"
+      head -c "${sz}" /dev/zero | tr '\0' 'Z' > "${ROOT}/${rel}"
     fi
     exit 0
   elif [[ "${src}" == s3://* && "${dst}" != s3://* ]]; then
@@ -149,10 +204,26 @@ assert_pass() {
   echo "PASS [${label}]"
 }
 
-# Build a clean synthetic source DB with 2 isolated companies so backup/restore tests
-# never depend on or touch working database data.
-psql_admin postgres -c "CREATE DATABASE ${SRC_DB} TEMPLATE template0;" >/dev/null
-psql_admin "${SRC_DB}" <<'SQL' >/dev/null
+assert_pass_contains() {
+  local label="$1"
+  local needle="$2"
+  shift 2
+  local out
+  if ! out="$("$@" 2>&1)"; then
+    echo "FAIL [${label}]: expected success, got error: ${out}" >&2
+    exit 1
+  fi
+  if [[ "${out}" != *"${needle}"* ]]; then
+    echo "FAIL [${label}]: expected output to contain '${needle}', got: ${out}" >&2
+    exit 1
+  fi
+  echo "PASS [${label}]"
+}
+
+seed_schema() {
+  local db="$1"
+  psql_admin postgres -c "CREATE DATABASE \"${db}\" TEMPLATE template0;" >/dev/null
+  psql_admin "${db}" <<'SQL' >/dev/null
 CREATE SCHEMA IF NOT EXISTS auth;
 CREATE SCHEMA IF NOT EXISTS extensions;
 CREATE TABLE IF NOT EXISTS auth.users (id uuid PRIMARY KEY, email text);
@@ -163,15 +234,17 @@ GRANT USAGE ON SCHEMA auth TO postgres, anon, authenticated, service_role;
 GRANT SELECT ON auth.users TO postgres, service_role;
 GRANT USAGE ON SCHEMA extensions TO postgres, anon, authenticated, service_role;
 SQL
+  for f in supabase/migrations/*.sql; do
+    if grep -q "cron.schedule" "${f}"; then
+      sed 's/^SELECT cron\.schedule/-- skipped: SELECT cron.schedule/' "${f}" | psql_admin "${db}" >/dev/null
+    else
+      psql_admin "${db}" < "${f}" >/dev/null
+    fi
+  done
+}
 
-for f in supabase/migrations/*.sql; do
-  if grep -q "cron.schedule" "${f}"; then
-    sed 's/^SELECT cron\.schedule/-- skipped: SELECT cron.schedule/' "${f}" | psql_admin "${SRC_DB}" >/dev/null
-  else
-    psql_admin "${SRC_DB}" < "${f}" >/dev/null
-  fi
-done
-
+# Build clean two-owner source DB with branch, employee, recent punch, and closure.
+seed_schema "${SRC_DB}"
 psql_admin "${SRC_DB}" <<'SQL' >/dev/null
 INSERT INTO auth.users (id, email) VALUES
   ('10000000-0000-0000-0000-000000000001', 'bkp-a@example.test'),
@@ -179,6 +252,31 @@ INSERT INTO auth.users (id, email) VALUES
 INSERT INTO public.companies (id, owner_id, name) VALUES
   ('20000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001', 'Backup Co A'),
   ('20000000-0000-0000-0000-000000000002', '10000000-0000-0000-0000-000000000002', 'Backup Co B');
+INSERT INTO public.branches (company_id, id, name, latitude, longitude, verification_radius_m) VALUES
+  ('20000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001', 'HQ A', 30.0444, 31.2357, 35),
+  ('20000000-0000-0000-0000-000000000002', '30000000-0000-0000-0000-000000000002', 'HQ B', 30.0444, 31.2357, 80);
+INSERT INTO public.employees (company_id, id, employee_code, name) VALUES
+  ('20000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-000000000001', '880001', 'Backup Emp A');
+INSERT INTO public.employee_secrets (company_id, employee_id, pin_hash, credential_version) VALUES
+  ('20000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-000000000001', extensions.crypt('123456', extensions.gen_salt('bf')), 1);
+INSERT INTO public.assignments (company_id, id, employee_id, branch_id, active_dates, entry_reason) VALUES
+  ('20000000-0000-0000-0000-000000000001', '50000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001', daterange('2026-01-01', NULL, '[)'), 'hire');
+INSERT INTO public.shift_instances (company_id, id, assignment_id, employee_id, branch_id, workday, starts_at, ends_at, day_kind) VALUES
+  ('20000000-0000-0000-0000-000000000001', '60000000-0000-0000-0000-000000000001', '50000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001', current_date, now() - interval '2 hours', now() + interval '6 hours', 'work');
+INSERT INTO public.punches (company_id, id, employee_id, branch_id, branch_name, assignment_id, shift_id, action, occurred_at, source, actor_id, reason) VALUES
+  ('20000000-0000-0000-0000-000000000001', '70000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001', 'HQ A', '50000000-0000-0000-0000-000000000001', '60000000-0000-0000-0000-000000000001', 'IN', now() - interval '15 minutes', 'manual', '10000000-0000-0000-0000-000000000001', 'backup verification seed');
+INSERT INTO public.branch_periods (company_id, id, branch_id, month_start, source_version, state) VALUES
+  ('20000000-0000-0000-0000-000000000001', '75000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001', DATE '2026-11-01', 1, 'closed');
+INSERT INTO public.closures (company_id, id, period_id, revision, source_version, closed_by, closed_at, snapshot) VALUES
+  ('20000000-0000-0000-0000-000000000001', '80000000-0000-0000-0000-000000000001', '75000000-0000-0000-0000-000000000001', 1, 1, '10000000-0000-0000-0000-000000000001', now() - interval '1 day', '{}'::jsonb);
+SQL
+
+# Build single-owner source DB to verify we NEVER silently claim restored isolation with <2 owners.
+seed_schema "${SINGLE_OWNER_SRC_DB}"
+psql_admin "${SINGLE_OWNER_SRC_DB}" <<'SQL' >/dev/null
+INSERT INTO auth.users (id, email) VALUES ('10000000-0000-0000-0000-000000000001', 'bkp-only@example.test');
+INSERT INTO public.companies (id, owner_id, name) VALUES
+  ('20000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001', 'Single Owner Co');
 SQL
 
 export PATH="${FAKE_BIN}:${PATH}"
@@ -200,13 +298,16 @@ assert_fail "backup fails when remote encrypted object is missing" \
 assert_fail "backup fails when remote encrypted object size mismatches" \
   env DAWAM_BACKUP_S3_URI="s3://dawam-private/prod" FAKE_AWS_MODE="wrong_remote_size" bash scripts/backup_dawam_db.sh
 
+assert_fail "backup fails when remote archive is substituted with a different file of the exact same size" \
+  env DAWAM_BACKUP_S3_URI="s3://dawam-private/prod" FAKE_AWS_MODE="same_size_substitute" bash scripts/backup_dawam_db.sh
+
 assert_fail "backup fails when remote sha256 manifest is tampered" \
   env DAWAM_BACKUP_S3_URI="s3://dawam-private/prod" FAKE_AWS_MODE="tamper_remote_sha" bash scripts/backup_dawam_db.sh
 
 assert_fail "backup fails when remote mac manifest is missing" \
   env DAWAM_BACKUP_S3_URI="s3://dawam-private/prod" FAKE_AWS_MODE="drop_remote_mac" bash scripts/backup_dawam_db.sh
 
-assert_pass "backup succeeds with verified remote upload" \
+assert_pass "backup succeeds with verified remote upload and content digest" \
   env DAWAM_BACKUP_S3_URI="s3://dawam-private/prod" FAKE_AWS_MODE="ok" bash scripts/backup_dawam_db.sh
 
 rm -f "${BACKUP_DIR}"/*
@@ -215,14 +316,29 @@ assert_pass "backup succeeds in explicit --local-only mode" \
 
 ENC_ARCHIVE="$(ls -1 "${BACKUP_DIR}"/*.dump.enc | head -n 1)"
 
+# Single-owner backup archive
+SINGLE_DIR="${WORK}/single-backup"
+mkdir -p "${SINGLE_DIR}"
+DAWAM_DB_URL="${BASE_URL}/${SINGLE_OWNER_SRC_DB}" DAWAM_BACKUP_DIR="${SINGLE_DIR}" \
+  bash scripts/backup_dawam_db.sh --local-only >/dev/null
+SINGLE_ARCHIVE="$(ls -1 "${SINGLE_DIR}"/*.dump.enc | head -n 1)"
+
 # Prepare target databases for refusal + happy-path tests.
-psql_admin postgres -c "CREATE DATABASE ${UNMARKED_DB} TEMPLATE template0;" >/dev/null
+psql_admin postgres -c "CREATE DATABASE \"${UNMARKED_DB}\" TEMPLATE template0;" >/dev/null
 psql_admin "${UNMARKED_DB}" -c "CREATE TABLE public.unrelated_sentinel (id int PRIMARY KEY); INSERT INTO public.unrelated_sentinel VALUES (42);" >/dev/null
 
-psql_admin postgres -c "CREATE DATABASE ${NONEMPTY_REC_DB} TEMPLATE template0;" -c "COMMENT ON DATABASE ${NONEMPTY_REC_DB} IS 'DAWAM_DISPOSABLE_RECOVERY_TARGET';" >/dev/null
+psql_admin postgres -c "CREATE DATABASE \"${NONEMPTY_REC_DB}\" TEMPLATE template0;" >/dev/null
+psql_admin postgres -c "COMMENT ON DATABASE \"${NONEMPTY_REC_DB}\" IS 'DAWAM_DISPOSABLE_RECOVERY_TARGET';" >/dev/null
 psql_admin "${NONEMPTY_REC_DB}" -c "CREATE TABLE public.other_app_data (id int PRIMARY KEY); INSERT INTO public.other_app_data VALUES (99);" >/dev/null
 
-psql_admin postgres -c "CREATE DATABASE ${RECOVERY_DB} TEMPLATE template0;" -c "COMMENT ON DATABASE ${RECOVERY_DB} IS 'DAWAM_DISPOSABLE_RECOVERY_TARGET';" >/dev/null
+psql_admin postgres -c "CREATE DATABASE \"${RECOVERY_DB}\" TEMPLATE template0;" >/dev/null
+psql_admin postgres -c "COMMENT ON DATABASE \"${RECOVERY_DB}\" IS 'DAWAM_DISPOSABLE_RECOVERY_TARGET';" >/dev/null
+
+psql_admin postgres -c "CREATE DATABASE \"${RECOVERY_SINGLE_FAIL_DB}\" TEMPLATE template0;" >/dev/null
+psql_admin postgres -c "COMMENT ON DATABASE \"${RECOVERY_SINGLE_FAIL_DB}\" IS 'DAWAM_DISPOSABLE_RECOVERY_TARGET';" >/dev/null
+
+psql_admin postgres -c "CREATE DATABASE \"${RECOVERY_SINGLE_FIX_DB}\" TEMPLATE template0;" >/dev/null
+psql_admin postgres -c "COMMENT ON DATABASE \"${RECOVERY_SINGLE_FIX_DB}\" IS 'DAWAM_DISPOSABLE_RECOVERY_TARGET';" >/dev/null
 
 # --- Restore refusal tests (integrity, key, target safety) ---
 cp "${ENC_ARCHIVE}" "${WORK}/no-sha.dump.enc"
@@ -272,16 +388,65 @@ if [[ "${SENTINEL_2}" != "99" ]]; then
 fi
 echo "PASS [non-empty marked recovery database untouched]"
 
-# --- Restore happy path into purpose-created disposable recovery DB ---
-assert_pass "restore succeeds into clean marked dawam_recovery_* DB and passes RLS/grant/count assertions" \
-  env DAWAM_RESTORE_DB_URL="${BASE_URL}/${RECOVERY_DB}" DAWAM_EXPECT_MIN_COMPANIES=2 bash scripts/restore_dawam_db.sh "${ENC_ARCHIVE}"
+# --- Tenant isolation honesty tests (< 2 owners) ---
+assert_fail "restore refuses to claim isolation passed when restored DB has <2 owners" \
+  env DAWAM_RESTORE_DB_URL="${BASE_URL}/${RECOVERY_SINGLE_FAIL_DB}" bash scripts/restore_dawam_db.sh "${SINGLE_ARCHIVE}"
 
-# --- Post-restore grant assertion failure test (synthetic broken privilege dump) ---
+assert_pass_contains "restore with <2 owners succeeds ONLY with DAWAM_ALLOW_FIXTURE_ISOLATION=true and labels scope" \
+  "isolation_scope=local_fixture_bidirectional_only(restored_owners=1)" \
+  env DAWAM_RESTORE_DB_URL="${BASE_URL}/${RECOVERY_SINGLE_FIX_DB}" DAWAM_ALLOW_FIXTURE_ISOLATION="true" bash scripts/restore_dawam_db.sh "${SINGLE_ARCHIVE}"
+
+# --- Restore happy path into purpose-created disposable recovery DB ---
+# Checks restored counts, recent punch, closure, bidirectional 2-owner isolation, and Auth login mock/live.
+AUTH_MOCK_PORT="$((18000 + ($$ % 10000)))"
+python3 - "${AUTH_MOCK_PORT}" <<'PY' >/dev/null 2>&1 &
+import http.server, json, sys
+port = int(sys.argv[1])
+class H(http.server.BaseHTTPRequestHandler):
+    def do_POST(self):
+        length = int(self.headers.get("Content-Length", "0"))
+        body = json.loads(self.rfile.read(length) or b"{}")
+        if body.get("email") == "bkp-a@example.test" and body.get("password") == "ValidRestorePass!1":
+            out = json.dumps({"access_token": "tok-verified", "token_type": "bearer"}).encode()
+            self.send_response(200)
+        else:
+            out = json.dumps({"error": "invalid_grant"}).encode()
+            self.send_response(400)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(out)))
+        self.end_headers()
+        self.wfile.write(out)
+    def log_message(self, *args):
+        pass
+http.server.HTTPServer(("127.0.0.1", port), H).handle_request()
+PY
+AUTH_MOCK_PID=$!
+sleep 0.3
+
+assert_pass_contains "restore succeeds into clean marked DB with bidirectional restored isolation, recent punches, closures, and Auth login" \
+  "isolation_scope=restored_owners_bidirectional(owners=2) auth_login=verified_http_200" \
+  env DAWAM_RESTORE_DB_URL="${BASE_URL}/${RECOVERY_DB}" \
+      DAWAM_EXPECT_MIN_COMPANIES=2 \
+      DAWAM_EXPECT_MIN_BRANCHES=2 \
+      DAWAM_EXPECT_MIN_EMPLOYEES=1 \
+      DAWAM_EXPECT_MIN_PUNCHES=1 \
+      DAWAM_EXPECT_MIN_CLOSURES=1 \
+      DAWAM_EXPECT_RECENT_PUNCH_HOURS=2 \
+      DAWAM_REQUIRE_AUTH_LOGIN=true \
+      DAWAM_AUTH_LOGIN_URL="http://127.0.0.1:${AUTH_MOCK_PORT}/auth/v1/token?grant_type=password" \
+      DAWAM_AUTH_ANON_KEY="test-anon-key" \
+      DAWAM_AUTH_TEST_EMAIL="bkp-a@example.test" \
+      DAWAM_AUTH_TEST_PASSWORD="ValidRestorePass!1" \
+      bash scripts/restore_dawam_db.sh "${ENC_ARCHIVE}"
+wait "${AUTH_MOCK_PID}" 2>/dev/null || true
+
+# --- Post-restore grant assertion failure test ---
 psql_admin "${SRC_DB}" -c "GRANT SELECT ON public.companies TO anon;" >/dev/null
 rm -f "${BACKUP_DIR}"/*
 bash scripts/backup_dawam_db.sh --local-only >/dev/null
 BAD_ARCHIVE="$(ls -1 "${BACKUP_DIR}"/*.dump.enc | head -n 1)"
-psql_admin postgres -c "CREATE DATABASE ${BADGRANT_DB} TEMPLATE template0;" -c "COMMENT ON DATABASE ${BADGRANT_DB} IS 'DAWAM_DISPOSABLE_RECOVERY_TARGET';" >/dev/null
+psql_admin postgres -c "CREATE DATABASE \"${BADGRANT_DB}\" TEMPLATE template0;" >/dev/null
+psql_admin postgres -c "COMMENT ON DATABASE \"${BADGRANT_DB}\" IS 'DAWAM_DISPOSABLE_RECOVERY_TARGET';" >/dev/null
 assert_fail "restore fails when post-restore anon grant invariant is violated" \
   env DAWAM_RESTORE_DB_URL="${BASE_URL}/${BADGRANT_DB}" bash scripts/restore_dawam_db.sh "${BAD_ARCHIVE}"
 

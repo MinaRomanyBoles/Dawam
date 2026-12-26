@@ -8,6 +8,7 @@ class BranchSessionSnapshot {
     required this.continuous,
     required this.requiresQr,
     required this.requiresLocation,
+    this.verificationRadiusM = 50,
     this.startedAt,
     this.qrPayload,
     this.qrIssued = false,
@@ -20,6 +21,7 @@ class BranchSessionSnapshot {
   final bool continuous;
   final bool requiresQr;
   final bool requiresLocation;
+  final int verificationRadiusM;
   final DateTime? startedAt;
   final String? qrPayload;
   final bool qrIssued;

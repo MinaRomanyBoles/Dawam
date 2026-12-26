@@ -7,9 +7,15 @@ import '../../../../core/l10n/l10n.dart';
 import '../bloc/punch_bloc.dart';
 
 class OutsideRangePage extends StatelessWidget {
-  const OutsideRangePage({super.key, this.distanceM, this.branchName});
+  const OutsideRangePage({
+    super.key,
+    this.distanceM,
+    this.allowedRadiusM,
+    this.branchName,
+  });
 
   final double? distanceM;
+  final int? allowedRadiusM;
   final String? branchName;
 
   @override
@@ -33,11 +39,15 @@ class OutsideRangePage extends StatelessWidget {
       },
       child: Builder(
         builder: (context) {
-          final measured =
-              distanceM ?? context.watch<PunchBloc>().state.distanceM;
+          final punchState = context.watch<PunchBloc>().state;
+          final measured = distanceM ?? punchState.distanceM;
+          final radius = allowedRadiusM ?? punchState.allowedRadiusM;
           final distanceLabel = measured == null
               ? l10n.distanceUnavailable
               : l10n.meters(measured.toStringAsFixed(2));
+          final radiusLabel = radius == null
+              ? l10n.allowedRadiusUnavailable
+              : l10n.meters('$radius');
           return AuroraScaffold(
             header: AuroraHeader(
               title: l10n.outsideTitle,
@@ -61,7 +71,7 @@ class OutsideRangePage extends StatelessWidget {
                       LtrText(distanceLabel),
                       const SizedBox(height: 8),
                       Text(l10n.allowedRange),
-                      LtrText(l10n.meters('50')),
+                      LtrText(radiusLabel),
                     ],
                   ),
                 ),

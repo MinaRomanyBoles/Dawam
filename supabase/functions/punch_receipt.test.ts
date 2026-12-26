@@ -181,3 +181,136 @@ test("record-punch returns 503 unknown_outcome on RPC transport failure", async 
   assert.equal(body.unknown, true);
   assert.equal(body.error, "unknown_outcome");
 });
+
+test("prepare-punch forwards effective allowed_radius_m and strips branch coordinates", async () => {
+  const rpcBody = {
+    ok: true,
+    challenge: "chal-25",
+    requires_qr: true,
+    requires_location: true,
+    allowed_radius_m: 25,
+    verification_radius_m: 25,
+    lat: 30.0444,
+    lng: 31.2357,
+    action: "IN",
+    request_id: "88888888-8888-8888-8888-888888888888",
+  };
+
+  const handler = createPreparePunchHandler({
+    getEnv: env,
+    fetchImpl: async () => new Response(JSON.stringify(rpcBody), { status: 200 }),
+  });
+
+  const res = await handler(
+    new Request("http://local/prepare-punch", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        request_id: rpcBody.request_id,
+        employee_code: "000010",
+        pin: "123456",
+        action: "IN",
+      }),
+    }),
+  );
+
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.equal(body.allowed_radius_m, 25);
+  assert.equal(body.verification_radius_m, 25);
+  assert.equal("lat" in body, false);
+  assert.equal("lng" in body, false);
+});
+
+test("record-punch ignores client-supplied radius and forwards server allowed_radius_m on rejection", async () => {
+  let forwardedBody: Record<string, unknown> = {};
+  const handler = createRecordPunchHandler({
+    getEnv: env,
+    fetchImpl: async (_url, init) => {
+      forwardedBody = JSON.parse(String(init?.body ?? "{}"));
+      return new Response(
+        JSON.stringify({
+          ok: false,
+          error: "location_outside",
+          distance_m: 40.0,
+          allowed_radius_m: 25,
+          verification_radius_m: 25,
+          lat: 30.0444,
+          lng: 31.2357,
+        }),
+        { status: 200 },
+      );
+    },
+  });
+
+  const res = await handler(
+    new Request("http://local/record-punch", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        request_id: "99999999-9999-9999-9999-999999999999",
+        challenge: "chal-25",
+        allowed_radius_m: 9999,
+        verification_radius_m: 9999,
+        location: {
+          lat: 30.0448,
+          lng: 31.2357,
+          accuracy_m: 5,
+          measured_at: "2026-12-26T09:00:00Z",
+          radius: 9999,
+        },
+      }),
+    }),
+  );
+
+  assert.equal(res.status, 400);
+  assert.equal("p_verification_radius_m" in forwardedBody, false);
+  assert.equal("p_allowed_radius_m" in forwardedBody, false);
+  assert.equal("allowed_radius_m" in forwardedBody, false);
+  const body = await res.json();
+  assert.equal(body.error, "location_outside");
+  assert.equal(body.distance_m, 40.0);
+  assert.equal(body.allowed_radius_m, 25);
+  assert.equal(body.verification_radius_m, 25);
+  assert.equal("lat" in body, false);
+  assert.equal("lng" in body, false);
+});
+
+test("record-punch forwards refreshed allowed_radius_m on policy_changed without leaking coordinates", async () => {
+  const handler = createRecordPunchHandler({
+    getEnv: env,
+    fetchImpl: async () =>
+      new Response(
+        JSON.stringify({
+          ok: false,
+          error: "policy_changed",
+          requires_qr: false,
+          requires_location: true,
+          allowed_radius_m: 100,
+          verification_radius_m: 100,
+          latitude: 30.0444,
+          longitude: 31.2357,
+        }),
+        { status: 200 },
+      ),
+  });
+
+  const res = await handler(
+    new Request("http://local/record-punch", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        request_id: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+        challenge: "stale-chal",
+      }),
+    }),
+  );
+
+  assert.equal(res.status, 400);
+  const body = await res.json();
+  assert.equal(body.error, "policy_changed");
+  assert.equal(body.allowed_radius_m, 100);
+  assert.equal(body.verification_radius_m, 100);
+  assert.equal("latitude" in body, false);
+  assert.equal("longitude" in body, false);
+});

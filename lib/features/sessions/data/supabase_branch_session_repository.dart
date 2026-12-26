@@ -71,6 +71,10 @@ class SupabaseBranchSessionRepository implements BranchSessionRepository {
       requiresLocation:
           policy?['requires_location'] == true ||
           branch['location_required'] == true,
+      verificationRadiusM:
+          (policy?['verification_radius_m'] as num?)?.toInt() ??
+          (branch['verification_radius_m'] as num?)?.toInt() ??
+          50,
       startedAt: DateTime.tryParse(
         session?['created_at']?.toString() ?? '',
       )?.toUtc(),

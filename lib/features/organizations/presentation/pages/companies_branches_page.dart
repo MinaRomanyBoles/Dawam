@@ -22,6 +22,18 @@ class _CompaniesBranchesPageState extends State<CompaniesBranchesPage> {
   @override
   void initState() {
     super.initState();
+    _reload();
+  }
+
+  @override
+  void didUpdateWidget(covariant CompaniesBranchesPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.companyId != widget.companyId) {
+      setState(_reload);
+    }
+  }
+
+  void _reload() {
     _future = context.read<OrganizationRepository>().listBranches(
       widget.companyId,
     );
@@ -82,7 +94,7 @@ class _CompaniesBranchesPageState extends State<CompaniesBranchesPage> {
                     child: ListTile(
                       title: Text(branch.name),
                       subtitle: Text(
-                        '${l10n.meters('50')} • ${branch.employeeCount}',
+                        '${l10n.meters('${branch.verificationRadiusM}')} • ${branch.employeeCount}',
                       ),
                       trailing: TextButton(
                         onPressed: () => context.go(

@@ -11,7 +11,7 @@ Employees do not need an email account or password. You only need your **Employe
 6. Once accepted, Dawam displays your **Receipt** with the action, server time (Cairo), employee code, and branch name.
 
 ## 2. Handling Rejections & Connectivity Issues
-- **Outside branch range**: Move inside the approved branch area and tap **Try again** to capture a fresh GPS reading.
+- **Outside branch range**: Dawam shows your distance and the branch's current allowed radius as configured by your manager. Move inside the allowed range and tap **Try again** to capture a fresh GPS reading. If your manager updates the branch radius mid-attempt, Dawam refreshes the allowed radius and asks you to try again explicitly.
 - **Verification failed / Wait timer**: Double-check your Employee Code and PIN. If you forgot your PIN, ask your manager to reset it.
 - **Cooldown**: Repeated punches within the server cooldown window are blocked to prevent duplicate entries.
 - **Could not confirm result (connection dropped)**: Do not blindly submit again. Reconnect to the internet and tap **Verify result** to recover the original receipt if the server committed it. If the app was closed before confirming, check with your manager before trying again.

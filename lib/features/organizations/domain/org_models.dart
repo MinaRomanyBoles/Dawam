@@ -16,6 +16,8 @@ class BranchSummary {
     required this.name,
     this.latitude,
     this.longitude,
+    this.verificationRadiusM = 50,
+    this.version = 1,
     this.employeeCount = 0,
     this.departments = const [],
   });
@@ -24,6 +26,8 @@ class BranchSummary {
   final String name;
   final double? latitude;
   final double? longitude;
+  final int verificationRadiusM;
+  final int version;
   final int employeeCount;
   final List<String> departments;
 }

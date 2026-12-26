@@ -77,6 +77,7 @@ class PunchState {
     this.receipt,
     this.message,
     this.distanceM,
+    this.allowedRadiusM,
     this.busy = false,
     this.requiresQr = false,
     this.requiresLocation = false,
@@ -94,6 +95,7 @@ class PunchState {
   final PunchReceipt? receipt;
   final String? message;
   final double? distanceM;
+  final int? allowedRadiusM;
   final bool busy;
   final bool requiresQr;
   final bool requiresLocation;
@@ -117,12 +119,15 @@ class PunchState {
     PunchReceipt? receipt,
     String? message,
     double? distanceM,
+    int? allowedRadiusM,
     bool? busy,
     bool? requiresQr,
     bool? requiresLocation,
     int? branchLinkNonce,
     bool clearReceipt = false,
     bool clearSecrets = false,
+    bool clearChallenge = false,
+    bool clearRadius = false,
   }) {
     return PunchState(
       phase: phase ?? this.phase,
@@ -131,11 +136,18 @@ class PunchState {
       employeeCode: clearSecrets ? '' : employeeCode ?? this.employeeCode,
       pin: clearSecrets ? '' : pin ?? this.pin,
       branchToken: branchToken ?? this.branchToken,
-      challenge: clearSecrets ? null : challenge ?? this.challenge,
-      location: clearSecrets ? null : location ?? this.location,
+      challenge: (clearSecrets || clearChallenge)
+          ? null
+          : challenge ?? this.challenge,
+      location: (clearSecrets || clearChallenge)
+          ? null
+          : location ?? this.location,
       receipt: clearReceipt ? null : receipt ?? this.receipt,
       message: message,
       distanceM: distanceM ?? this.distanceM,
+      allowedRadiusM: clearRadius
+          ? null
+          : allowedRadiusM ?? this.allowedRadiusM,
       busy: busy ?? this.busy,
       requiresQr: requiresQr ?? this.requiresQr,
       requiresLocation: requiresLocation ?? this.requiresLocation,
@@ -282,6 +294,8 @@ class PunchBloc extends Bloc<PunchEvent, PunchState> {
         busy: false,
         requiresQr: prepared.requiresQr,
         requiresLocation: prepared.requiresLocation,
+        allowedRadiusM: prepared.allowedRadiusM,
+        clearRadius: prepared.allowedRadiusM == null,
         phase: prepared.requiresQr && tokenMissing
             ? PunchPhase.needQr
             : prepared.requiresLocation && state.location == null
@@ -448,6 +462,22 @@ class PunchBloc extends Bloc<PunchEvent, PunchState> {
             phase: PunchPhase.outside,
             message: 'location_outside',
             distanceM: failure.distanceM,
+            allowedRadiusM: failure.allowedRadiusM ?? state.allowedRadiusM,
+          ),
+        );
+        return;
+      }
+      if (failure.code == 'policy_changed') {
+        // Obsolete challenge: refresh effective policy radius, drop stale
+        // challenge/location, and require an explicit fresh attempt.
+        emit(
+          state.copyWith(
+            busy: false,
+            phase: PunchPhase.error,
+            message: 'policy_changed',
+            allowedRadiusM: failure.allowedRadiusM,
+            clearRadius: failure.allowedRadiusM == null,
+            clearChallenge: true,
           ),
         );
         return;
@@ -543,6 +573,7 @@ class PunchBloc extends Bloc<PunchEvent, PunchState> {
             phase: PunchPhase.outside,
             message: 'location_outside',
             distanceM: failure.distanceM,
+            allowedRadiusM: failure.allowedRadiusM ?? state.allowedRadiusM,
           ),
         );
         return;
@@ -590,6 +621,9 @@ class PunchBloc extends Bloc<PunchEvent, PunchState> {
         ),
       );
       return;
+    }
+    if (prepared.allowedRadiusM != null) {
+      emit(state.copyWith(allowedRadiusM: prepared.allowedRadiusM));
     }
     var location = state.location;
     if (prepared.requiresLocation) {

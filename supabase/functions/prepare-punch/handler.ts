@@ -16,6 +16,30 @@ function json(status: number, body: Record<string, unknown>) {
   });
 }
 
+export function sanitizePunchResponse(
+  result: Record<string, unknown>,
+): Record<string, unknown> {
+  const sanitized: Record<string, unknown> = { ...result };
+  // Never expose trusted branch coordinates in any employee-facing response.
+  delete sanitized.lat;
+  delete sanitized.lng;
+  delete sanitized.latitude;
+  delete sanitized.longitude;
+  delete sanitized.branch_lat;
+  delete sanitized.branch_lng;
+  const radius =
+    typeof sanitized.allowed_radius_m === "number"
+      ? sanitized.allowed_radius_m
+      : typeof sanitized.verification_radius_m === "number"
+      ? sanitized.verification_radius_m
+      : undefined;
+  if (radius !== undefined && Number.isInteger(radius) && radius > 0) {
+    sanitized.allowed_radius_m = radius;
+    sanitized.verification_radius_m = radius;
+  }
+  return sanitized;
+}
+
 export function normalizeReceiptResult(
   result: Record<string, unknown>,
   fallbackEmployeeCode?: string,
@@ -120,7 +144,9 @@ export function createPreparePunchHandler(deps: HandlerDeps) {
       }
 
       const rawResult = (await rpc.json()) as Record<string, unknown>;
-      const result = normalizeReceiptResult(rawResult, employeeCode);
+      const result = sanitizePunchResponse(
+        normalizeReceiptResult(rawResult, employeeCode),
+      );
       const status = result?.ok ? 200 : 400;
       return json(status, result);
     } catch (_err) {

@@ -5,6 +5,7 @@ abstract class OrganizationRepository {
   Future<CompanySummary> createCompany({
     required String name,
     String? firstBranch,
+    int? firstBranchRadiusM,
     String? department,
   });
   Future<List<BranchSummary>> listBranches(String companyId);
@@ -15,6 +16,8 @@ abstract class OrganizationRepository {
     required String name,
     double? latitude,
     double? longitude,
+    int? verificationRadiusM,
+    int? expectedVersion,
     List<String> departments = const [],
   });
 }
