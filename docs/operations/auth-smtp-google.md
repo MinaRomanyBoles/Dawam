@@ -2,30 +2,39 @@
 
 ## 1. Redirect Allowlist (Supabase Auth → URL Configuration)
 
-Configure on Dawam Supabase project `kchpjxxrixxsbiaueojt` only:
+Configured and verified on Dawam Supabase project `kchpjxxrixxsbiaueojt` only:
 - **Site URL**: `dawam://auth/callback`
 - **Additional Redirect URLs**:
   - `dawam://auth/callback`
   - `dawam://auth/recovery`
 - **Keep `dawam://branch` strictly excluded** from Auth redirect URLs (it belongs solely to the employee branch-selection flow).
-- Enable **Confirm Email** (`mailer_autoconfirm = false`) and **Leaked Password Protection** (HaveIBeenPwned check flagged by Supabase security advisor).
+- **Confirm Email** (`mailer_autoconfirm = false`) is enabled. Note: **Leaked Password Protection** (HaveIBeenPwned) requires Supabase Pro and remains reported as a Free-tier advisor notice.
 
 ## 2. Google Sign-In Configuration (System Browser PKCE — Q15)
 
-1. Open **Google Cloud Console → Google Auth Platform → Branding / Audience**:
-   - Configure the Dawam app name, support email, and set publishing status to **In production** when ready for external managers beyond test users.
-2. Open **Google Auth Platform → Clients → Create Client → Web application**:
-   - Name: `Dawam Supabase Auth (Web)`
+Configured and verified on Google Cloud project `dawam-518916` (2026-12-26):
+1. **Google Auth Platform → Branding**:
+   - App name: `Dawam`
+   - User support & developer contact email: `minaromanyofficial@gmail.com`
+   - Application home page: `https://dawam.minaromany.online/`
+   - Application privacy policy link: `https://dawam.minaromany.online/privacy`
+   - Authorized domains: `kchpjxxrixxsbiaueojt.supabase.co`, `minaromany.online`
+   - Google Search Console ownership verified for `https://dawam.minaromany.online/` via `site/google7334d66dafd5256c.html`
+   - **Branding status**: Verified and published (`Your branding has been verified and is being shown to users`)
+2. **Google Auth Platform → Data Access**:
+   - Basic identity scopes only (`openid`, `email`, `profile`); 0 sensitive/restricted scopes (`Verification is not required`)
+3. **Google Auth Platform → Audience**:
+   - User type: `External` · Publishing status: **`In production`**
+4. **Google Auth Platform → Clients → Web application**:
    - Authorized Redirect URI (exact match):
      `https://kchpjxxrixxsbiaueojt.supabase.co/auth/v1/callback`
-3. Copy the Web **Client ID** and **Client Secret** into **Supabase Dashboard → Dawam (`kchpjxxrixxsbiaueojt`) → Authentication → Providers → Google**, and enable the provider.
-4. Set `GOOGLE_AUTH_ENABLED=true` **only** in the private production client build config (`$prodConfig`) after testing interactive sign-in, cancellation, background lock (`Q16`), and sign-out on a real device.
+   - Linked in **Supabase Dashboard → Dawam (`kchpjxxrixxsbiaueojt`) → Authentication → Providers → Google** (`GOOGLE_AUTH_ENABLED=true` in the private production `1.0.0+3` client build config).
 
-## 3. Authorized SMTP Configuration
+## 3. Authorized SMTP Configuration (Resend)
 
-In **Supabase Dashboard → Authentication → SMTP Settings**:
-- Enable **Custom SMTP** using an authorized transactional provider (e.g., Postmark, Resend, AWS SES, or verified corporate SMTP).
-- Configure SPF, DKIM, and DMARC records on the verified sender domain (e.g., `no-reply@<dawam-domain>`).
+Configured and verified on Dawam Supabase project `kchpjxxrixxsbiaueojt`:
+- **Provider**: Resend Custom SMTP (`smtp.resend.com:465`, sender `"Dawam" <noreply@dawam.minaromany.online>`), using a domain-scoped `Sending access` API key restricted to `dawam.minaromany.online`.
+- **Verified domain**: `dawam.minaromany.online` (`Verified` in Resend; DKIM/SPF records preserved alongside the separate Cloudflare Pages `CNAME dawam -> dawam-site.pages.dev`).
 - Keep rate limits conservative and never use bulk mail or the owner's personal mailbox for automated load testing.
 
 ## 4. Localized Email Templates (Arabic + English)
