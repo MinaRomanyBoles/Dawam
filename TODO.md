@@ -37,6 +37,6 @@
 ## Phase 5 & Release Candidate Readiness
 
 - [x] **P5.1** تحصين `AndroidManifest.xml` (`allowBackup=false`, `usesCleartextTraffic=false` للإصدار) وإزالة التوقيع التجريبي من `release` في `build.gradle.kts`.
-- [x] **P5.2** إضافة GitHub Actions CI (`.github/workflows/ci.yml`) وقالب النسخ الاحتياطي المجدول (`.github/workflows/scheduled-backup.yml`) وسكربتات النسخ والاستعادة (`scripts/`).
+- [x] **P5.2** إعداد GitHub Actions CI (`.github/workflows/ci.yml`) لفحص Flutter وEdge Functions وترحيلات قاعدة البيانات واختبارات pgTAP.
 - [x] **P5.3** استكمال أدلة التشغيل والترحيل والرجوع والخصوصية وأدلة المدير والموظف بالعربية والإنجليزية (`docs/operations/`, `docs/guides/`).
-- [ ] **P5.4** إغلاق العوائق الخارجية: تفويض USB للهاتف الفعلي وتشغيل اختبارات الجهاز (`T01`, `T09`, `T12`, `T13`, `T14`, `T26`)، وGoogle/SMTP السحابي (`T03`)، ومخزن النسخ الاحتياطي الخاص (`T35`)، والمراجعة المستقلة (`T36`)، ثم دمج PR #1 وترقية السحابة وتوقيع `app-release.apk` وإصدار GitHub Release (تم إلغاء الحسابات التجريبية الأربعة نهائيًا بقرار المالك وليست عائقًا للإصدار).
+- [ ] **P5.4** استكمال أدلة اختبارات الهاتف (`T01`، `T09`، `T12`، `T13`، `T14`، `T26`)، وGoogle وSMTP (`T03`)، وخصوصية سجلات الأعطال (`T35`)، ومراجعة طلب الدمج (`T36`). بعد القبول تُدمج التعديلات وتُرقّى السحابة ويُختبر ملف `app-release.apk` الموقّع قبل نشره على GitHub Releases.

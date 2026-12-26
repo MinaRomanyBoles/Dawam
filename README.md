@@ -2,7 +2,7 @@
 
 **حالة المشروع في 26 ديسمبر 2026** · تطبيق Android للحضور والانصراف بـFlutter وSupabase وفق نظام التصميم **Aurora Glass** بالعربية (RTL) والإنجليزية (LTR)، مع عزل كامل للشركات عبر RLS و26 حزمة pgTAP (458 اختبارًا) و142 اختبار وحدة/واجهة وGitHub Actions CI.
 
-**[المهام المتبقية](TODO.md)** · **[نتائج التحقق الفعلية](docs/local/verification.md)** · **[أدلة التشغيل والترحيل والنسخ الاحتياطي](docs/operations/deployment-and-rollback.md)** · **[أدلة الاستخدام (عربي/EN)](docs/guides/manager-guide-ar.md)**
+**[المهام المتبقية](TODO.md)** · **[نتائج التحقق الفعلية](docs/local/verification.md)** · **[دليل النشر والترحيل والرجوع](docs/operations/deployment-and-rollback.md)** · **[أدلة الاستخدام (عربي/EN)](docs/guides/manager-guide-ar.md)**
 
 ## ملخص الهوية والقرارات
 
@@ -24,7 +24,7 @@
 | 04 · السلوك | [مخططات UML](docs/04-UML/UML.md) |
 | 05 · الواجهات | [خريطة الشاشات](docs/05-Design/Screen-Map.md) · [مرجع Aurora Glass](docs/05-Design/Aurora-Glass.md) · [قياسات Stitch](docs/05-Design/stitch/README.md) |
 | 06 · التسليم | [المهام](TODO.md) · [الجاهزية](docs/06-Delivery/Readiness.md) · [خطة التنفيذ](docs/06-Delivery/Implementation-Plan.md) · [اختبارات القبول](docs/06-Delivery/Acceptance.md) |
-| التشغيل والخصوصية | [النشر والترحيل والرجوع](docs/operations/deployment-and-rollback.md) · [النسخ الاحتياطي والاستعادة](docs/operations/backup-restore-runbook.md) · [قوالب البريد وGoogle OAuth](docs/operations/auth-smtp-google.md) · [الخصوصية والصلاحيات والدعم](docs/operations/privacy-and-support.md) |
+| التشغيل والخصوصية | [النشر والترحيل والرجوع](docs/operations/deployment-and-rollback.md) · [قوالب البريد وGoogle OAuth](docs/operations/auth-smtp-google.md) · [الخصوصية والصلاحيات والدعم](docs/operations/privacy-and-support.md) |
 | أدلة المستخدم | [دليل المدير (عربي)](docs/guides/manager-guide-ar.md) · [Manager Guide (EN)](docs/guides/manager-guide-en.md) · [دليل الموظف (عربي)](docs/guides/employee-guide-ar.md) · [Employee Guide (EN)](docs/guides/employee-guide-en.md) |
 | التشغيل المحلي | [Supabase المحلي](docs/local/supabase.md) · [Google Auth](docs/local/google-auth.md) · [نتائج التحقق](docs/local/verification.md) |
 
@@ -40,4 +40,4 @@ node --test supabase/functions/punch_receipt.test.ts
 npx supabase test db
 ```
 
-> لا يتضمن المستودع أي مفاتيح خدمة أو ملفات توقيع أو نسخ احتياطية أو بيانات حقيقية. لبناء إصدار موقّع، وفّر ملف `android/key.properties` خارج Git وفق القالب [android/key.properties.example](android/key.properties.example).
+> لا يتضمن المستودع أي مفاتيح خدمة أو ملفات توقيع أو بيانات حقيقية. لبناء إصدار موقّع، وفّر ملف `android/key.properties` خارج Git وفق القالب [android/key.properties.example](android/key.properties.example).

@@ -51,7 +51,7 @@ Confirm `dawam-recover-due-work` exists once in `cron.job`, runs `SELECT private
 
 1. **APK rollback**: Keep the prior verified signed APK and SHA-256 checksum; do not overwrite Git tags or GitHub Releases. Publish a new patch version (`1.0.1+2`) if a defect is discovered.
 2. **Edge Function rollback**: Redeploy the previous git commit's `supabase/functions/prepare-punch` and `record-punch` versions; migration `031` is backward-compatible because all pre-existing response keys remain present alongside `branch_name` and `receipt`.
-3. **Database rollback**: Prefer forward compensating migrations over destructive `DROP COLUMN`. In a catastrophic failure, restore from the latest verified encrypted backup into a clean recovery instance per `docs/operations/backup-restore-runbook.md` and switch traffic only after verifying RLS, Auth login, and closure history.
+3. **Database rollback**. Stop the rollout if data integrity is at risk. Keep applied migrations intact and use a reviewed forward correction. Verify RLS, Auth, recent punches and closure history before resuming traffic.
 
 ## 7. First-Day Post-Launch Monitoring Checklist
 
@@ -60,4 +60,4 @@ Run low-impact redacted checks at **T+0 (launch)**, **T+1h**, and **T+24h**:
 - Edge Function `prepare-punch` / `record-punch` 5xx rate, latency, and `unknown_outcome` counts.
 - Duplicate punch invariant check (`SELECT count(*) FROM public.punches GROUP BY company_id, attempt_id HAVING count(*) > 1` must return 0).
 - `cron.job_run_details` for `dawam-recover-due-work` healthy executions.
-- Database storage/quota headroom and first scheduled encrypted backup completion + SHA-256 integrity verification.
+- Database storage and quota headroom. Confirm error monitoring contains only error codes and timestamps.
