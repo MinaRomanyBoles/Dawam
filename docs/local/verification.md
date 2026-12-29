@@ -1,7 +1,7 @@
 # نتائج التحقق الفعلية · الإصدار الإنتاجي `1.0.0+3` وإطلاق الموقع وOAuth
 
-التاريخ: 26 ديسمبر 2026 · الالتزام الإنتاجي لتطبيق Android على `main`: `fcb413e515e3ff9dd23eb4cee7c071c93a510dfb` (`1.0.0+3`) · فرع توثيق وموقع الإطلاق: `feat/dawam-website-oauth-docs-launch`.
-لم يُعد ضبط قاعدة البيانات المحلية العاملة، ولم تُمسّ قواعد أو خدمات مشروعَي Uniform أو الموقع الشخصي القائم (`minaromany.online`).
+التاريخ: 29 ديسمبر 2026 · الالتزام الإنتاجي لتطبيق Android على `main`: `fcb413e515e3ff9dd23eb4cee7c071c93a510dfb` (`1.0.0+3`) · فرع متابعة مراجعة ما بعد PR #2: `fix/pr2-post-merge-followup`.
+لم يُعد ضبط قاعدة البيانات المحلية العاملة، ولم تُمسّ قواعد أو خدمات مشروعَي Uniform أو الموقع الشخصي القائم (`minaromany.online`). مسودة GitHub Release `v1.0.0` ما زالت Draft وغير منشورة.
 
 > **فصل خطوط الأساس التاريخية عن الحالة الحالية**: شملت الجولات السابقة مرشّحَي ما قبل القطع (`1.0.0+1` و`1.0.0+2` على PR #1). تم دمج PR #1 في `main` (`fcb413e`)، وتنفيذ القطع الإنتاجي على Dawam Cloud (`kchpjxxrixxsbiaueojt`) بالترحيلات `001`–`033` ودالتَي Edge `v2`، وبناء الحزمة الإنتاجية الموقّعة `1.0.0+3`، ثم إطلاق الموقع العام وسياسة الخصوصية على `https://dawam.minaromany.online/` ونقل Google OAuth (`dawam-518916`) إلى وضع الإنتاج مع توثيق ونشر Branding.
 
@@ -10,23 +10,24 @@
 | الخدمة | الحالة الفعلية المتحقّقة |
 |---|---|
 | حزمة الإنتاج الموقّعة (`1.0.0+3`) | `com.dawam.dawam` (`versionCode=3`, `minSdk=24`, `targetSdk=36`) من الالتزام `fcb413e` · SHA-256: `27cf35e31d2183ef0cf06d4658a4c67de5c99ed06a15bd592d794accf9bfa580` · شهادة التوقيع (`CN=Dawam Release, O=Dawam, C=EG`): `7c42f3202da0587c491307c498249fd4f4d9f478a91ad5eaeb4f29ed944bb893` |
-| الموقع العام وسياسة الخصوصية (`Cloudflare Pages: dawam-site`) | `https://dawam.minaromany.online/` (`HTTP 200`, ثنائي اللغة AR افتراضي RTL / EN LTR) · `https://dawam.minaromany.online/privacy` (`HTTP 200` مباشر دون إعادة توجيه) · `minaromany.online` و`www.minaromany.online` لم يتأثرا (`HTTP 200`) |
+| الموقع العام وسياسة الخصوصية (`Cloudflare Pages: dawam-site`) | `https://dawam.minaromany.online/` و`/privacy` (`HTTP 200`، ثنائي اللغة). بعد دمج هذه المتابعة يُعاد نشر `site/` ليظهر وضع الاختبار الخاص بدل ادّعاء تنزيل عام. `minaromany.online` و`www` لم يُمسّا في هذه الجولة |
 | Google Auth Platform (`dawam-518916`) | **Audience**: `In production` (`User type: External`) · **Branding**: `Verified and published` (`Your branding has been verified and is being shown to users`، بعد توثيق ملكية `https://dawam.minaromany.online/` في Search Console عبر ملف HTML) · **Data Access**: `Verification is not required` (0 نطاقات حساسة أو مقيدة؛ `openid`, `email`, `profile` فقط) |
 | Resend Custom SMTP (`dawam.minaromany.online`) | النطاق **`Verified`** (DKIM/SPF) · المرسِل `noreply@dawam.minaromany.online` عبر `smtp.resend.com:465` · جميع سجلات DNS الأصلية محفوظة |
 | Dawam Cloud Supabase (`kchpjxxrixxsbiaueojt`) | PG 17.12 · الترحيلات `001`–`033` كاملة · `prepare-punch` و`record-punch` (`v2`, `ACTIVE`, `verify_jwt: false`) · **26/26** جدول عام بـ RLS (`0` بدون RLS) · **`0`** دوال RPC عامة متاحة لـ `anon` · **`0`** حركات مكررة · الحجم `75 MB` (`15.04%` من 500 MB) · `pg_cron` (`dawam-recover-due-work`, `* * * * *`) آخر 5 تشغيلات `succeeded` · ملاحظة خطة مجانية: `auth_leaked_password_protection` معطّلة على خطة Supabase المجانية |
 
-## 2. نتائج الفحوص الآلية (أُعيد تشغيلها في 2026-12-26)
+## 2. نتائج الفحوص الآلية (أُعيد تشغيل المتاح منها في 2026-12-29)
 
 | الفحص | النتيجة الفعلية |
 |---|---|
-| `dart format --output=none --set-exit-if-changed lib test integration_test` | **PASS** (0 فروق · 160 ملفًا) |
-| `flutter analyze` | **PASS** (`No issues found`) |
-| `flutter test` | **PASS · 162/162** |
-| `node --test supabase/functions/punch_receipt.test.ts` | **PASS · 8/8** |
-| `npx supabase test db` (pgTAP) | **PASS · 28 ملفًا · 504/504** |
-| `bash scripts/verify_migrations_upgrade.sh` | **PASS · 4 قواعد معزولة** (`CLEAN_REPLAY_OK migrations=33`, `UPGRADE_FROM_030_OK`, `UPGRADE_FROM_031_OK`, `UPGRADE_FROM_032_OK`) |
-| فحص الموقع الثابت والروابط المحلية (`site/`) | **PASS** (8 ملفات أساسية + 11 لقطة حقيقية + الأيقونة، 0 روابط معطوبة، 0 نصوص مؤقتة) |
-| اختبار Google OAuth الحي على الحزمة الموقّعة `1.0.0+3` (`dawam_api36` ضد Dawam Cloud) | **PASS** لإطلاق Chrome PKCE وعرض الهوية الموثّقة (`to continue to Dawam` + رابط `Privacy Policy` دون خطأ Testing) والرجوع النظيف عند الإلغاء |
+| `dart format --output=none --set-exit-if-changed lib test integration_test` | **PASS** (0 فروق · 160 ملفًا) في 2026-12-29 |
+| `flutter analyze` | **PASS** (`No issues found`) في 2026-12-29 |
+| `flutter test` | **PASS · 162/162** في 2026-12-29 |
+| `node --test supabase/functions/punch_receipt.test.ts` | **PASS · 8/8** في 2026-12-29 |
+| `npx supabase test db` (pgTAP) | آخر نجاح موثّق: **28 ملفًا · 504/504** في 2026-12-26. إعادة التشغيل في 2026-12-29 تعذّرت لأن Docker غير متاح على PATH وDocker daemon غير شغّال |
+| `bash scripts/verify_migrations_upgrade.sh` | آخر نجاح موثّق: **4 قواعد معزولة** في 2026-12-26. لم يُعَد التشغيل في 2026-12-29 لنفس قيد Docker |
+| فحص الموقع المحلي (`site/` على `http://127.0.0.1:4173`) | **PASS** في 2026-12-29: النص العربي/الإنجليزي يوضح الاختبار الخاص وعدم وجود تنزيل عام، وأزرار المعرض قابلة للتركيز، وEnter/Space يفتحان المعاينة، وEsc يغلقها ويعيد التركيز، وزر الإغلاق ظاهر |
+| اختبار Google OAuth الحي على الحزمة الموقّعة `1.0.0+3` (`dawam_api36` ضد Dawam Cloud) | الدليل السابق في 2026-12-26 يبقى قائمًا لإطلاق Chrome PKCE والإلغاء. لم يُعَد في 2026-12-29 لعدم وجود محاكي/هاتف متصل |
+| صحة Dawam Cloud (`kchpjxxrixxsbiaueojt`) | 2026-12-29 17:09–17:11 UTC: `26/26` جداول عامة بـ RLS، `0` دوال `anon`، `0` مجموعات حركات مكررة، الحجم `77 MB`، `prepare-punch` و`record-punch` `v2 ACTIVE`، و`dawam-recover-due-work` نشط وآخر 5 تشغيلات `succeeded`. هذا فحص صحة لاحق لنافذتَي T+1h وT+24h بعد إطلاق 2026-12-26، وليس سجل استخدام موظفين حي |
 
 ## 3. مصالحة مصفوفة القبول الكاملة (36 حالة: `T01`–`T36`)
 
@@ -59,7 +60,7 @@
 | **T23** | **PASS** | تطابق الأمثلة الستة في مرجع الوقت مع دمج التداخل وعدم تعويض النقص بالإضافي | `fcb413e` / `1.0.0+3` | 2026-12-26 | Supabase محلي | pgTAP (`time_rules_test.sql`، `acceptance_t12_t16_t23_t28_t31_test.sql`) | لا توجد |
 | **T24** | **PASS** | الحضور والخروج قبل الوردية ثم عودة متأخرة يطلب قرارًا يمنع الإغلاق؛ العودة بعد الدوام تبقي الانصراف المبكر | `fcb413e` / `1.0.0+3` | 2026-12-26 | Supabase محلي | pgTAP (`acceptance_t24_test.sql`) | لا توجد |
 | **T25** | **PASS** | الإعفاء الكامل والمأمورية بلا حركة وحسم تعارض المأمورية مع يوم الراحة قبل الحفظ | `fcb413e` / `1.0.0+3` | 2026-12-26 | Supabase محلي | pgTAP (`acceptance_remaining_test.sql`) | لا توجد |
-| **T26** | **PARTIAL** | التصحيح المتزامن لنفس الإصدار يقبل مرة واحدة ويحفظ الأصل والسبب والمنفّذ ويرفض النسخة المتقادمة بعميلين مستقلين على `phone-a` و`dawam_api36` | `fcb413e` / `1.0.0+3` | 2026-12-26 | `phone-a` + `dawam_api36` + محلي | `physical_device_acceptance_test.dart` + pgTAP `pr1_recheck_ops_test.sql` | شرط «جهازَين فعليَين (هاتفين)» حرفيًا غير مستوفى لتوفر هاتف فعلي واحد فقط |
+| **T26** | **PARTIAL** | التصحيح المتزامن لنفس الإصدار يقبل مرة واحدة ويحفظ الأصل والسبب والمنفّذ ويرفض النسخة المتقادمة بعميلين مستقلين على `phone-a` و`dawam_api36` | `fcb413e` / `1.0.0+3` | 2026-12-26 | `phone-a` + `dawam_api36` + محلي | الدليل السابق لعميلين على الهاتف والمحاكي + pgTAP `pr1_recheck_ops_test.sql`. اختبار `T26` أصبح حالة مستقلة ويتخطى بوضوح إذا كان `DAWAM_ACC_REVIEW_ID` فارغًا بدل النجاح الصامت | شرط الجهازين المنفصلين ما زال يعتمد على توفر الهاتف الفعلي مع المحاكي في الجلسة الحالية؛ عميلان داخل عملية واحدة لا يكفيان |
 | **T27** | **PASS** | حضور خارج الوردية فقط (غياب ونقص + إضافي) والجدول المفقود (مراجعة بلا افتراض غياب) | `fcb413e` / `1.0.0+3` | 2026-12-26 | Supabase محلي | pgTAP (`pr1_premerge_missing_schedule_test.sql`، `time_rules_test.sql`) | لا توجد |
 | **T28** | **PASS** | لا حساب عند فتح التقرير؛ بقاء آخر نسخة وتاريخها مع تنبيه قِدمها عند التعديل أو فشل التحديث | `fcb413e` / `1.0.0+3` | 2026-12-26 | محلي + `flutter test` | pgTAP (`acceptance_t12_t16_t23_t28_t31_test.sql`) + `flutter test` | لا توجد |
 | **T29** | **PASS** | إغلاق الفرع السليم فقط وحظر الفرع الذي به خروج ناقص أو قرار تأخير معلق مع موانع موطّنة | `fcb413e` / `1.0.0+3` | 2026-12-26 | محلي + `flutter test` | pgTAP (`acceptance_t29_t30_test.sql`، `branch_close_test.sql`) + `flutter test` | لا توجد |
@@ -69,4 +70,4 @@
 | **T33** | **PASS** | حفظ لغة الجهاز/التغيير اليدوي بعد إعادة التشغيل واتجاه RTL/LTR وتكبير 200% دون اقتطاع | `fcb413e` / `1.0.0+3` | 2026-12-26 | `dawam_api36` + `flutter test` | `flutter test` + فحص 11 لقطة حقيقية باللغتين العربية والإنجليزية | لا توجد |
 | **T34** | **PASS** | حمل 100 موظف أقل بكثير من 2000ms (محلي `100/100` `p95=48ms`، سحابي معزول `100/100` `p95=432ms`، دفعة `20/20`) ورفض 429 دون تجاوز أو ترقية تلقائية | `fcb413e` / `1.0.0+3` | 2026-12-26 | معزول + Dawam Cloud | `quota_bloc_test.dart` + قياسات T34 المعتمدة + Cloud DB `75 MB` (`15.04%`) | لا توجد |
 | **T35** | **PASS** | سجلات الأعطال وEdge تصدر رموز أخطاء وتوقيتات فقط بلا بيانات شخصية أو PIN أو إحداثيات (`Q47`) | `fcb413e` / `1.0.0+3` | 2026-12-26 | محلي + Edge + `flutter test` | `monitoring_privacy_t35_test.dart` + `punch_receipt.test.ts` + صفر `print`/`debugPrint` في `lib/` | لا توجد |
-| **T36** | **PARTIAL** | فرع ميزة ووثائق محدثة واختبارات خضراء ومراجعة فنية مستقلة لـ PR #1 (`PASS` قبل دمج `fcb413e`) | `feat/dawam-website-oauth-docs-launch` | 2026-12-26 | GitHub PR #1 + PR #2 | PR #1 مدموج + CI أخضر (`Run #51982174496`)؛ PR #2 بانتظار مراجعة مستقلة (دون موافقة ذاتية) | اعتماد المراجعة المستقلة على PR #2 (توثيق/موقع) |
+| **T36** | **PARTIAL** | فرع ميزة ووثائق محدثة واختبارات خضراء ومراجعة Pull Request وفق `Q48` | `fix/pr2-post-merge-followup` | 2026-12-29 | GitHub PR #1 + PR #2 + المتابعة الحالية | `GET /pulls/1/reviews` و`GET /pulls/2/reviews` أعادا قائمتين فارغتين في 2026-12-29. مراجعة ما بعد الدمج المرفقة ليست موافقة GitHub ولا تُؤرَّخ بأثر رجعي | لا توجد مراجعة GitHub رسمية مستقلة مسجّلة؛ لا تُحتسب الموافقة الذاتية ولا ملاحظات ما بعد الدمج كاجتياز `T36` |

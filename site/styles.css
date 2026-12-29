@@ -393,12 +393,32 @@ section {
   box-shadow: var(--shadow);
 }
 
+.shot-open {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: zoom-in;
+  border-radius: 16px;
+}
+
+.shot-open:focus-visible,
+.lightbox-close:focus-visible,
+.lang-toggle:focus-visible,
+.btn:focus-visible,
+a:focus-visible,
+summary:focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: 3px;
+}
+
 .shot-card img {
   width: 100%;
   height: auto;
   border-radius: 16px;
   border: 1px solid rgba(220, 224, 243, 0.7);
-  cursor: zoom-in;
+  display: block;
 }
 
 .shot-card figcaption {
@@ -525,6 +545,22 @@ code {
   unicode-bidi: isolate;
 }
 
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+body.lightbox-open {
+  overflow: hidden;
+}
+
 /* Lightbox */
 .lightbox {
   position: fixed;
@@ -540,6 +576,22 @@ code {
 
 .lightbox.open {
   display: flex;
+}
+
+.lightbox-close {
+  position: absolute;
+  top: 16px;
+  inset-inline-end: 16px;
+  min-width: 44px;
+  min-height: 44px;
+  border: 0;
+  border-radius: 999px;
+  background: #ffffff;
+  color: var(--heading);
+  font-size: 1.4rem;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
 }
 
 .lightbox img {

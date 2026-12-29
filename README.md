@@ -21,7 +21,7 @@
   <a href="README.en.md"><strong>English README</strong></a> ·
   <a href="https://dawam.minaromany.online/">الموقع العام</a> ·
   <a href="https://dawam.minaromany.online/privacy">سياسة الخصوصية</a> ·
-  <a href="https://github.com/MinaRomanyBoles/Dawam/releases">إصدارات GitHub</a> ·
+  <a href="https://github.com/MinaRomanyBoles/Dawam/releases">إصدارات GitHub (مسودة خاصة حتى النشر)</a> ·
   <a href="docs/guides/manager-guide-ar.md">دليل المدير</a> ·
   <a href="docs/guides/employee-guide-ar.md">دليل الموظف</a>
 </p>
@@ -132,6 +132,19 @@ site/                      # الموقع العام الثابت وسياسة �
 ```
 
 ---
+
+## استنساخ الفريق ومتابعة التطوير
+
+يمكن لأي عضو في الفريق استنساخ الفرع `main` والبدء مباشرة:
+
+```powershell
+git clone --branch main https://github.com/MinaRomanyBoles/Dawam.git
+cd Dawam
+```
+
+بعد الاستنساخ اتبع قسم التشغيل المحلي أدناه. انسخ `.env.example` إلى ملف `.env` غير متتبَّع واملأه بقيم العميل العامة المحلية فقط. لا تضع مفاتيح الخدمة أو مواد التوقيع أو ملفات البيئة الحقيقية في Git.
+
+حزمة الإنتاج الموقّعة `1.0.0+3` موجودة حاليًا كمسودة إصدار خاصة وليست تنزيلًا عامًا. لا تعتمد صفحة الإصدارات كرابط تحميل عام قبل نشر المسودة.
 
 ## التشغيل المحلي والاختبار والبناء
 
