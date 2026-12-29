@@ -21,7 +21,7 @@
   <a href="README.md"><strong>النسخة العربية (README.md)</strong></a> ·
   <a href="https://dawam.minaromany.online/?lang=en">Website</a> ·
   <a href="https://dawam.minaromany.online/privacy?lang=en">Privacy Policy</a> ·
-  <a href="https://github.com/MinaRomanyBoles/Dawam/releases">GitHub Releases</a> ·
+  <a href="https://github.com/MinaRomanyBoles/Dawam/releases">GitHub Releases (private draft until published)</a> ·
   <a href="docs/guides/manager-guide-en.md">Manager Guide</a> ·
   <a href="docs/guides/employee-guide-en.md">Employee Guide</a>
 </p>
@@ -132,6 +132,19 @@ site/                      # Static bilingual website & privacy policy (Cloudfla
 ```
 
 ---
+
+## Team Clone and Continue Development
+
+Any teammate can clone `main` and start immediately:
+
+```powershell
+git clone --branch main https://github.com/MinaRomanyBoles/Dawam.git
+cd Dawam
+```
+
+Then follow the local setup section below. Copy `.env.example` to an untracked `.env` and fill it with public local client values only. Never commit service-role keys, signing material, or real environment files.
+
+The signed production package `1.0.0+3` currently exists as a private draft release and is not a public download. Do not treat the Releases page as a public install link until the draft is published.
 
 ## Local Development, Testing & Release Builds
 

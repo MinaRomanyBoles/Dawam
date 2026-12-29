@@ -23,7 +23,11 @@
 ## 3. Data Retention & Governance
 
 - Attendance punches, manual correction revisions (`punch_revisions`), audit events (`audit_events`), and monthly branch closures (`closures`) are retained as permanent company business records while the company remains active.
-- **Current retention disclosure (accurate as of 2026-12-26)**: Raw `location_evidence` rows and rejected `punch_attempts` rows are protected by RLS and inaccessible to `anon` or general queries, **but no automatic scheduled expiry/deletion job is currently implemented**. Company owners should adopt a formal retention policy before onboarding live employees; manual deletion or manager account removal can be requested via the official support channel below.
+- **Current retention disclosure (accurate as of 2026-12-29)**: Raw `location_evidence` rows and rejected `punch_attempts` rows are protected by RLS and inaccessible to `anon` or general queries, **but no automatic scheduled expiry/deletion job is currently implemented**. No retention period has been chosen or applied. Company owners must adopt a formal retention policy before onboarding live employees; manual deletion or manager account removal can be requested via the official support channel below.
+- **Owner decision options (not applied; no data is deleted by this note)**:
+  1. Keep raw location evidence and rejected attempts until the company account is deleted.
+  2. After owner approval, schedule expiry after a fixed period such as 30, 90, or 365 days.
+  3. After owner approval, keep rejected attempts longer than raw GPS evidence, with two separately approved periods.
 - Public bilingual privacy policy: [https://dawam.minaromany.online/privacy](https://dawam.minaromany.online/privacy).
 
 ## 4. Support & Incident Response

@@ -1,6 +1,10 @@
 (function () {
   var STORAGE_KEY = "dawam_site_lang";
 
+  function currentLang() {
+    return document.documentElement.getAttribute("data-lang") || "ar";
+  }
+
   function resolveInitialLang() {
     try {
       var params = new URLSearchParams(window.location.search);
@@ -28,9 +32,39 @@
         lang === "ar" ? "Switch language to English" : "التبديل إلى العربية"
       );
     }
+    refreshGalleryLabels(lang);
     try {
       window.localStorage.setItem(STORAGE_KEY, lang);
     } catch (_) {}
+  }
+
+  function refreshGalleryLabels(lang) {
+    document.querySelectorAll("[data-shot-open]").forEach(function (btn) {
+      var label =
+        lang === "en"
+          ? btn.getAttribute("data-label-en")
+          : btn.getAttribute("data-label-ar");
+      if (label) btn.setAttribute("aria-label", label);
+    });
+    var closeBtn = document.getElementById("lightbox-close");
+    if (closeBtn) {
+      closeBtn.setAttribute(
+        "aria-label",
+        lang === "en" ? "Close screenshot preview" : "إغلاق معاينة اللقطة"
+      );
+    }
+    var title = document.getElementById("lightbox-title");
+    if (title) {
+      title.textContent =
+        lang === "en" ? "Screenshot preview" : "معاينة لقطة الشاشة";
+    }
+    var lightbox = document.getElementById("lightbox");
+    if (lightbox) {
+      lightbox.setAttribute(
+        "aria-label",
+        lang === "en" ? "Screenshot preview" : "معاينة لقطة الشاشة"
+      );
+    }
   }
 
   document.addEventListener("DOMContentLoaded", function () {
@@ -39,26 +73,80 @@
     var toggle = document.getElementById("lang-toggle");
     if (toggle) {
       toggle.addEventListener("click", function () {
-        var current = document.documentElement.getAttribute("data-lang") || "ar";
+        var current = currentLang();
         applyLang(current === "ar" ? "en" : "ar");
       });
     }
 
     var lightbox = document.getElementById("lightbox");
     var lightboxImg = document.getElementById("lightbox-img");
-    if (lightbox && lightboxImg) {
-      document.querySelectorAll(".shot-card img").forEach(function (img) {
-        img.addEventListener("click", function () {
-          lightboxImg.src = img.src;
-          lightboxImg.alt = img.alt;
-          lightbox.classList.add("open");
+    var closeBtn = document.getElementById("lightbox-close");
+    var lastFocus = null;
+
+    function isOpen() {
+      return lightbox && lightbox.classList.contains("open");
+    }
+
+    function openLightbox(trigger) {
+      if (!lightbox || !lightboxImg || !trigger) return;
+      var img = trigger.querySelector("img");
+      if (!img) return;
+      lastFocus = trigger;
+      lightboxImg.src = img.currentSrc || img.src;
+      lightboxImg.alt = img.alt || "";
+      lightbox.hidden = false;
+      lightbox.classList.add("open");
+      document.body.classList.add("lightbox-open");
+      if (closeBtn) closeBtn.focus();
+    }
+
+    function closeLightbox() {
+      if (!lightbox || !isOpen()) return;
+      lightbox.classList.remove("open");
+      lightbox.hidden = true;
+      document.body.classList.remove("lightbox-open");
+      if (lightboxImg) {
+        lightboxImg.removeAttribute("src");
+        lightboxImg.alt = "";
+      }
+      if (lastFocus && typeof lastFocus.focus === "function") {
+        lastFocus.focus();
+      }
+    }
+
+    if (lightbox && lightboxImg && closeBtn) {
+      document.querySelectorAll("[data-shot-open]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          openLightbox(btn);
+        });
+        btn.addEventListener("keydown", function (e) {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            openLightbox(btn);
+          }
         });
       });
-      lightbox.addEventListener("click", function () {
-        lightbox.classList.remove("open");
+
+      closeBtn.addEventListener("click", function (e) {
+        e.stopPropagation();
+        closeLightbox();
       });
+
+      lightbox.addEventListener("click", function (e) {
+        if (e.target === lightbox) closeLightbox();
+      });
+
       document.addEventListener("keydown", function (e) {
-        if (e.key === "Escape") lightbox.classList.remove("open");
+        if (!isOpen()) return;
+        if (e.key === "Escape") {
+          e.preventDefault();
+          closeLightbox();
+          return;
+        }
+        if (e.key === "Tab") {
+          e.preventDefault();
+          closeBtn.focus();
+        }
       });
     }
   });

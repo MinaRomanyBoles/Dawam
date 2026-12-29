@@ -72,9 +72,9 @@
             </span>
           </p>
           <div class="cta-row">
-            <a class="btn btn-primary" href="https://github.com/MinaRomanyBoles/Dawam/releases" target="_blank" rel="noopener noreferrer">
-              <span class="lang-ar">إصدارات أندرويد على GitHub</span>
-              <span class="lang-en">Android Releases on GitHub</span>
+            <a class="btn btn-primary" href="#support">
+              <span class="lang-ar">حالة الإصدار الخاص</span>
+              <span class="lang-en">Private testing status</span>
             </a>
             <a class="btn btn-secondary" href="/privacy">
               <span class="lang-ar">سياسة الخصوصية</span>
@@ -212,14 +212,16 @@
             <span class="lang-en">Authentic screenshots from the running Android app</span>
           </h2>
           <p>
-            <span class="lang-ar">جميع الصور التالية مأخوذة مباشرةً من تطبيق دوام على أندرويد باستخدام بيانات تجريبية اصطناعية (اضغط على أي لقطة للتكبير).</span>
-            <span class="lang-en">Captured directly from the live Flutter Android app using synthetic demo data—no mockups or private records (click any screen to zoom).</span>
+            <span class="lang-ar">جميع الصور التالية مأخوذة مباشرةً من تطبيق دوام على أندرويد باستخدام بيانات تجريبية اصطناعية. استخدم زر التكبير أو لوحة المفاتيح (Tab ثم Enter أو Space) لعرض اللقطة، وEsc للإغلاق.</span>
+            <span class="lang-en">Captured directly from the live Flutter Android app using synthetic demo data—no mockups or private records. Use the zoom button or keyboard (Tab, then Enter or Space) to open a screenshot, and Escape to close.</span>
           </p>
         </div>
 
         <div class="gallery-grid">
           <figure class="shot-card">
-            <img src="/assets/screenshots/01-welcome-ar.png" alt="Dawam Arabic welcome screen" loading="lazy" />
+            <button type="button" class="shot-open" data-shot-open data-label-ar="تكبير لقطة شاشة الترحيب بالعربية" data-label-en="Enlarge Arabic welcome screenshot" aria-label="تكبير لقطة شاشة الترحيب بالعربية">
+              <img src="/assets/screenshots/01-welcome-ar.png" alt="Dawam Arabic welcome screen" loading="lazy" />
+            </button>
             <figcaption>
               <strong class="lang-ar">شاشة الترحيب (عربي RTL)</strong>
               <strong class="lang-en">Welcome Screen (Arabic RTL)</strong>
@@ -229,7 +231,9 @@
           </figure>
 
           <figure class="shot-card">
-            <img src="/assets/screenshots/02-manager-sign-in-en.png" alt="Dawam manager sign-in screen in English with Google sign-in button" loading="lazy" />
+            <button type="button" class="shot-open" data-shot-open data-label-ar="تكبير لقطة دخول المدير بالإنجليزية" data-label-en="Enlarge English manager sign-in screenshot" aria-label="تكبير لقطة دخول المدير بالإنجليزية">
+              <img src="/assets/screenshots/02-manager-sign-in-en.png" alt="Dawam manager sign-in screen in English with Google sign-in button" loading="lazy" />
+            </button>
             <figcaption>
               <strong class="lang-ar">دخول المدير (English LTR)</strong>
               <strong class="lang-en">Manager Sign-In (English LTR)</strong>
@@ -239,7 +243,9 @@
           </figure>
 
           <figure class="shot-card">
-            <img src="/assets/screenshots/03-dashboard-ar.png" alt="Dawam manager dashboard showing daily attendance counts and recent punches" loading="lazy" />
+            <button type="button" class="shot-open" data-shot-open data-label-ar="تكبير لقطة لوحة تحكم المدير" data-label-en="Enlarge manager dashboard screenshot" aria-label="تكبير لقطة لوحة تحكم المدير">
+              <img src="/assets/screenshots/03-dashboard-ar.png" alt="Dawam manager dashboard showing daily attendance counts and recent punches" loading="lazy" />
+            </button>
             <figcaption>
               <strong class="lang-ar">لوحة تحكم المدير</strong>
               <strong class="lang-en">Manager Dashboard</strong>
@@ -249,7 +255,9 @@
           </figure>
 
           <figure class="shot-card">
-            <img src="/assets/screenshots/04-branch-radius-ar.png" alt="Dawam branch settings showing configurable 75 meter GPS verification radius" loading="lazy" />
+            <button type="button" class="shot-open" data-shot-open data-label-ar="تكبير لقطة إعدادات الفرع ونطاق التحقق" data-label-en="Enlarge branch GPS radius settings screenshot" aria-label="تكبير لقطة إعدادات الفرع ونطاق التحقق">
+              <img src="/assets/screenshots/04-branch-radius-ar.png" alt="Dawam branch settings showing configurable 75 meter GPS verification radius" loading="lazy" />
+            </button>
             <figcaption>
               <strong class="lang-ar">إعدادات الفرع ونطاق التحقق</strong>
               <strong class="lang-en">Branch &amp; GPS Radius Settings</strong>
@@ -259,7 +267,9 @@
           </figure>
 
           <figure class="shot-card">
-            <img src="/assets/screenshots/05-employees-en.png" alt="Dawam employees directory screen in English" loading="lazy" />
+            <button type="button" class="shot-open" data-shot-open data-label-ar="تكبير لقطة دليل الموظفين" data-label-en="Enlarge employee directory screenshot" aria-label="تكبير لقطة دليل الموظفين">
+              <img src="/assets/screenshots/05-employees-en.png" alt="Dawam employees directory screen in English" loading="lazy" />
+            </button>
             <figcaption>
               <strong class="lang-ar">دليل الموظفين</strong>
               <strong class="lang-en">Employee Management</strong>
@@ -269,7 +279,9 @@
           </figure>
 
           <figure class="shot-card">
-            <img src="/assets/screenshots/06-branch-session-ar.png" alt="Dawam branch session policy screen showing QR and location verification toggles" loading="lazy" />
+            <button type="button" class="shot-open" data-shot-open data-label-ar="تكبير لقطة جلسة الفرع وسياسة التحقق" data-label-en="Enlarge branch session policy screenshot" aria-label="تكبير لقطة جلسة الفرع وسياسة التحقق">
+              <img src="/assets/screenshots/06-branch-session-ar.png" alt="Dawam branch session policy screen showing QR and location verification toggles" loading="lazy" />
+            </button>
             <figcaption>
               <strong class="lang-ar">جلسة الفرع وسياسة التحقق</strong>
               <strong class="lang-en">Branch Session Controls</strong>
@@ -279,7 +291,9 @@
           </figure>
 
           <figure class="shot-card">
-            <img src="/assets/screenshots/07-employee-punch-ar.png" alt="Dawam employee check-in and check-out form" loading="lazy" />
+            <button type="button" class="shot-open" data-shot-open data-label-ar="تكبير لقطة تسجيل حركة الموظف" data-label-en="Enlarge employee check-in screenshot" aria-label="تكبير لقطة تسجيل حركة الموظف">
+              <img src="/assets/screenshots/07-employee-punch-ar.png" alt="Dawam employee check-in and check-out form" loading="lazy" />
+            </button>
             <figcaption>
               <strong class="lang-ar">تسجيل حركة الموظف</strong>
               <strong class="lang-en">Employee Check-In / Out</strong>
@@ -289,7 +303,9 @@
           </figure>
 
           <figure class="shot-card">
-            <img src="/assets/screenshots/08-punch-receipt-ar.png" alt="Dawam verified punch receipt showing Cairo time and historical branch name" loading="lazy" />
+            <button type="button" class="shot-open" data-shot-open data-label-ar="تكبير لقطة إيصال الحركة الموثّق" data-label-en="Enlarge verified punch receipt screenshot" aria-label="تكبير لقطة إيصال الحركة الموثّق">
+              <img src="/assets/screenshots/08-punch-receipt-ar.png" alt="Dawam verified punch receipt showing Cairo time and historical branch name" loading="lazy" />
+            </button>
             <figcaption>
               <strong class="lang-ar">إيصال الحركة الموثّق</strong>
               <strong class="lang-en">Verified Attendance Receipt</strong>
@@ -299,7 +315,9 @@
           </figure>
 
           <figure class="shot-card">
-            <img src="/assets/screenshots/09-outside-range-en.png" alt="Dawam outside branch range feedback showing current distance and 25 meter allowed range" loading="lazy" />
+            <button type="button" class="shot-open" data-shot-open data-label-ar="تكبير لقطة التحقق خارج النطاق" data-label-en="Enlarge outside-range feedback screenshot" aria-label="تكبير لقطة التحقق خارج النطاق">
+              <img src="/assets/screenshots/09-outside-range-en.png" alt="Dawam outside branch range feedback showing current distance and 25 meter allowed range" loading="lazy" />
+            </button>
             <figcaption>
               <strong class="lang-ar">التحقق خارج النطاق (S03)</strong>
               <strong class="lang-en">Outside-Range Feedback (S03)</strong>
@@ -309,7 +327,9 @@
           </figure>
 
           <figure class="shot-card">
-            <img src="/assets/screenshots/10-reports-ar.png" alt="Dawam attendance summary report results with CSV export button" loading="lazy" />
+            <button type="button" class="shot-open" data-shot-open data-label-ar="تكبير لقطة التقارير وتصدير CSV" data-label-en="Enlarge attendance reports screenshot" aria-label="تكبير لقطة التقارير وتصدير CSV">
+              <img src="/assets/screenshots/10-reports-ar.png" alt="Dawam attendance summary report results with CSV export button" loading="lazy" />
+            </button>
             <figcaption>
               <strong class="lang-ar">التقارير وتصدير CSV</strong>
               <strong class="lang-en">Attendance Reports &amp; CSV</strong>
@@ -319,7 +339,9 @@
           </figure>
 
           <figure class="shot-card">
-            <img src="/assets/screenshots/11-month-closure-en.png" alt="Dawam monthly branch closure screen showing open cases and blocker details" loading="lazy" />
+            <button type="button" class="shot-open" data-shot-open data-label-ar="تكبير لقطة الإغلاق الشهري للفروع" data-label-en="Enlarge monthly branch closure screenshot" aria-label="تكبير لقطة الإغلاق الشهري للفروع">
+              <img src="/assets/screenshots/11-month-closure-en.png" alt="Dawam monthly branch closure screen showing open cases and blocker details" loading="lazy" />
+            </button>
             <figcaption>
               <strong class="lang-ar">الإغلاق الشهري للفروع</strong>
               <strong class="lang-en">Monthly Branch Closure</strong>
@@ -352,12 +374,14 @@
             </h3>
             <p class="card-text">
               <span class="lang-ar">
-                يتوفر دوام حاليًا كتطبيق أندرويد (APK موقّع). تحقق دائمًا من بصمة <code>SHA-256</code>
-                المنشورة في صفحة الإصدارات الرسمية قبل التثبيت.
+                حزمة أندرويد الموقّعة <code>1.0.0+3</code> قيد الاختبار الخاص لدى مالك المشروع.
+                لا يتوفر حاليًا تنزيل عام ولا بصمة <code>SHA-256</code> منشورة للعامة، لأن إصدار GitHub ما زال مسودة.
+                لا تثبّت ملفات APK من مصادر غير رسمية. بعد النشر العام سيُطلب التحقق من البصمة قبل التثبيت.
               </span>
               <span class="lang-en">
-                Dawam is distributed as a signed Android APK. Always verify the published
-                <code>SHA-256</code> checksum on the official GitHub Releases page before installing.
+                The signed Android package <code>1.0.0+3</code> is currently in private owner testing.
+                There is no public download and no publicly published <code>SHA-256</code> checksum yet, because the GitHub Release remains a draft.
+                Do not install APK files from unofficial sources. After a public release, verify the checksum before installing.
               </span>
             </p>
             <div class="cta-row" style="margin-top:16px; margin-bottom:0;">
@@ -455,7 +479,11 @@
     </div>
   </footer>
 
-  <div id="lightbox" class="lightbox" role="dialog" aria-modal="true" aria-label="Screenshot preview">
+  <div id="lightbox" class="lightbox" role="dialog" aria-modal="true" aria-labelledby="lightbox-title" hidden>
+    <h2 id="lightbox-title" class="visually-hidden">معاينة لقطة الشاشة</h2>
+    <button id="lightbox-close" class="lightbox-close" type="button" aria-label="إغلاق معاينة اللقطة">
+      <span aria-hidden="true">&times;</span>
+    </button>
     <img id="lightbox-img" src="" alt="" />
   </div>
 
