@@ -22,7 +22,12 @@ String localizeFailure(BuildContext context, Object? error) {
       'offline' => l10n.offlineTitle,
       'invalid_auth_link' => l10n.genericAuthError,
       'backend_upgrade_required' => l10n.backendUpgradeRequired,
-      'employee_required' => l10n.requiredField,
+      'employee_required' ||
+      'employee_scope' ||
+      'employee_unassigned' => l10n.scheduleEmployeeRequired,
+      'branch_required' ||
+      'branch_scope' ||
+      'employee_branch_mismatch' => l10n.scheduleBranchRequired,
       'open_attendance' => l10n.transferBlocked,
       _ => l10n.errorTitle,
     };

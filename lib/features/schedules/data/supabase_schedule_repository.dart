@@ -121,7 +121,28 @@ class SupabaseScheduleRepository implements ScheduleRepository {
     String? employeeId,
     Map<String, Map<String, String>?>? weekPattern,
   }) async {
-    final current = await load(companyId, branchId: branchId);
+    final scopedEmployee = employeeId?.trim();
+    final scopedBranch = branchId?.trim();
+    if (employeeId != null &&
+        (scopedEmployee == null || scopedEmployee.isEmpty)) {
+      throw const AppFailure(
+        FailureKind.validation,
+        'Select at least one employee.',
+        code: 'employee_required',
+      );
+    }
+    if (branchId != null && (scopedBranch == null || scopedBranch.isEmpty)) {
+      throw const AppFailure(
+        FailureKind.validation,
+        'Select a branch.',
+        code: 'branch_required',
+      );
+    }
+    final current = await load(
+      companyId,
+      branchId: scopedBranch,
+      employeeId: scopedEmployee,
+    );
     final pattern =
         weekPattern ??
         (current.weekPattern.isEmpty
@@ -139,8 +160,8 @@ class SupabaseScheduleRepository implements ScheduleRepository {
         'p_payload': {
           'start_on': effectiveOn.toIso8601String().split('T').first,
           'week_pattern': pattern,
-          'branch_id': ?branchId,
-          'employee_id': ?employeeId,
+          'branch_id': ?scopedBranch,
+          'employee_id': ?scopedEmployee,
         },
       });
     } catch (error) {
@@ -157,6 +178,24 @@ class SupabaseScheduleRepository implements ScheduleRepository {
           FailureKind.conflict,
           'This schedule overlaps an existing version.',
           code: 'schedule_conflict',
+        );
+      }
+      if (text.contains('employee_required') ||
+          text.contains('employee_scope') ||
+          text.contains('employee_unassigned')) {
+        throw const AppFailure(
+          FailureKind.validation,
+          'Select at least one employee.',
+          code: 'employee_required',
+        );
+      }
+      if (text.contains('branch_required') ||
+          text.contains('branch_scope') ||
+          text.contains('employee_branch_mismatch')) {
+        throw const AppFailure(
+          FailureKind.validation,
+          'Select a valid branch.',
+          code: 'branch_required',
         );
       }
       rethrow;
@@ -237,12 +276,29 @@ class SupabaseScheduleRepository implements ScheduleRepository {
     required ScheduleException exception,
     required bool resolveConflict,
   }) async {
-    var employeeId = exception.employeeId;
-    if (employeeId == null || employeeId.isEmpty) {
+    var employeeId = exception.employeeId?.trim();
+    if (exception.employeeId != null &&
+        (employeeId == null || employeeId.isEmpty)) {
+      throw const AppFailure(
+        FailureKind.validation,
+        'Select at least one employee.',
+        code: 'employee_required',
+      );
+    }
+    final branchId = exception.branchId?.trim();
+    if (exception.branchId != null && (branchId == null || branchId.isEmpty)) {
+      throw const AppFailure(
+        FailureKind.validation,
+        'Select a branch.',
+        code: 'branch_required',
+      );
+    }
+    final lookupName = exception.employeeName.trim();
+    if (employeeId == null && lookupName.isNotEmpty) {
       final employees = await _rpc.select('employees', companyId: companyId);
       for (final row in employees) {
-        if (row['name']?.toString() == exception.employeeName ||
-            row['employee_code']?.toString() == exception.employeeName) {
+        if (row['name']?.toString() == lookupName ||
+            row['employee_code']?.toString() == lookupName) {
           employeeId = row['id']?.toString();
           break;
         }
@@ -253,7 +309,7 @@ class SupabaseScheduleRepository implements ScheduleRepository {
         'p_company_id': companyId,
         'p_payload': {
           'employee_id': employeeId,
-          if (exception.branchId != null) 'branch_id': exception.branchId,
+          'branch_id': ?branchId,
           'kind': exception.kind,
           'workday': exception.from.toIso8601String().split('T').first,
           'from_on': exception.from.toIso8601String().split('T').first,
@@ -280,6 +336,13 @@ class SupabaseScheduleRepository implements ScheduleRepository {
     required ScheduleException exception,
     required bool resolveConflict,
   }) async {
+    if (employeeIds.isEmpty || employeeIds.any((id) => id.trim().isEmpty)) {
+      throw const AppFailure(
+        FailureKind.validation,
+        'Select at least one employee.',
+        code: 'employee_required',
+      );
+    }
     try {
       await _rpc.rpc('save_exceptions_bulk', {
         'p_company_id': companyId,
@@ -291,6 +354,8 @@ class SupabaseScheduleRepository implements ScheduleRepository {
           'to_on': exception.to.toIso8601String().split('T').first,
           'resolve_conflict': resolveConflict,
           'reason': exception.kind,
+          if (exception.shiftOverride != null)
+            'shift_override': exception.shiftOverride,
         },
       });
     } catch (error) {

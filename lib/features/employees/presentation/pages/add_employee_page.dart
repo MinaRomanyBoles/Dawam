@@ -133,6 +133,7 @@ class _AddEmployeePageState extends State<AddEmployeePage>
               DropdownButtonFormField<String>(
                 // ignore: deprecated_member_use
                 value: selectedBranchId,
+                isExpanded: true,
                 decoration: InputDecoration(labelText: l10n.branch),
                 items: [
                   for (final branch in branches)
@@ -152,6 +153,7 @@ class _AddEmployeePageState extends State<AddEmployeePage>
               DropdownButtonFormField<String?>(
                 // ignore: deprecated_member_use
                 value: _departmentId,
+                isExpanded: true,
                 decoration: InputDecoration(labelText: l10n.department),
                 items: [
                   DropdownMenuItem<String?>(

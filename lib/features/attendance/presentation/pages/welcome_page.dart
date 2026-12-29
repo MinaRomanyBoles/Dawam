@@ -38,17 +38,19 @@ class WelcomePage extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
             ),
           ),
-          LanguageToggle(
-            label: isArabic ? l10n.switchToEnglish : l10n.switchToArabic,
-            onPressed: () {
-              context.read<PreferencesBloc>().add(
-                PreferencesLanguageSelected(
-                  isArabic
-                      ? LanguagePreference.english
-                      : LanguagePreference.arabic,
-                ),
-              );
-            },
+          Flexible(
+            child: LanguageToggle(
+              label: isArabic ? l10n.switchToEnglish : l10n.switchToArabic,
+              onPressed: () {
+                context.read<PreferencesBloc>().add(
+                  PreferencesLanguageSelected(
+                    isArabic
+                        ? LanguagePreference.english
+                        : LanguagePreference.arabic,
+                  ),
+                );
+              },
+            ),
           ),
         ],
       ),

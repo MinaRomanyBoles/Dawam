@@ -456,5 +456,15 @@
   "weekday4": "Thursday",
   "weekday5": "Friday",
   "weekday6": "Saturday",
-  "weekday7": "Sunday"
+  "weekday7": "Sunday",
+  "scheduleEmployeeRequired": "Select at least one employee before saving this schedule.",
+  "scheduleBranchRequired": "Select a valid branch before saving this schedule.",
+  "pinForEmployee": "PIN for {name} ({code})",
+  "@pinForEmployee": {
+    "placeholders": {
+      "name": {"type": "String"},
+      "code": {"type": "String"}
+    }
+  },
+  "pinSetupFailed": "Could not set a PIN for this employee. Try again."
 }

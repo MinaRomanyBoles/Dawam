@@ -21,18 +21,20 @@ class VerifyEmailPage extends StatelessWidget {
             title: l10n.verifyEmailTitle,
             onBack: () => context.go('/auth/register'),
           ),
-          body: Column(
-            children: [
-              const Icon(Icons.mark_email_unread_outlined, size: 64),
-              const SizedBox(height: 16),
-              Text(
-                l10n.checkYourEmail,
-                style: Theme.of(context).textTheme.headlineSmall,
-              ),
-              const SizedBox(height: 8),
-              Text(l10n.verifyEmailBody(email), textAlign: TextAlign.center),
-              LtrText(email),
-            ],
+          body: SingleChildScrollView(
+            child: Column(
+              children: [
+                const Icon(Icons.mark_email_unread_outlined, size: 64),
+                const SizedBox(height: 16),
+                Text(
+                  l10n.checkYourEmail,
+                  style: Theme.of(context).textTheme.headlineSmall,
+                ),
+                const SizedBox(height: 8),
+                Text(l10n.verifyEmailBody(email), textAlign: TextAlign.center),
+                LtrText(email),
+              ],
+            ),
           ),
           footer: Column(
             children: [

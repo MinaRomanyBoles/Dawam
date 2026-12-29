@@ -4,6 +4,7 @@ class EmployeeSummary {
     required this.code,
     required this.name,
     required this.branchName,
+    this.branchId,
     this.departmentName,
     this.status = 'active',
     this.todayState,
@@ -13,6 +14,7 @@ class EmployeeSummary {
   final String code;
   final String name;
   final String branchName;
+  final String? branchId;
   final String? departmentName;
   final String status;
   final String? todayState;

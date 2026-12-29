@@ -221,8 +221,10 @@ class SupabaseEmployeeRepository implements EmployeeRepository {
       }
     }
     String branchName = '';
+    String? branchId;
     String? departmentName;
     if (assignment != null) {
+      branchId = assignment['branch_id']?.toString();
       for (final branch in branches) {
         if (branch['id'].toString() == assignment['branch_id'].toString()) {
           branchName = branch['name']?.toString() ?? '';
@@ -242,6 +244,7 @@ class SupabaseEmployeeRepository implements EmployeeRepository {
       code: row['employee_code']?.toString() ?? '',
       name: row['name']?.toString() ?? '',
       branchName: branchName,
+      branchId: branchId,
       departmentName: departmentName,
       status: row['archived_at'] == null ? 'active' : 'archived',
     );

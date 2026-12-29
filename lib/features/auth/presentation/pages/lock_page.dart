@@ -38,18 +38,21 @@ class ManagerLockPage extends StatelessWidget {
             style: Theme.of(context).textTheme.titleMedium,
           ),
         ),
-        body: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(Icons.lock, size: 64, color: AuroraTokens.primary),
-            const SizedBox(height: 16),
-            Text(
-              l10n.lockTitle,
-              style: Theme.of(context).textTheme.headlineLarge,
-            ),
-            const SizedBox(height: 8),
-            Text(l10n.lockBody, textAlign: TextAlign.center),
-          ],
+        body: SingleChildScrollView(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(Icons.lock, size: 64, color: AuroraTokens.primary),
+              const SizedBox(height: 16),
+              Text(
+                l10n.lockTitle,
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.headlineLarge,
+              ),
+              const SizedBox(height: 8),
+              Text(l10n.lockBody, textAlign: TextAlign.center),
+            ],
+          ),
         ),
         footer: Column(
           children: [

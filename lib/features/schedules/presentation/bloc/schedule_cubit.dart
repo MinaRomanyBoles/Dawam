@@ -4,6 +4,7 @@ import '../../../employees/domain/employee_models.dart';
 import '../../../employees/domain/employee_repository.dart';
 import '../../../organizations/domain/org_models.dart';
 import '../../../organizations/domain/organization_repository.dart';
+import '../../../../core/network/app_failure.dart';
 import '../../domain/schedule_models.dart';
 import '../../domain/schedule_repository.dart';
 
@@ -128,13 +129,30 @@ class ScheduleCubit extends Cubit<ScheduleState> {
     String? employeeId,
     Map<String, Map<String, String>?>? weekPattern,
   }) {
+    final scopedEmployee = employeeId?.trim();
+    final scopedBranch = branchId?.trim();
+    if (employeeId != null &&
+        (scopedEmployee == null || scopedEmployee.isEmpty)) {
+      throw const AppFailure(
+        FailureKind.validation,
+        'Select at least one employee.',
+        code: 'employee_required',
+      );
+    }
+    if (branchId != null && (scopedBranch == null || scopedBranch.isEmpty)) {
+      throw const AppFailure(
+        FailureKind.validation,
+        'Select a valid branch.',
+        code: 'branch_required',
+      );
+    }
     return repository.saveSchedule(
       companyId: companyId,
       startHm: startHm,
       endHm: endHm,
       effectiveOn: effectiveOn,
-      branchId: branchId,
-      employeeId: employeeId,
+      branchId: scopedBranch,
+      employeeId: scopedEmployee,
       weekPattern: weekPattern,
     );
   }
@@ -146,9 +164,20 @@ class ScheduleCubit extends Cubit<ScheduleState> {
     required DateTime effectiveOn,
     Map<String, Map<String, String>?>? weekPattern,
   }) {
+    final ids = [
+      for (final id in employeeIds)
+        if (id.trim().isNotEmpty) id.trim(),
+    ];
+    if (ids.isEmpty) {
+      throw const AppFailure(
+        FailureKind.validation,
+        'Select at least one employee.',
+        code: 'employee_required',
+      );
+    }
     return repository.saveSchedulesBulk(
       companyId: companyId,
-      employeeIds: employeeIds,
+      employeeIds: ids,
       startHm: startHm,
       endHm: endHm,
       effectiveOn: effectiveOn,
@@ -160,9 +189,34 @@ class ScheduleCubit extends Cubit<ScheduleState> {
     required ScheduleException exception,
     required bool resolveConflict,
   }) {
+    final employeeId = exception.employeeId?.trim();
+    final branchId = exception.branchId?.trim();
+    if (exception.employeeId != null &&
+        (employeeId == null || employeeId.isEmpty)) {
+      throw const AppFailure(
+        FailureKind.validation,
+        'Select at least one employee.',
+        code: 'employee_required',
+      );
+    }
+    if (exception.branchId != null && (branchId == null || branchId.isEmpty)) {
+      throw const AppFailure(
+        FailureKind.validation,
+        'Select a valid branch.',
+        code: 'branch_required',
+      );
+    }
     return repository.saveException(
       companyId: companyId,
-      exception: exception,
+      exception: ScheduleException(
+        employeeName: exception.employeeName,
+        kind: exception.kind,
+        from: exception.from,
+        to: exception.to,
+        employeeId: employeeId,
+        branchId: branchId,
+        shiftOverride: exception.shiftOverride,
+      ),
       resolveConflict: resolveConflict,
     );
   }
@@ -172,9 +226,20 @@ class ScheduleCubit extends Cubit<ScheduleState> {
     required ScheduleException exception,
     required bool resolveConflict,
   }) {
+    final ids = [
+      for (final id in employeeIds)
+        if (id.trim().isNotEmpty) id.trim(),
+    ];
+    if (ids.isEmpty) {
+      throw const AppFailure(
+        FailureKind.validation,
+        'Select at least one employee.',
+        code: 'employee_required',
+      );
+    }
     return repository.saveExceptionsBulk(
       companyId: companyId,
-      employeeIds: employeeIds,
+      employeeIds: ids,
       exception: exception,
       resolveConflict: resolveConflict,
     );

@@ -440,5 +440,9 @@
   "weekday4": "الخميس",
   "weekday5": "الجمعة",
   "weekday6": "السبت",
-  "weekday7": "الأحد"
+  "weekday7": "الأحد",
+  "scheduleEmployeeRequired": "اختر موظفًا واحدًا على الأقل قبل حفظ هذا الجدول.",
+  "scheduleBranchRequired": "اختر فرعًا صالحًا قبل حفظ هذا الجدول.",
+  "pinForEmployee": "الرمز السري لـ {name} ({code})",
+  "pinSetupFailed": "تعذّر تعيين رمز سري لهذا الموظف. حاول مرة أخرى."
 }

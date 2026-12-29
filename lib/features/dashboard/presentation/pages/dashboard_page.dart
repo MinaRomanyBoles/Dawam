@@ -158,6 +158,7 @@ class _DashboardPageState extends State<DashboardPage> {
                 DropdownButtonFormField<String?>(
                   // ignore: deprecated_member_use
                   value: _branchId,
+                  isExpanded: true,
                   decoration: InputDecoration(labelText: l10n.branch),
                   items: [
                     DropdownMenuItem<String?>(

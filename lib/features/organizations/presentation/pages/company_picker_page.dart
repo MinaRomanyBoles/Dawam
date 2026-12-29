@@ -40,14 +40,21 @@ class _CompanyPickerPageState extends State<CompanyPickerPage> {
     return AuroraScaffold(
       header: Row(
         children: [
-          Text(l10n.appName, style: Theme.of(context).textTheme.titleMedium),
-          const Spacer(),
-          TextButton(
-            onPressed: () {
-              context.read<SessionBloc>().add(const SessionSignedOut());
-              context.go('/');
-            },
-            child: Text(l10n.signOut),
+          Expanded(
+            child: Text(
+              l10n.appName,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+          ),
+          Flexible(
+            child: TextButton(
+              onPressed: () {
+                context.read<SessionBloc>().add(const SessionSignedOut());
+                context.go('/');
+              },
+              child: Text(l10n.signOut, overflow: TextOverflow.ellipsis),
+            ),
           ),
         ],
       ),

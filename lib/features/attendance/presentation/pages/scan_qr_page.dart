@@ -90,9 +90,17 @@ class _ScanQrPageState extends State<ScanQrPage> {
             ),
           ),
           const SizedBox(height: 16),
-          Text(l10n.pointCamera, textAlign: TextAlign.center),
-          Text(l10n.codeDetected, textAlign: TextAlign.center),
-          if (_error != null) Text(_error!),
+          Flexible(
+            child: SingleChildScrollView(
+              child: Column(
+                children: [
+                  Text(l10n.pointCamera, textAlign: TextAlign.center),
+                  Text(l10n.codeDetected, textAlign: TextAlign.center),
+                  if (_error != null) Text(_error!),
+                ],
+              ),
+            ),
+          ),
         ],
       ),
     );

@@ -2,10 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../app/company_flow_coordinator.dart';
 import '../../../../core/design/aurora_widgets.dart';
 import '../../../../core/l10n/failure_l10n.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/network/app_failure.dart';
+import '../../../auth/domain/session_models.dart';
+import '../../../auth/presentation/bloc/session_bloc.dart';
 import '../../../organizations/domain/organization_repository.dart';
 import '../../domain/employee_repository.dart';
 import '../bloc/employees_cubit.dart';
@@ -32,6 +35,9 @@ class _ManageEmploymentPageState extends State<ManageEmploymentPage>
   String? _pinOnce;
   String? _error;
   bool _blocked = false;
+  bool _pinBusy = false;
+  int _pinSeq = 0;
+  bool _pinDiscarded = false;
 
   @override
   void initState() {
@@ -55,15 +61,73 @@ class _ManageEmploymentPageState extends State<ManageEmploymentPage>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _pinSeq += 1;
     _pinOnce = null;
+    _pinDiscarded = true;
     _cubit?.close();
     super.dispose();
   }
 
+  void _discardPin() {
+    _pinSeq += 1;
+    _pinOnce = null;
+    _pinBusy = false;
+    _pinDiscarded = true;
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state != AppLifecycleState.resumed && _pinOnce != null) {
-      setState(() => _pinOnce = null);
+    if (state != AppLifecycleState.resumed) {
+      _discardPin();
+    } else {
+      _pinDiscarded = false;
+    }
+  }
+
+  Future<void> _resetPin() async {
+    if (_pinBusy) {
+      return;
+    }
+    final coordinator = context.read<CompanyFlowCoordinator>();
+    final startedGen = coordinator.generation;
+    final seq = ++_pinSeq;
+    setState(() {
+      _pinOnce = null;
+      _pinBusy = true;
+      _pinDiscarded = false;
+      _error = null;
+    });
+    try {
+      final pin = await _cubit!.resetPin(widget.employeeId);
+      if (!mounted || seq != _pinSeq || _pinDiscarded) {
+        return;
+      }
+      if (coordinator.acceptIfCurrent(
+            companyId: widget.companyId,
+            startedGeneration: startedGen,
+            value: true,
+          ) ==
+          null) {
+        return;
+      }
+      setState(() => _pinOnce = pin);
+    } on AppFailure catch (failure) {
+      if (!mounted || seq != _pinSeq || _pinDiscarded) {
+        return;
+      }
+      setState(() => _error = localizeFailure(context, failure));
+    } catch (_) {
+      if (!mounted || seq != _pinSeq || _pinDiscarded) {
+        return;
+      }
+      setState(() => _error = context.l10n.pinSetupFailed);
+    } finally {
+      if (mounted && seq == _pinSeq) {
+        setState(() => _pinBusy = false);
+      }
     }
   }
 
@@ -87,6 +151,15 @@ class _ManageEmploymentPageState extends State<ManageEmploymentPage>
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final locked =
+        context.watch<SessionBloc>().state.status == AuthStatus.locked;
+    if (locked && (_pinOnce != null || _pinBusy)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          _discardPin();
+        }
+      });
+    }
     return AuroraScaffold(
       header: AuroraHeader(
         title: l10n.manageEmployment,
@@ -116,6 +189,7 @@ class _ManageEmploymentPageState extends State<ManageEmploymentPage>
               DropdownButtonFormField<String>(
                 // ignore: deprecated_member_use
                 value: selectedBranchId,
+                isExpanded: true,
                 decoration: InputDecoration(labelText: l10n.transferTarget),
                 items: [
                   for (final branch in state.branches)
@@ -161,14 +235,13 @@ class _ManageEmploymentPageState extends State<ManageEmploymentPage>
               Text(l10n.employmentActions),
               SecondaryButton(
                 label: l10n.resetPin,
-                onPressed: () async {
-                  final pin = await _cubit!.resetPin(widget.employeeId);
-                  setState(() => _pinOnce = pin);
-                },
+                onPressed: _pinBusy ? null : _resetPin,
               ),
               if (_pinOnce != null) ...[
+                Text(l10n.pinForEmployee(employee.name, employee.code)),
                 Text(l10n.pinShownOnce),
                 LtrText(_pinOnce!),
+                TextButton(onPressed: _discardPin, child: Text(l10n.done)),
               ],
               SecondaryButton(
                 label: l10n.terminateEmployment,

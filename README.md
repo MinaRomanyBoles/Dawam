@@ -125,9 +125,9 @@ lib/
     ├── sessions/          # جلسات الحضور لكل فرع، رموز QR وتدويرها، وتفعيل/تعطيل QR وGPS
     └── settings/          # تفضيلات اللغة (AR/EN)، حالة الجلسة، والخروج الآمن
 supabase/
-├── migrations/            # 33 ترحيلًا أماميًا (202612240001 .. 202612240033)
+├── migrations/            # الإنتاج `001`–`033` · المرشح المحلي غير المدموج حتى `041`
 ├── functions/             # prepare-punch و record-punch واختبارات العقد والخصوصية
-└── tests/                 # 28 ملف pgTAP (504 اختبارات لقاعدة البيانات وRLS والوقت)
+└── tests/                 # 32 ملف pgTAP على المرشح المحلي (551 اختبارًا) · الإنتاج الموثّق سابقًا 28/504
 site/                      # الموقع العام الثابت وسياسة الخصوصية (Cloudflare Pages: dawam-site)
 ```
 
@@ -178,12 +178,12 @@ npx supabase start
 
 | الفحص | الأمر | النتيجة المتحقّقة |
 |---|---|---|
-| التنسيق | `dart format --output=none --set-exit-if-changed lib test integration_test` | 0 فروق (`160` ملفًا) |
+| التنسيق | `dart format --output=none --set-exit-if-changed lib test integration_test` | 0 فروق (`178` ملفًا) |
 | التحليل الساكن | `flutter analyze` | `No issues found` |
-| اختبارات Flutter | `flutter test` | **162/162 PASS** |
+| اختبارات Flutter | `flutter test` | **254/254 PASS** على مرشح الفرع غير المدموج |
 | اختبارات Edge Functions | `node --test supabase/functions/punch_receipt.test.ts` | **8/8 PASS** |
-| اختبارات قاعدة البيانات (pgTAP) | `npx supabase test db` | **28 ملفًا · 504/504 PASS** |
-| إعادة بناء وترقية الترحيلات (`001..033` و`030/031/032 → 033`) | `bash scripts/verify_migrations_upgrade.sh` | **4 قواعد معزولة PASS** |
+| اختبارات قاعدة البيانات (pgTAP) | `npx supabase test db` | **32 ملفًا · 551/551 PASS** على المرشح المحلي |
+| إعادة بناء وترقية الترحيلات (`001..041` و`030/031/032/033 → latest`) | `bash scripts/verify_migrations_upgrade.sh` | **5 قواعد معزولة PASS** · السحابة ما زالت `001`–`033` |
 
 ### 3. بناء الإصدار الموقّع (Release APK)
 
@@ -196,7 +196,7 @@ flutter build apk --release --dart-define-from-file="<path-outside-git>\dawam-pr
 ### 4. استكشاف أخطاء شائعة
 - **فشل بناء Release برسالة `Dawam release signing is not configured`**: أنشئ `android/key.properties` خارج Git من المثال المتوفر؛ لن يسقط البناء أبدًا لتوقيع Debug.
 - **عدم وصول المحاكي أو الهاتف إلى Supabase المحلي**: تأكد من تشغيل `adb reverse tcp:54321 tcp:54321` وتأكد من إزالته (`adb reverse --remove-all`) قبل اختبار الحزمة السحابية الإنتاجية.
-- **رسالة `backend_upgrade_required` عند حفظ فرع**: تأكد من تطبيق الترحيلات `031` → `032` → `033` قبل تشغيل إصدار العميل الحديث.
+- **رسالة `backend_upgrade_required` عند حفظ فرع**: تأكد من تطبيق الترحيلات `031` → `032` → `033` قبل تشغيل إصدار العميل الحديث. مرشح البنود 01–17 يحتاج أيضًا الترحيلات الأمامية `034`–`041` بعد دمج مصرّح؛ لا تُطبَّق على السحابة في هذا الطلب.
 
 ---
 

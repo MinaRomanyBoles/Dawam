@@ -33,6 +33,8 @@ class _SchedulesPageState extends State<SchedulesPage> {
   final Set<String> _bulkEmployeeIds = {};
   List<BranchSummary> _branches = const [];
   List<EmployeeSummary> _employees = const [];
+  int _viewSeq = 0;
+  String? _scopeError;
 
   @override
   void initState() {
@@ -78,20 +80,120 @@ class _SchedulesPageState extends State<SchedulesPage> {
     });
   }
 
+  List<EmployeeSummary> get _visibleEmployees {
+    if (_branchId == null) {
+      return _employees;
+    }
+    return [
+      for (final employee in _employees)
+        if (employee.branchId == _branchId ||
+            (employee.branchId == null &&
+                _branches.any(
+                  (branch) =>
+                      branch.id == _branchId &&
+                      branch.name == employee.branchName,
+                )))
+          employee,
+    ];
+  }
+
+  String? _branchIdFor(EmployeeSummary employee) {
+    if (employee.branchId != null && employee.branchId!.isNotEmpty) {
+      return employee.branchId;
+    }
+    for (final branch in _branches) {
+      if (branch.name == employee.branchName) {
+        return branch.id;
+      }
+    }
+    return null;
+  }
+
+  String? _validateScope() {
+    if (_scope == 'branch' &&
+        (_branchId == null || _branchId!.trim().isEmpty)) {
+      return 'branch_required';
+    }
+    if (_scope == 'employee') {
+      final selected = _bulkEmployeeIds
+          .where((id) => id.trim().isNotEmpty)
+          .toList();
+      if (selected.isEmpty ||
+          _employeeId == null ||
+          _employeeId!.trim().isEmpty) {
+        return 'employee_required';
+      }
+    }
+    return null;
+  }
+
+  void _clearInconsistentSelections() {
+    if (_scope == 'company') {
+      _branchId = null;
+      _employeeId = null;
+      _bulkEmployeeIds.clear();
+      return;
+    }
+    if (_scope == 'branch') {
+      _employeeId = null;
+      _bulkEmployeeIds.clear();
+      if (_branchId != null &&
+          !_branches.any((branch) => branch.id == _branchId)) {
+        _branchId = _branches.isEmpty ? null : _branches.first.id;
+      }
+      return;
+    }
+    _bulkEmployeeIds.removeWhere(
+      (id) => !_visibleEmployees.any((employee) => employee.id == id),
+    );
+    if (_employeeId != null && !_bulkEmployeeIds.contains(_employeeId)) {
+      _employeeId = _bulkEmployeeIds.isEmpty ? null : _bulkEmployeeIds.first;
+    }
+    if (_employeeId != null) {
+      EmployeeSummary? selected;
+      for (final employee in _employees) {
+        if (employee.id == _employeeId) {
+          selected = employee;
+          break;
+        }
+      }
+      if (selected != null) {
+        _branchId = _branchIdFor(selected) ?? _branchId;
+      }
+    }
+  }
+
   Future<void> _reload() async {
     final cubit = _cubit;
     if (cubit == null) {
       return;
     }
+    final seq = ++_viewSeq;
+    final scope = _scope;
+    _clearInconsistentSelections();
+    final scopeError = _validateScope();
     setState(() {
       _loading = true;
       _error = null;
+      _scopeError = scopeError;
     });
+    if (scopeError != null) {
+      if (!mounted || seq != _viewSeq) {
+        return;
+      }
+      setState(() {
+        _schedule = null;
+        _loading = false;
+      });
+      return;
+    }
+    final branchId = scope == 'company' ? null : _branchId;
+    final employeeId = scope == 'employee' ? _employeeId : null;
     final summary = await cubit.load(
-      branchId: _scope == 'company' ? null : _branchId,
-      employeeId: _scope == 'employee' ? _employeeId : null,
+      branchId: branchId,
+      employeeId: employeeId,
     );
-    if (!mounted || cubit != _cubit) {
+    if (!mounted || cubit != _cubit || seq != _viewSeq || scope != _scope) {
       return;
     }
     setState(() {
@@ -177,19 +279,60 @@ class _SchedulesPageState extends State<SchedulesPage> {
       end.dispose();
       return;
     }
+    final scopeError = _validateScope();
+    if (scopeError != null) {
+      start.dispose();
+      end.dispose();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              localizeFailure(
+                context,
+                AppFailure(
+                  FailureKind.validation,
+                  scopeError,
+                  code: scopeError,
+                ),
+              ),
+            ),
+          ),
+        );
+      }
+      return;
+    }
+    final intendedScope = _scope;
+    final intendedBranch = _scope == 'branch' ? _branchId : null;
+    final intendedEmployees = _scope == 'employee'
+        ? _bulkEmployeeIds.toList()
+        : const <String>[];
     try {
-      await _cubit!.saveException(
-        exception: ScheduleException(
-          employeeName: '',
-          kind: 'shift',
-          from: day,
-          to: day,
-          employeeId: _scope == 'employee' ? _employeeId : null,
-          branchId: _scope == 'branch' ? _branchId : null,
-          shiftOverride: {'start': start.text.trim(), 'end': end.text.trim()},
-        ),
-        resolveConflict: false,
-      );
+      if (intendedScope == 'employee' && intendedEmployees.length > 1) {
+        await _cubit!.saveExceptionsBulk(
+          employeeIds: intendedEmployees,
+          exception: ScheduleException(
+            employeeName: '',
+            kind: 'shift',
+            from: day,
+            to: day,
+            shiftOverride: {'start': start.text.trim(), 'end': end.text.trim()},
+          ),
+          resolveConflict: false,
+        );
+      } else {
+        await _cubit!.saveException(
+          exception: ScheduleException(
+            employeeName: '',
+            kind: 'shift',
+            from: day,
+            to: day,
+            employeeId: intendedScope == 'employee' ? _employeeId : null,
+            branchId: intendedBranch,
+            shiftOverride: {'start': start.text.trim(), 'end': end.text.trim()},
+          ),
+          resolveConflict: false,
+        );
+      }
       if (mounted) {
         await _reload();
       }
@@ -362,7 +505,17 @@ class _SchedulesPageState extends State<SchedulesPage> {
       if (cubit == null) {
         return;
       }
-      if (_scope == 'employee' && _bulkEmployeeIds.length > 1) {
+      final scopeError = _validateScope();
+      if (scopeError != null) {
+        throw AppFailure(FailureKind.validation, scopeError, code: scopeError);
+      }
+      final intendedScope = _scope;
+      final intendedBranch = intendedScope == 'company' ? null : _branchId;
+      final intendedEmployee = intendedScope == 'employee' ? _employeeId : null;
+      final intendedEmployees = intendedScope == 'employee'
+          ? _bulkEmployeeIds.toList()
+          : const <String>[];
+      if (intendedScope == 'employee' && intendedEmployees.length > 1) {
         final confirmed = await showDialog<bool>(
           context: context,
           builder: (dialogContext) => AlertDialog(
@@ -386,7 +539,7 @@ class _SchedulesPageState extends State<SchedulesPage> {
           return;
         }
         await cubit.saveSchedulesBulk(
-          employeeIds: _bulkEmployeeIds.toList(),
+          employeeIds: intendedEmployees,
           startHm: start.text.trim(),
           endHm: end.text.trim(),
           effectiveOn: effective,
@@ -397,8 +550,8 @@ class _SchedulesPageState extends State<SchedulesPage> {
           startHm: start.text.trim(),
           endHm: end.text.trim(),
           effectiveOn: effective,
-          branchId: _scope == 'company' ? null : _branchId,
-          employeeId: _scope == 'employee' ? _employeeId : null,
+          branchId: intendedEmployee == null ? intendedBranch : null,
+          employeeId: intendedEmployee,
           weekPattern: pattern,
         );
       }
@@ -428,14 +581,18 @@ class _SchedulesPageState extends State<SchedulesPage> {
       ),
       body: Builder(
         builder: (context) {
-          if (_loading && _schedule == null) {
+          if (_loading &&
+              _schedule == null &&
+              _scopeError == null &&
+              _branches.isEmpty &&
+              _employees.isEmpty) {
             return SystemStateView(
               kind: SystemStateKind.loading,
               title: l10n.loading,
               body: l10n.workSchedules,
             );
           }
-          if (_error != null && _schedule == null) {
+          if (_error != null && _schedule == null && _scopeError == null) {
             return SystemStateView(
               kind: SystemStateKind.error,
               title: l10n.errorTitle,
@@ -443,7 +600,7 @@ class _SchedulesPageState extends State<SchedulesPage> {
             );
           }
           final schedule = _schedule;
-          if (schedule == null) {
+          if (schedule == null && _scopeError == null && _loading) {
             return SystemStateView(
               kind: SystemStateKind.loading,
               title: l10n.loading,
@@ -461,6 +618,7 @@ class _SchedulesPageState extends State<SchedulesPage> {
                     selected: _scope == 'company',
                     onSelected: (_) => setState(() {
                       _scope = 'company';
+                      _clearInconsistentSelections();
                       _reload();
                     }),
                   ),
@@ -469,6 +627,8 @@ class _SchedulesPageState extends State<SchedulesPage> {
                     selected: _scope == 'branch',
                     onSelected: (_) => setState(() {
                       _scope = 'branch';
+                      _employeeId = null;
+                      _bulkEmployeeIds.clear();
                       _branchId ??= _branches.isEmpty
                           ? null
                           : _branches.first.id;
@@ -480,21 +640,26 @@ class _SchedulesPageState extends State<SchedulesPage> {
                     selected: _scope == 'employee',
                     onSelected: (_) => setState(() {
                       _scope = 'employee';
-                      _employeeId ??= _employees.isEmpty
-                          ? null
-                          : _employees.first.id;
+                      if (_employeeId == null ||
+                          !_employees.any(
+                            (employee) => employee.id == _employeeId,
+                          )) {
+                        _employeeId = _visibleEmployees.isEmpty
+                            ? null
+                            : _visibleEmployees.first.id;
+                      }
                       if (_employeeId != null) {
                         _bulkEmployeeIds
                           ..clear()
                           ..add(_employeeId!);
-                      }
-                      if (_employees.isNotEmpty) {
-                        for (final branch in _branches) {
-                          if (branch.name == _employees.first.branchName) {
-                            _branchId = branch.id;
+                        for (final employee in _employees) {
+                          if (employee.id == _employeeId) {
+                            _branchId = _branchIdFor(employee) ?? _branchId;
                             break;
                           }
                         }
+                      } else {
+                        _bulkEmployeeIds.clear();
                       }
                       _reload();
                     }),
@@ -505,6 +670,7 @@ class _SchedulesPageState extends State<SchedulesPage> {
                 DropdownButtonFormField<String>(
                   // ignore: deprecated_member_use
                   value: _branchId,
+                  isExpanded: true,
                   decoration: InputDecoration(labelText: l10n.branch),
                   items: [
                     for (final branch in _branches)
@@ -515,18 +681,23 @@ class _SchedulesPageState extends State<SchedulesPage> {
                   ],
                   onChanged: (value) => setState(() {
                     _branchId = value;
+                    if (_scope == 'employee') {
+                      _bulkEmployeeIds.clear();
+                      _employeeId = null;
+                    }
                     _reload();
                   }),
                 ),
               if (_scope == 'employee') ...[
                 Text(l10n.bulkEmployees),
-                for (final employee in _employees)
+                for (final employee in _visibleEmployees)
                   CheckboxListTile(
                     value: _bulkEmployeeIds.contains(employee.id),
                     title: Text('${employee.name} • ${employee.code}'),
                     onChanged: (selected) => setState(() {
                       if (selected == true) {
                         _bulkEmployeeIds.add(employee.id);
+                        _branchId = _branchIdFor(employee) ?? _branchId;
                       } else {
                         _bulkEmployeeIds.remove(employee.id);
                       }
@@ -537,27 +708,34 @@ class _SchedulesPageState extends State<SchedulesPage> {
                     }),
                   ),
               ],
-              GlassCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(l10n.weeklySchedule(schedule.branchName)),
-                    Text(_sourceLabel(context, schedule)),
-                    Text('${l10n.effective}: '),
-                    LtrText(schedule.effectiveOn),
-                    if (schedule.inherited) Text(l10n.inherited),
-                    LtrText('${schedule.startHm} – ${schedule.endHm}'),
-                    Text(
-                      '${l10n.weeklyRest}: ${_weekdayLabel(context, schedule.restWeekday)}',
-                    ),
-                    Text(l10n.weekdays),
-                    for (final day in schedule.days)
-                      LtrText(
-                        '${_weekdayLabel(context, day.weekday)}: ${day.startHm} – ${day.endHm}',
-                      ),
-                  ],
+              if (_scopeError != null)
+                Text(
+                  _scopeError == 'branch_required'
+                      ? l10n.scheduleBranchRequired
+                      : l10n.scheduleEmployeeRequired,
                 ),
-              ),
+              if (schedule != null)
+                GlassCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(l10n.weeklySchedule(schedule.branchName)),
+                      Text(_sourceLabel(context, schedule)),
+                      Text('${l10n.effective}: '),
+                      LtrText(schedule.effectiveOn),
+                      if (schedule.inherited) Text(l10n.inherited),
+                      LtrText('${schedule.startHm} – ${schedule.endHm}'),
+                      Text(
+                        '${l10n.weeklyRest}: ${_weekdayLabel(context, schedule.restWeekday)}',
+                      ),
+                      Text(l10n.weekdays),
+                      for (final day in schedule.days)
+                        LtrText(
+                          '${_weekdayLabel(context, day.weekday)}: ${day.startHm} – ${day.endHm}',
+                        ),
+                    ],
+                  ),
+                ),
             ],
           );
         },
@@ -568,13 +746,39 @@ class _SchedulesPageState extends State<SchedulesPage> {
             label: l10n.addOrEditShift,
             onPressed: () async {
               final schedule = _schedule;
+              if (_validateScope() != null) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      _scope == 'branch'
+                          ? l10n.scheduleBranchRequired
+                          : l10n.scheduleEmployeeRequired,
+                    ),
+                  ),
+                );
+                return;
+              }
               if (schedule != null && mounted) {
                 await _edit(schedule);
               }
             },
           ),
           TextButton(
-            onPressed: _datedOverride,
+            onPressed: () async {
+              if (_validateScope() != null) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      _scope == 'branch'
+                          ? l10n.scheduleBranchRequired
+                          : l10n.scheduleEmployeeRequired,
+                    ),
+                  ),
+                );
+                return;
+              }
+              await _datedOverride();
+            },
             child: Text(l10n.datedOverride),
           ),
           TextButton(

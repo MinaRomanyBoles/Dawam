@@ -277,6 +277,7 @@ class _ReportsPageState extends State<ReportsPage> {
                 DropdownButtonFormField<String?>(
                   // ignore: deprecated_member_use
                   value: _branchId,
+                  isExpanded: true,
                   decoration: InputDecoration(labelText: l10n.branch),
                   items: [
                     DropdownMenuItem<String?>(
@@ -295,6 +296,7 @@ class _ReportsPageState extends State<ReportsPage> {
                 DropdownButtonFormField<String?>(
                   // ignore: deprecated_member_use
                   value: _departmentId,
+                  isExpanded: true,
                   decoration: InputDecoration(labelText: l10n.department),
                   items: [
                     DropdownMenuItem<String?>(
@@ -314,6 +316,7 @@ class _ReportsPageState extends State<ReportsPage> {
                 DropdownButtonFormField<String?>(
                   // ignore: deprecated_member_use
                   value: _employeeId,
+                  isExpanded: true,
                   decoration: InputDecoration(labelText: l10n.employeeFilter),
                   items: [
                     DropdownMenuItem<String?>(
@@ -342,6 +345,7 @@ class _ReportsPageState extends State<ReportsPage> {
                 DropdownButtonFormField<String?>(
                   // ignore: deprecated_member_use
                   value: _status,
+                  isExpanded: true,
                   decoration: InputDecoration(labelText: l10n.statusFilter),
                   items: [
                     DropdownMenuItem<String?>(

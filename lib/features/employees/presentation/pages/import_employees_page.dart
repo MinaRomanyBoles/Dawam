@@ -10,6 +10,7 @@ import '../../../../core/design/aurora_widgets.dart';
 import '../../../../core/l10n/failure_l10n.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/network/app_failure.dart';
+import '../../../auth/domain/session_models.dart';
 import '../../../auth/presentation/bloc/session_bloc.dart';
 import '../../../organizations/domain/organization_repository.dart';
 import '../../domain/employee_models.dart';
@@ -36,6 +37,12 @@ class _ImportEmployeesPageState extends State<ImportEmployeesPage>
   String? _defaultBranchId;
   List<ImportedEmployee> _imported = const [];
   String? _pinOnce;
+  String? _pinEmployeeId;
+  String? _pinEmployeeName;
+  String? _pinEmployeeCode;
+  int _pinSeq = 0;
+  bool _pinBusy = false;
+  bool _pinDiscarded = false;
 
   bool get _busy => _picking || _committing;
 
@@ -61,15 +68,30 @@ class _ImportEmployeesPageState extends State<ImportEmployeesPage>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _pinOnce = null;
+    _discardPin(rebuild: false);
     _cubit?.close();
     super.dispose();
   }
 
+  void _discardPin({bool rebuild = true}) {
+    _pinSeq += 1;
+    _pinOnce = null;
+    _pinEmployeeId = null;
+    _pinEmployeeName = null;
+    _pinEmployeeCode = null;
+    _pinBusy = false;
+    _pinDiscarded = true;
+    if (rebuild && mounted) {
+      setState(() {});
+    }
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state != AppLifecycleState.resumed && _pinOnce != null) {
-      setState(() => _pinOnce = null);
+    if (state != AppLifecycleState.resumed) {
+      _discardPin();
+    } else {
+      _pinDiscarded = false;
     }
   }
 
@@ -105,6 +127,11 @@ class _ImportEmployeesPageState extends State<ImportEmployeesPage>
       _error = null;
       _imported = const [];
       _pinOnce = null;
+      _pinEmployeeId = null;
+      _pinEmployeeName = null;
+      _pinEmployeeCode = null;
+      _pinSeq += 1;
+      _pinBusy = false;
       _picking = true;
     });
 
@@ -252,13 +279,77 @@ class _ImportEmployeesPageState extends State<ImportEmployeesPage>
   }
 
   Future<void> _setupPin(ImportedEmployee employee) async {
-    final pin = await _cubit!.resetPin(employee.id);
-    if (!mounted) {
+    if (_pinBusy && _pinEmployeeId == employee.id) {
       return;
     }
+    final coordinator = context.read<CompanyFlowCoordinator>();
+    final startedGen = coordinator.generation;
+    final seq = ++_pinSeq;
     setState(() {
-      _pinOnce = pin;
+      _pinOnce = null;
+      _pinEmployeeId = employee.id;
+      _pinEmployeeName = employee.name;
+      _pinEmployeeCode = employee.code;
+      _pinBusy = true;
+      _pinDiscarded = false;
+      _error = null;
     });
+    try {
+      final pin = await _cubit!.resetPin(employee.id);
+      if (!mounted ||
+          seq != _pinSeq ||
+          _pinDiscarded ||
+          coordinator.acceptIfCurrent(
+                companyId: widget.companyId,
+                startedGeneration: startedGen,
+                value: true,
+              ) ==
+              null) {
+        return;
+      }
+      setState(() {
+        _pinOnce = pin;
+        _pinEmployeeId = employee.id;
+        _pinEmployeeName = employee.name;
+        _pinEmployeeCode = employee.code;
+      });
+    } on AppFailure catch (failure) {
+      if (!mounted || seq != _pinSeq || _pinDiscarded) {
+        return;
+      }
+      if (coordinator.acceptIfCurrent(
+            companyId: widget.companyId,
+            startedGeneration: startedGen,
+            value: true,
+          ) ==
+          null) {
+        return;
+      }
+      setState(() {
+        _pinOnce = null;
+        _error = localizeFailure(context, failure);
+      });
+    } catch (_) {
+      if (!mounted || seq != _pinSeq || _pinDiscarded) {
+        return;
+      }
+      if (coordinator.acceptIfCurrent(
+            companyId: widget.companyId,
+            startedGeneration: startedGen,
+            value: true,
+          ) ==
+          null) {
+        return;
+      }
+      setState(() {
+        _pinOnce = null;
+        _error = context.l10n.pinSetupFailed;
+      });
+    } finally {
+      if (mounted && seq == _pinSeq) {
+        setState(() => _pinBusy = false);
+      }
+    }
   }
 
   @override
@@ -274,6 +365,15 @@ class _ImportEmployeesPageState extends State<ImportEmployeesPage>
                   .length +
               preview.errors.where((item) => item.row == 0).length;
     final canConfirm = !_busy && preview != null && preview.canCommit;
+    final locked =
+        context.watch<SessionBloc>().state.status == AuthStatus.locked;
+    if (locked && (_pinOnce != null || _pinBusy)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          _discardPin();
+        }
+      });
+    }
     return BlocBuilder<EmployeesCubit, EmployeesState>(
       bloc: _cubit,
       builder: (context, state) {
@@ -290,6 +390,7 @@ class _ImportEmployeesPageState extends State<ImportEmployeesPage>
                 DropdownButtonFormField<String>(
                   // ignore: deprecated_member_use
                   value: selectedBranchId,
+                  isExpanded: true,
                   decoration: InputDecoration(
                     labelText: l10n.importDefaultBranch,
                   ),
@@ -338,18 +439,28 @@ class _ImportEmployeesPageState extends State<ImportEmployeesPage>
                     ),
                     subtitle: LtrText(employee.code),
                     trailing: TextButton(
-                      onPressed: () => _setupPin(employee),
+                      onPressed: _pinBusy && _pinEmployeeId == employee.id
+                          ? null
+                          : () => _setupPin(employee),
                       child: Text(l10n.setupImportedPin),
                     ),
                   ),
-                if (_pinOnce != null) ...[
+                if (_pinOnce != null && _pinEmployeeId != null) ...[
+                  Text(
+                    l10n.pinForEmployee(
+                      _pinEmployeeName?.isNotEmpty == true
+                          ? _pinEmployeeName!
+                          : (_pinEmployeeCode ?? ''),
+                      _pinEmployeeCode ?? '',
+                    ),
+                  ),
                   Text(l10n.pinShownOnce),
                   LtrText(
                     _pinOnce!,
                     style: Theme.of(context).textTheme.headlineSmall,
                   ),
                   TextButton(
-                    onPressed: () => setState(() => _pinOnce = null),
+                    onPressed: () => _discardPin(),
                     child: Text(l10n.done),
                   ),
                 ],
