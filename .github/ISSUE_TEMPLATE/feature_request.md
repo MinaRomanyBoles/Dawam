@@ -27,7 +27,7 @@ Select the most appropriate option:
 - [ ] Managers
 - [ ] Employees
 - [ ] Both managers and employees
-- [ ] Other: 
+- [ ] Other:
 
 ## 5. Affected Area
 
@@ -47,7 +47,7 @@ Select all areas that apply:
 - [ ] User interface and accessibility
 - [ ] Performance
 - [ ] Privacy and security
-- [ ] Other: 
+- [ ] Other:
 
 ## 6. Expected Benefits
 
@@ -61,7 +61,7 @@ Select all benefits that apply:
 - [ ] Improved performance
 - [ ] Improved accessibility
 - [ ] Improved privacy
-- [ ] Other: 
+- [ ] Other:
 
 ## 7. Suggested Priority
 
