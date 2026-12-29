@@ -50,6 +50,9 @@ class SupabasePunchRepository with FailClosed implements PunchRepository {
           FailureKind.validation,
           data['error']?.toString() ?? 'Punch was not accepted.',
           code: data['error']?.toString(),
+          retryAfterSeconds:
+              data['retry_after_s'] as int? ??
+              data['retry_after_seconds'] as int?,
         );
       }
       return PreparePunchResult(

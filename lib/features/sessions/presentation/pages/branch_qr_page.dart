@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../../../core/design/aurora_widgets.dart';
+import '../../../../core/l10n/failure_l10n.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../domain/branch_session_repository.dart';
 import '../../domain/session_models.dart';
@@ -45,7 +46,7 @@ class _BranchQrPageState extends State<BranchQrPage> {
         _payload = session.qrPayload ?? _payload;
       });
     } catch (error) {
-      setState(() => _error = error.toString());
+      setState(() => _error = localizeFailure(context, error));
     }
   }
 
@@ -59,7 +60,7 @@ class _BranchQrPageState extends State<BranchQrPage> {
       setState(() => _payload = payload);
       await _load();
     } catch (error) {
-      setState(() => _error = error.toString());
+      setState(() => _error = localizeFailure(context, error));
     } finally {
       if (mounted) setState(() => _busy = false);
     }

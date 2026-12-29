@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../app/company_flow_coordinator.dart';
 import '../../../../core/design/aurora_tokens.dart';
 import '../../../../core/design/aurora_widgets.dart';
+import '../../../../core/l10n/failure_l10n.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/network/app_failure.dart';
 import '../../domain/organization_repository.dart';
@@ -95,7 +96,7 @@ class _CreateCompanyPageState extends State<CreateCompanyPage> {
         } else if (failure.kind == FailureKind.config) {
           _error = context.l10n.configMissing;
         } else {
-          _error = failure.message;
+          _error = localizeFailure(context, failure);
         }
       });
     } finally {

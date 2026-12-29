@@ -59,6 +59,41 @@ void main() {
       expect(bloc.state.unresolved, isTrue);
       expect(bloc.state.pin, isEmpty);
       expect(bloc.state.employeeCode, isEmpty);
+
+      await tester.tap(
+        find.text(
+          locale.languageCode == 'ar' ? 'العودة للبداية' : 'Back to home',
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          locale.languageCode == 'ar'
+              ? 'مغادرة هذه المحاولة؟'
+              : 'Leave this attempt?',
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(
+        find.text(
+          locale.languageCode == 'ar'
+              ? 'المغادرة مع الاحتفاظ بالاستعادة'
+              : 'Leave and keep recovery',
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(UnknownOutcomePage), findsNothing);
+      expect(bloc.state.recoveryParked, isTrue);
+      expect(bloc.state.requestId, isNotNull);
+      await tester.tap(
+        find.text(
+          locale.languageCode == 'ar'
+              ? 'استئناف المحاولة السابقة'
+              : 'Resume previous attempt',
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(UnknownOutcomePage), findsOneWidget);
     }
   });
 }

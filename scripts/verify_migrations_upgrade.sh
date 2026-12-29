@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 # Verifies:
-#   1. Clean migration replay from 001..latest (033) on an isolated empty database.
-#   2. Compatibility reproduction + upgrade from 030 -> 033 (proves 030 lacks
+#   1. Clean migration replay from 001..latest on an isolated empty database.
+#   2. Compatibility reproduction + upgrade from 030 -> latest (proves 030 lacks
 #      branches.verification_radius_m [SQLSTATE 42703] and manage_organization
-#      returns no verification_radius_m, then upgrades cleanly through 031..033).
-#   3. Compatibility reproduction + upgrade from 031 -> 033.
-#   4. Upgrade from 032 -> 033 (proves 033 enforces version_required on radius
+#      returns no verification_radius_m, then upgrades cleanly through later files).
+#   3. Compatibility reproduction + upgrade from 031 -> latest.
+#   4. Upgrade from 032 -> latest (proves 033 enforces version_required on radius
 #      updates while keeping legacy radius-omitting updates compatible).
+#   5. Upgrade from 033 -> latest Phase 1 correctness migration.
 # Never modifies or resets the working `postgres` database.
 set -euo pipefail
 
@@ -17,6 +18,7 @@ CLEAN_DB="dawam_mig_clean_${SUFFIX}"
 UPGRADE_030_DB="dawam_mig_upg030_${SUFFIX}"
 UPGRADE_031_DB="dawam_mig_upg031_${SUFFIX}"
 UPGRADE_032_DB="dawam_mig_upg032_${SUFFIX}"
+UPGRADE_033_DB="dawam_mig_upg033_${SUFFIX}"
 
 psql_exec() {
   local db="$1"
@@ -28,7 +30,7 @@ cleanup() {
   local main_exit=$?
   local cleanup_err=0
   set +e
-  for db in "${CLEAN_DB}" "${UPGRADE_030_DB}" "${UPGRADE_031_DB}" "${UPGRADE_032_DB}"; do
+  for db in "${CLEAN_DB}" "${UPGRADE_030_DB}" "${UPGRADE_031_DB}" "${UPGRADE_032_DB}" "${UPGRADE_033_DB}"; do
     docker exec -i "${CONTAINER}" psql -U supabase_admin -d postgres -v ON_ERROR_STOP=1 -c \
       "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '${db}' AND pid <> pg_backend_pid();" >/dev/null
     if [[ $? -ne 0 ]]; then
@@ -288,3 +290,51 @@ if [[ "${RES_032}" != *"115|115"* ]]; then
   exit 1
 fi
 echo "UPGRADE_FROM_032_OK forward_migrations=${COUNT_FWD_032} result=115|115"
+
+echo "=== 5. Upgrade replay (001..033 -> latest) on ${UPGRADE_033_DB} ==="
+prepare_db "${UPGRADE_033_DB}"
+for f in "${MIGRATIONS_DIR}"/*.sql; do
+  base="$(basename "${f}")"
+  if [[ "${base}" > "202612240033_branch_radius_version_guard.sql" ]]; then
+    continue
+  fi
+  apply_migration_file "${UPGRADE_033_DB}" "${f}"
+done
+
+psql_exec "${UPGRADE_033_DB}" <<'SQL' >/dev/null
+INSERT INTO auth.users (id, email) VALUES ('11111111-1111-1111-1111-111111111114', 'upg033@example.test');
+INSERT INTO public.companies (id, owner_id, name) VALUES ('22222222-2222-2222-2222-222222222225', '11111111-1111-1111-1111-111111111114', 'Upgrade 033 Co');
+INSERT INTO public.branches (company_id, id, name, latitude, longitude, verification_radius_m) VALUES ('22222222-2222-2222-2222-222222222225', '33333333-3333-3333-3333-333333333336', 'Heliopolis', 30.0876, 31.3244, 50);
+INSERT INTO public.employees (company_id, id, employee_code, name) VALUES ('22222222-2222-2222-2222-222222222225', '44444444-4444-4444-4444-444444444445', '000777', 'Upgrade Emp');
+INSERT INTO public.assignments (company_id, id, employee_id, branch_id, active_dates, entry_reason)
+VALUES ('22222222-2222-2222-2222-222222222225', '88888888-8888-8888-8888-888888888889', '44444444-4444-4444-4444-444444444445', '33333333-3333-3333-3333-333333333336', daterange('2026-01-01', NULL, '[)'), 'hire');
+SQL
+
+COUNT_FWD_033=0
+for f in "${MIGRATIONS_DIR}"/*.sql; do
+  base="$(basename "${f}")"
+  if [[ ! "${base}" > "202612240033_branch_radius_version_guard.sql" ]]; then
+    continue
+  fi
+  apply_migration_file "${UPGRADE_033_DB}" "${f}"
+  COUNT_FWD_033=$((COUNT_FWD_033 + 1))
+done
+
+RES_033="$(psql_exec "${UPGRADE_033_DB}" -q -t -A <<'SQL'
+SELECT e.employee_code || '|' || a.branch_id::text || '|' ||
+  (private.compute_metrics(
+     private.cairo_ts('2026-03-02','09:00'),
+     private.cairo_ts('2026-03-02','17:00'),
+     ARRAY[]::tstzrange[],
+     'mission', false, NULL
+   )->>'status')
+FROM public.employees e
+JOIN public.assignments a ON a.employee_id = e.id
+WHERE e.id = '44444444-4444-4444-4444-444444444445';
+SQL
+)"
+if [[ "${RES_033}" != "000777|33333333-3333-3333-3333-333333333336|partial" ]]; then
+  echo "Upgrade from 033 failed: expected preserved assignment and partial incomplete mission, got '${RES_033}'" >&2
+  exit 1
+fi
+echo "UPGRADE_FROM_033_OK forward_migrations=${COUNT_FWD_033} result=${RES_033}"

@@ -20,6 +20,7 @@ class ScheduleSummary {
     required this.restWeekday,
     this.days = const [],
     this.weekPattern = const {},
+    this.sourceScope = 'company',
   });
 
   final String branchName;
@@ -30,6 +31,7 @@ class ScheduleSummary {
   final int restWeekday;
   final List<ScheduleDay> days;
   final Map<String, Map<String, String>> weekPattern;
+  final String sourceScope;
 }
 
 class ScheduleException {

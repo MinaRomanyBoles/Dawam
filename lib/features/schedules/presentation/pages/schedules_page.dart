@@ -3,10 +3,16 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/design/aurora_widgets.dart';
+import '../../../../core/l10n/failure_l10n.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/network/app_failure.dart';
+import '../../../employees/domain/employee_models.dart';
+import '../../../employees/domain/employee_repository.dart';
+import '../../../organizations/domain/org_models.dart';
+import '../../../organizations/domain/organization_repository.dart';
 import '../../domain/schedule_models.dart';
 import '../../domain/schedule_repository.dart';
+import '../bloc/schedule_cubit.dart';
 
 class SchedulesPage extends StatefulWidget {
   const SchedulesPage({super.key, required this.companyId});
@@ -17,22 +23,114 @@ class SchedulesPage extends StatefulWidget {
 }
 
 class _SchedulesPageState extends State<SchedulesPage> {
-  late Future<ScheduleSummary> _future;
+  ScheduleCubit? _cubit;
+  ScheduleSummary? _schedule;
+  Object? _error;
+  bool _loading = true;
+  String _scope = 'company';
+  String? _branchId;
+  String? _employeeId;
+  final Set<String> _bulkEmployeeIds = {};
+  List<BranchSummary> _branches = const [];
+  List<EmployeeSummary> _employees = const [];
 
   @override
   void initState() {
     super.initState();
-    _reload();
+    _loadScopes();
   }
 
-  void _reload() {
-    _future = context.read<ScheduleRepository>().load(widget.companyId);
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _cubit ??= ScheduleCubit(
+      repository: context.read<ScheduleRepository>(),
+      companyId: widget.companyId,
+      organizationRepository: context.read<OrganizationRepository>(),
+      employeeRepository: context.read<EmployeeRepository>(),
+    );
+    if (_branches.isEmpty && _employees.isEmpty) {
+      _loadScopes();
+    }
+    if (_schedule == null && _error == null && _loading) {
+      _reload();
+    }
+  }
+
+  @override
+  void dispose() {
+    _cubit?.close();
+    super.dispose();
+  }
+
+  Future<void> _loadScopes() async {
+    final cubit = _cubit;
+    if (cubit == null) {
+      return;
+    }
+    await cubit.loadScopes();
+    if (!mounted || cubit != _cubit) {
+      return;
+    }
+    setState(() {
+      _branches = cubit.state.branches;
+      _employees = cubit.state.employees;
+    });
+  }
+
+  Future<void> _reload() async {
+    final cubit = _cubit;
+    if (cubit == null) {
+      return;
+    }
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    final summary = await cubit.load(
+      branchId: _scope == 'company' ? null : _branchId,
+      employeeId: _scope == 'employee' ? _employeeId : null,
+    );
+    if (!mounted || cubit != _cubit) {
+      return;
+    }
+    setState(() {
+      _schedule = summary ?? cubit.state.summary;
+      _error = cubit.state.error;
+      _loading = cubit.state.loading;
+    });
+  }
+
+  String _sourceLabel(BuildContext context, ScheduleSummary schedule) {
+    final l10n = context.l10n;
+    if (!schedule.inherited) {
+      return l10n.scheduleScope;
+    }
+    return schedule.sourceScope == 'branch'
+        ? l10n.inheritedFromBranch
+        : l10n.inheritedFromCompany;
   }
 
   Future<void> _edit(ScheduleSummary schedule) async {
     final start = TextEditingController(text: schedule.startHm);
     final end = TextEditingController(text: schedule.endHm);
     var effective = DateTime.tryParse(schedule.effectiveOn) ?? DateTime.now();
+    var restDays = <int>{
+      for (var weekday = 1; weekday <= 7; weekday++)
+        if (!schedule.weekPattern.containsKey('$weekday')) weekday,
+    };
+    final dayStarts = {
+      for (var weekday = 1; weekday <= 7; weekday++)
+        weekday: TextEditingController(
+          text: schedule.weekPattern['$weekday']?['start'] ?? schedule.startHm,
+        ),
+    };
+    final dayEnds = {
+      for (var weekday = 1; weekday <= 7; weekday++)
+        weekday: TextEditingController(
+          text: schedule.weekPattern['$weekday']?['end'] ?? schedule.endHm,
+        ),
+    };
     final saved = await showDialog<bool>(
       context: context,
       builder: (context) {
@@ -41,35 +139,83 @@ class _SchedulesPageState extends State<SchedulesPage> {
             final l10n = context.l10n;
             return AlertDialog(
               title: Text(l10n.addOrEditShift),
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  AuroraField(
-                    label: l10n.shiftStart,
-                    controller: start,
-                    ltr: true,
-                  ),
-                  const SizedBox(height: 12),
-                  AuroraField(label: l10n.shiftEnd, controller: end, ltr: true),
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(l10n.effective),
-                    subtitle: LtrText(
-                      '${effective.year}-${effective.month.toString().padLeft(2, '0')}-${effective.day.toString().padLeft(2, '0')}',
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    AuroraField(
+                      label: l10n.shiftStart,
+                      controller: start,
+                      ltr: true,
                     ),
-                    onTap: () async {
-                      final picked = await showDatePicker(
-                        context: context,
-                        initialDate: effective,
-                        firstDate: DateTime(2020),
-                        lastDate: DateTime(2100),
-                      );
-                      if (picked != null) {
-                        setDialog(() => effective = picked);
-                      }
-                    },
-                  ),
-                ],
+                    const SizedBox(height: 12),
+                    AuroraField(
+                      label: l10n.shiftEnd,
+                      controller: end,
+                      ltr: true,
+                    ),
+                    Text(l10n.weeklyRest),
+                    Wrap(
+                      spacing: 4,
+                      children: [
+                        for (var weekday = 1; weekday <= 7; weekday++)
+                          FilterChip(
+                            label: Text('$weekday'),
+                            selected: restDays.contains(weekday),
+                            onSelected: (selected) => setDialog(() {
+                              if (selected) {
+                                restDays.add(weekday);
+                              } else {
+                                restDays.remove(weekday);
+                              }
+                            }),
+                          ),
+                      ],
+                    ),
+                    Text(l10n.perDayHours),
+                    for (var weekday = 1; weekday <= 7; weekday++)
+                      if (!restDays.contains(weekday))
+                        Row(
+                          children: [
+                            Text('$weekday'),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: AuroraField(
+                                label: l10n.shiftStart,
+                                controller: dayStarts[weekday]!,
+                                ltr: true,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: AuroraField(
+                                label: l10n.shiftEnd,
+                                controller: dayEnds[weekday]!,
+                                ltr: true,
+                              ),
+                            ),
+                          ],
+                        ),
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(l10n.effective),
+                      subtitle: LtrText(
+                        '${effective.year}-${effective.month.toString().padLeft(2, '0')}-${effective.day.toString().padLeft(2, '0')}',
+                      ),
+                      onTap: () async {
+                        final picked = await showDatePicker(
+                          context: context,
+                          initialDate: effective,
+                          firstDate: DateTime(2020),
+                          lastDate: DateTime(2100),
+                        );
+                        if (picked != null) {
+                          setDialog(() => effective = picked);
+                        }
+                      },
+                    ),
+                  ],
+                ),
               ),
               actions: [
                 TextButton(
@@ -89,30 +235,82 @@ class _SchedulesPageState extends State<SchedulesPage> {
     if (saved != true || !mounted) {
       start.dispose();
       end.dispose();
+      for (final controller in [...dayStarts.values, ...dayEnds.values]) {
+        controller.dispose();
+      }
       return;
     }
     try {
-      await context.read<ScheduleRepository>().saveSchedule(
-        companyId: widget.companyId,
-        startHm: start.text.trim(),
-        endHm: end.text.trim(),
-        effectiveOn: effective,
-      );
-      setState(_reload);
+      final pattern = {
+        for (var weekday = 1; weekday <= 7; weekday++)
+          '$weekday': restDays.contains(weekday)
+              ? null
+              : {
+                  'start': dayStarts[weekday]!.text.trim().isEmpty
+                      ? start.text.trim()
+                      : dayStarts[weekday]!.text.trim(),
+                  'end': dayEnds[weekday]!.text.trim().isEmpty
+                      ? end.text.trim()
+                      : dayEnds[weekday]!.text.trim(),
+                },
+      };
+      final cubit = _cubit;
+      if (cubit == null) {
+        return;
+      }
+      if (_scope == 'employee' && _bulkEmployeeIds.length > 1) {
+        final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: Text(context.l10n.workSchedules),
+            content: Text(
+              '${context.l10n.confirmBulkSave}\n${_bulkEmployeeIds.length}',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: Text(context.l10n.cancel),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: Text(context.l10n.save),
+              ),
+            ],
+          ),
+        );
+        if (confirmed != true || !mounted) {
+          return;
+        }
+        await cubit.saveSchedulesBulk(
+          employeeIds: _bulkEmployeeIds.toList(),
+          startHm: start.text.trim(),
+          endHm: end.text.trim(),
+          effectiveOn: effective,
+          weekPattern: pattern,
+        );
+      } else {
+        await cubit.saveSchedule(
+          startHm: start.text.trim(),
+          endHm: end.text.trim(),
+          effectiveOn: effective,
+          branchId: _scope == 'company' ? null : _branchId,
+          employeeId: _scope == 'employee' ? _employeeId : null,
+          weekPattern: pattern,
+        );
+      }
+      await _reload();
     } on AppFailure catch (failure) {
       if (mounted) {
-        final message = failure.code == 'period_closed'
-            ? context.l10n.periodClosedEdit
-            : failure.code == 'schedule_conflict'
-            ? context.l10n.scheduleConflict
-            : failure.message;
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(message)));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(localizeFailure(context, failure))),
+        );
       }
     } finally {
       start.dispose();
       end.dispose();
+      for (final controller in [...dayStarts.values, ...dayEnds.values]) {
+        controller.dispose();
+      }
     }
   }
 
@@ -124,31 +322,123 @@ class _SchedulesPageState extends State<SchedulesPage> {
         title: l10n.workSchedules,
         onBack: () => context.go('/manager/${widget.companyId}/more'),
       ),
-      body: FutureBuilder<ScheduleSummary>(
-        future: _future,
-        builder: (context, snapshot) {
-          if (!snapshot.hasData && !snapshot.hasError) {
+      body: Builder(
+        builder: (context) {
+          if (_loading && _schedule == null) {
             return SystemStateView(
               kind: SystemStateKind.loading,
               title: l10n.loading,
               body: l10n.workSchedules,
             );
           }
-          if (snapshot.hasError) {
+          if (_error != null && _schedule == null) {
             return SystemStateView(
               kind: SystemStateKind.error,
               title: l10n.errorTitle,
-              body: snapshot.error.toString(),
+              body: localizeFailure(context, _error),
             );
           }
-          final schedule = snapshot.data!;
+          final schedule = _schedule;
+          if (schedule == null) {
+            return SystemStateView(
+              kind: SystemStateKind.loading,
+              title: l10n.loading,
+              body: l10n.workSchedules,
+            );
+          }
           return ListView(
             children: [
+              Text(l10n.scheduleScope),
+              Wrap(
+                spacing: 8,
+                children: [
+                  ChoiceChip(
+                    label: Text(l10n.companyScope),
+                    selected: _scope == 'company',
+                    onSelected: (_) => setState(() {
+                      _scope = 'company';
+                      _reload();
+                    }),
+                  ),
+                  ChoiceChip(
+                    label: Text(l10n.branch),
+                    selected: _scope == 'branch',
+                    onSelected: (_) => setState(() {
+                      _scope = 'branch';
+                      _branchId ??= _branches.isEmpty
+                          ? null
+                          : _branches.first.id;
+                      _reload();
+                    }),
+                  ),
+                  ChoiceChip(
+                    label: Text(l10n.employeeScope),
+                    selected: _scope == 'employee',
+                    onSelected: (_) => setState(() {
+                      _scope = 'employee';
+                      _employeeId ??= _employees.isEmpty
+                          ? null
+                          : _employees.first.id;
+                      if (_employeeId != null) {
+                        _bulkEmployeeIds
+                          ..clear()
+                          ..add(_employeeId!);
+                      }
+                      if (_employees.isNotEmpty) {
+                        for (final branch in _branches) {
+                          if (branch.name == _employees.first.branchName) {
+                            _branchId = branch.id;
+                            break;
+                          }
+                        }
+                      }
+                      _reload();
+                    }),
+                  ),
+                ],
+              ),
+              if (_scope != 'company')
+                DropdownButtonFormField<String>(
+                  // ignore: deprecated_member_use
+                  value: _branchId,
+                  decoration: InputDecoration(labelText: l10n.branch),
+                  items: [
+                    for (final branch in _branches)
+                      DropdownMenuItem(
+                        value: branch.id,
+                        child: Text(branch.name),
+                      ),
+                  ],
+                  onChanged: (value) => setState(() {
+                    _branchId = value;
+                    _reload();
+                  }),
+                ),
+              if (_scope == 'employee') ...[
+                Text(l10n.bulkEmployees),
+                for (final employee in _employees)
+                  CheckboxListTile(
+                    value: _bulkEmployeeIds.contains(employee.id),
+                    title: Text('${employee.name} • ${employee.code}'),
+                    onChanged: (selected) => setState(() {
+                      if (selected == true) {
+                        _bulkEmployeeIds.add(employee.id);
+                      } else {
+                        _bulkEmployeeIds.remove(employee.id);
+                      }
+                      _employeeId = _bulkEmployeeIds.isEmpty
+                          ? null
+                          : _bulkEmployeeIds.first;
+                      _reload();
+                    }),
+                  ),
+              ],
               GlassCard(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(l10n.weeklySchedule(schedule.branchName)),
+                    Text(_sourceLabel(context, schedule)),
                     Text('${l10n.effective}: '),
                     LtrText(schedule.effectiveOn),
                     if (schedule.inherited) Text(l10n.inherited),
@@ -169,8 +459,8 @@ class _SchedulesPageState extends State<SchedulesPage> {
           PrimaryButton(
             label: l10n.addOrEditShift,
             onPressed: () async {
-              final schedule = await _future;
-              if (mounted) {
+              final schedule = _schedule;
+              if (schedule != null && mounted) {
                 await _edit(schedule);
               }
             },

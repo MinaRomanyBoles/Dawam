@@ -13,7 +13,11 @@ class RecordingScheduleRepository implements ScheduleRepository {
   DateTime? savedOn;
 
   @override
-  Future<ScheduleSummary> load(String companyId, {String? branchId}) async {
+  Future<ScheduleSummary> load(
+    String companyId, {
+    String? branchId,
+    String? employeeId,
+  }) async {
     return const ScheduleSummary(
       branchName: 'HQ',
       effectiveOn: '2026-04-01',
@@ -34,6 +38,29 @@ class RecordingScheduleRepository implements ScheduleRepository {
     required String startHm,
     required String endHm,
     required DateTime effectiveOn,
+    String? branchId,
+    String? employeeId,
+    Map<String, Map<String, String>?>? weekPattern,
+  }) async {
+    savedOn = effectiveOn;
+  }
+
+  @override
+  Future<void> saveExceptionsBulk({
+    required String companyId,
+    required List<String> employeeIds,
+    required ScheduleException exception,
+    required bool resolveConflict,
+  }) async {}
+
+  @override
+  Future<void> saveSchedulesBulk({
+    required String companyId,
+    required List<String> employeeIds,
+    required String startHm,
+    required String endHm,
+    required DateTime effectiveOn,
+    Map<String, Map<String, String>?>? weekPattern,
   }) async {
     savedOn = effectiveOn;
   }

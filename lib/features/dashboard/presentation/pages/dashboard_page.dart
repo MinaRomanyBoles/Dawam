@@ -9,8 +9,13 @@ import '../../../../core/design/aurora_widgets.dart';
 import '../../../../core/design/manager_nav.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/time/cairo_time.dart';
+import '../../../../core/l10n/failure_l10n.dart';
+import '../../../organizations/domain/org_models.dart';
+import '../../../organizations/domain/organization_repository.dart';
+import '../../../organizations/presentation/bloc/organization_cubit.dart';
 import '../../domain/dashboard_models.dart';
 import '../../domain/dashboard_repository.dart';
+import '../bloc/dashboard_cubit.dart';
 
 class DashboardPage extends StatefulWidget {
   const DashboardPage({super.key, required this.companyId});
@@ -24,12 +29,42 @@ class _DashboardPageState extends State<DashboardPage> {
   DashboardSnapshot? _data;
   Object? _error;
   Timer? _poll;
+  String? _branchId;
+  List<BranchSummary> _branches = const [];
+  DashboardCubit? _cubit;
+  OrganizationCubit? _orgCubit;
 
   @override
   void initState() {
     super.initState();
-    _load();
     _poll = Timer.periodic(const Duration(seconds: 60), (_) => _load());
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _cubit ??= DashboardCubit(
+      repository: context.read<DashboardRepository>(),
+      coordinator: context.read<CompanyFlowCoordinator>(),
+      companyId: widget.companyId,
+    );
+    _orgCubit ??= OrganizationCubit(
+      repository: context.read<OrganizationRepository>(),
+      companyId: widget.companyId,
+    );
+    _loadBranches();
+    _load();
+  }
+
+  Future<void> _loadBranches() async {
+    final cubit = _orgCubit;
+    if (cubit == null) {
+      return;
+    }
+    await cubit.load();
+    if (mounted && cubit == _orgCubit) {
+      setState(() => _branches = cubit.state.branches);
+    }
   }
 
   @override
@@ -38,6 +73,19 @@ class _DashboardPageState extends State<DashboardPage> {
     if (oldWidget.companyId != widget.companyId) {
       _data = null;
       _error = null;
+      _branchId = null;
+      _cubit?.close();
+      _cubit = DashboardCubit(
+        repository: context.read<DashboardRepository>(),
+        coordinator: context.read<CompanyFlowCoordinator>(),
+        companyId: widget.companyId,
+      );
+      _orgCubit?.close();
+      _orgCubit = OrganizationCubit(
+        repository: context.read<OrganizationRepository>(),
+        companyId: widget.companyId,
+      );
+      _loadBranches();
       _load();
     }
   }
@@ -45,31 +93,24 @@ class _DashboardPageState extends State<DashboardPage> {
   @override
   void dispose() {
     _poll?.cancel();
+    _cubit?.close();
+    _orgCubit?.close();
     super.dispose();
   }
 
   Future<void> _load() async {
-    final coordinator = context.read<CompanyFlowCoordinator>();
-    final started = coordinator.generation;
-    try {
-      final data = await context.read<DashboardRepository>().read(
-        widget.companyId,
-      );
-      final accepted = coordinator.acceptIfCurrent(
-        companyId: widget.companyId,
-        startedGeneration: started,
-        value: data,
-      );
-      if (!mounted || accepted == null) {
-        return;
-      }
-      setState(() {
-        _data = accepted;
-        _error = null;
-      });
-    } catch (error) {
-      if (mounted) setState(() => _error = error);
+    final cubit = _cubit;
+    if (cubit == null) {
+      return;
     }
+    await cubit.load(branchId: _branchId);
+    if (!mounted || cubit != _cubit) {
+      return;
+    }
+    setState(() {
+      _data = cubit.state.data;
+      _error = cubit.state.error;
+    });
   }
 
   @override
@@ -102,7 +143,7 @@ class _DashboardPageState extends State<DashboardPage> {
           ? SystemStateView(
               kind: SystemStateKind.error,
               title: l10n.errorTitle,
-              body: _error.toString(),
+              body: localizeFailure(context, _error),
               actionLabel: l10n.retry,
               onAction: _load,
             )
@@ -114,7 +155,29 @@ class _DashboardPageState extends State<DashboardPage> {
             )
           : ListView(
               children: [
-                Text('${_data!.companyName} / ${_data!.branchName}'),
+                DropdownButtonFormField<String?>(
+                  // ignore: deprecated_member_use
+                  value: _branchId,
+                  decoration: InputDecoration(labelText: l10n.branch),
+                  items: [
+                    DropdownMenuItem<String?>(
+                      value: null,
+                      child: Text(l10n.allBranches),
+                    ),
+                    for (final branch in _branches)
+                      DropdownMenuItem<String?>(
+                        value: branch.id,
+                        child: Text(branch.name),
+                      ),
+                  ],
+                  onChanged: (value) {
+                    setState(() => _branchId = value);
+                    _load();
+                  },
+                ),
+                Text(
+                  '${_data!.companyName} / ${_branchId == null ? context.l10n.allBranches : _data!.branchName}',
+                ),
                 Text(l10n.lastSync),
                 LtrText(CairoTime.formatHm(_data!.updatedAt)),
                 const SizedBox(height: 12),

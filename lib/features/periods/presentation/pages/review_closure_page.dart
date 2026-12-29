@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/design/aurora_widgets.dart';
+import '../../../../core/l10n/failure_l10n.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/network/app_failure.dart';
 import '../../domain/period_models.dart';
@@ -58,7 +59,7 @@ class _ReviewClosurePageState extends State<ReviewClosurePage> {
       });
     } on AppFailure catch (failure) {
       if (!mounted) return;
-      setState(() => _error = failure.message);
+      setState(() => _error = localizeFailure(context, failure));
     } catch (_) {
       if (!mounted) return;
       setState(() => _error = context.l10n.errorTitle);

@@ -17,12 +17,6 @@ class VerifyLocationPage extends StatefulWidget {
 
 class _VerifyLocationPageState extends State<VerifyLocationPage> {
   @override
-  void initState() {
-    super.initState();
-    context.read<PunchBloc>().add(PunchLocationConfirmed());
-  }
-
-  @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return BlocConsumer<PunchBloc, PunchState>(
@@ -74,7 +68,7 @@ class _VerifyLocationPageState extends State<VerifyLocationPage> {
                     LtrText(
                       reading == null
                           ? '—'
-                          : '${reading.lat.toStringAsFixed(4)}, ${reading.lng.toStringAsFixed(4)} (±${reading.accuracyM.toStringAsFixed(0)}m)',
+                          : '±${reading.accuracyM.toStringAsFixed(0)}m',
                     ),
                   ],
                 ),

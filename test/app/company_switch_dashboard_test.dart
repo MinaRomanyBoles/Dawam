@@ -19,7 +19,7 @@ class DelayedDashboardRepository implements DashboardRepository {
   final reads = <String>[];
 
   @override
-  Future<DashboardSnapshot> read(String companyId) async {
+  Future<DashboardSnapshot> read(String companyId, {String? branchId}) async {
     reads.add(companyId);
     if (companyId == 'company-a') {
       await delayA.future;
@@ -70,7 +70,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
       expect(find.byType(DashboardPage), findsOneWidget);
-      expect(find.text('Company A / HQ'), findsNothing);
+      expect(find.text('Company A / All branches'), findsNothing);
       expect(dashboard.reads, contains('company-a'));
 
       coordinator.selectCompany('company-b');
@@ -81,14 +81,14 @@ void main() {
       );
       await tester.pump();
       expect(dashboard.reads, contains('company-b'));
-      expect(find.text('Company B / HQ'), findsOneWidget);
-      expect(find.text('Company A / HQ'), findsNothing);
+      expect(find.text('Company B / All branches'), findsOneWidget);
+      expect(find.text('Company A / All branches'), findsNothing);
 
       delayA.complete();
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
-      expect(find.text('Company B / HQ'), findsOneWidget);
-      expect(find.text('Company A / HQ'), findsNothing);
+      expect(find.text('Company B / All branches'), findsOneWidget);
+      expect(find.text('Company A / All branches'), findsNothing);
       expect(coordinator.companyId, 'company-b');
       expect(dashboard.reads, containsAll(['company-a', 'company-b']));
     },

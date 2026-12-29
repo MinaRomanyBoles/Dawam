@@ -47,3 +47,15 @@ class CreatedEmployee {
   final EmployeeSummary employee;
   final String pinOnce;
 }
+
+class ImportedEmployee {
+  const ImportedEmployee({
+    required this.id,
+    required this.code,
+    required this.name,
+  });
+
+  final String id;
+  final String code;
+  final String name;
+}

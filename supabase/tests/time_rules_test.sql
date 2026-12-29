@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(19);
+SELECT plan(26);
 
 -- Worked examples use a 09:00-17:00 Cairo shift on 2026-03-02.
 CREATE TEMP TABLE shift_win AS
@@ -97,6 +97,29 @@ SELECT private.compute_metrics(
 
 SELECT is((SELECT (m->>'recorded')::bigint FROM ex6), 7200000000::bigint, 'ex6 mission recorded 2:00');
 SELECT is((SELECT (m->>'shortfall')::bigint FROM ex6), 21600000000::bigint, 'ex6 mission shortfall 6:00 without auto fill');
+SELECT is((SELECT (m->>'covered')::bigint FROM ex6), 7200000000::bigint, 'ex6 mission covers only completed hours');
+SELECT is((SELECT (m->>'off_day')::bigint FROM ex6), 0::bigint, 'ex6 mission hours are not off-day work');
+SELECT is((SELECT (m->>'partial')::boolean FROM ex6), false, 'ex6 complete mission pair is not partial');
+
+CREATE TEMP TABLE ex6_none AS
+SELECT private.compute_metrics(
+  (SELECT starts_at FROM shift_win),
+  (SELECT ends_at FROM shift_win),
+  ARRAY[]::tstzrange[],
+  'mission', true, NULL
+) AS m;
+SELECT is((SELECT (m->>'covered')::bigint FROM ex6_none), 28800000000::bigint, 'mission without punches covers eight hours');
+SELECT is((SELECT (m->>'recorded')::bigint FROM ex6_none), 0::bigint, 'mission without punches records zero');
+
+CREATE TEMP TABLE ex6_partial AS
+SELECT private.compute_metrics(
+  (SELECT starts_at FROM shift_win),
+  (SELECT ends_at FROM shift_win),
+  ARRAY[]::tstzrange[],
+  'mission', false, NULL
+) AS m;
+SELECT is((SELECT m->>'status' FROM ex6_partial), 'partial', 'incomplete mission with no completed span stays partial');
+SELECT isnt((SELECT (m->>'covered')::bigint FROM ex6_partial), 28800000000::bigint, 'incomplete mission does not award remaining hours');
 
 SELECT is((SELECT start_day FROM overnight), '2026-03-31'::date, 'overnight shift belongs to Cairo start date');
 SELECT isnt((SELECT start_day FROM overnight), (SELECT end_day FROM overnight), 'overnight ends on the next Cairo date');

@@ -5,8 +5,9 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/design/aurora_widgets.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/network/app_failure.dart';
-import '../../domain/org_models.dart';
+import '../../../../core/l10n/failure_l10n.dart';
 import '../../domain/organization_repository.dart';
+import '../bloc/organization_cubit.dart';
 
 class CompaniesBranchesPage extends StatefulWidget {
   const CompaniesBranchesPage({super.key, required this.companyId});
@@ -18,26 +19,33 @@ class CompaniesBranchesPage extends StatefulWidget {
 }
 
 class _CompaniesBranchesPageState extends State<CompaniesBranchesPage> {
-  late Future<List<BranchSummary>> _future;
+  OrganizationCubit? _cubit;
 
   @override
-  void initState() {
-    super.initState();
-    _reload();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _cubit ??= OrganizationCubit(
+      repository: context.read<OrganizationRepository>(),
+      companyId: widget.companyId,
+    )..load();
   }
 
   @override
   void didUpdateWidget(covariant CompaniesBranchesPage oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.companyId != widget.companyId) {
-      setState(_reload);
+      _cubit?.close();
+      _cubit = OrganizationCubit(
+        repository: context.read<OrganizationRepository>(),
+        companyId: widget.companyId,
+      )..load();
     }
   }
 
-  void _reload() {
-    _future = context.read<OrganizationRepository>().listBranches(
-      widget.companyId,
-    );
+  @override
+  void dispose() {
+    _cubit?.close();
+    super.dispose();
   }
 
   @override
@@ -53,31 +61,31 @@ class _CompaniesBranchesPageState extends State<CompaniesBranchesPage> {
           icon: const Icon(Icons.add),
         ),
       ),
-      body: FutureBuilder<List<BranchSummary>>(
-        future: _future,
+      body: BlocBuilder<OrganizationCubit, OrganizationState>(
+        bloc: _cubit,
         builder: (context, snapshot) {
-          if (!snapshot.hasData && !snapshot.hasError) {
+          if (snapshot.loading && snapshot.branches.isEmpty) {
             return SystemStateView(
               kind: SystemStateKind.loading,
               title: l10n.loading,
               body: l10n.registeredBranches,
             );
           }
-          if (snapshot.hasError) {
+          if (snapshot.error != null) {
             final err = snapshot.error;
             final body =
                 err is AppFailure && err.code == 'backend_upgrade_required'
                 ? l10n.backendUpgradeRequired
-                : err.toString();
+                : localizeFailure(context, err);
             return SystemStateView(
               kind: SystemStateKind.error,
               title: l10n.errorTitle,
               body: body,
               actionLabel: l10n.retry,
-              onAction: () => setState(_reload),
+              onAction: () => _cubit?.load(),
             );
           }
-          final branches = snapshot.data ?? const [];
+          final branches = snapshot.branches;
           if (branches.isEmpty) {
             return SystemStateView(
               kind: SystemStateKind.empty,

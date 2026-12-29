@@ -272,6 +272,7 @@ class EmptyEmployeeRepository implements EmployeeRepository {
     required String companyId,
     required String fileName,
     required List<int> bytes,
+    String? defaultBranchId,
   }) async => ImportPreview(
     previewId: 'p1',
     fileName: fileName,
@@ -280,10 +281,11 @@ class EmptyEmployeeRepository implements EmployeeRepository {
   );
 
   @override
-  Future<void> commitImport({
+  Future<List<ImportedEmployee>> commitImport({
     required String companyId,
     required String previewId,
-  }) async {}
+    String? defaultBranchId,
+  }) async => const [];
 
   @override
   Future<void> transfer({
@@ -306,7 +308,11 @@ class EmptyEmployeeRepository implements EmployeeRepository {
 
 class EmptyScheduleRepository implements ScheduleRepository {
   @override
-  Future<ScheduleSummary> load(String companyId, {String? branchId}) async {
+  Future<ScheduleSummary> load(
+    String companyId, {
+    String? branchId,
+    String? employeeId,
+  }) async {
     return const ScheduleSummary(
       branchName: 'HQ',
       effectiveOn: '2026-12-01',
@@ -330,6 +336,9 @@ class EmptyScheduleRepository implements ScheduleRepository {
     required String startHm,
     required String endHm,
     required DateTime effectiveOn,
+    String? branchId,
+    String? employeeId,
+    Map<String, Map<String, String>?>? weekPattern,
   }) async {}
 
   @override
@@ -338,6 +347,24 @@ class EmptyScheduleRepository implements ScheduleRepository {
     required ScheduleException exception,
     required bool resolveConflict,
   }) async => null;
+
+  @override
+  Future<void> saveExceptionsBulk({
+    required String companyId,
+    required List<String> employeeIds,
+    required ScheduleException exception,
+    required bool resolveConflict,
+  }) async {}
+
+  @override
+  Future<void> saveSchedulesBulk({
+    required String companyId,
+    required List<String> employeeIds,
+    required String startHm,
+    required String endHm,
+    required DateTime effectiveOn,
+    Map<String, Map<String, String>?>? weekPattern,
+  }) async {}
 }
 
 class EmptySessionRepository implements BranchSessionRepository {
@@ -379,7 +406,7 @@ class EmptySessionRepository implements BranchSessionRepository {
 
 class EmptyDashboardRepository implements DashboardRepository {
   @override
-  Future<DashboardSnapshot> read(String companyId) async {
+  Future<DashboardSnapshot> read(String companyId, {String? branchId}) async {
     return DashboardSnapshot(
       managerName: 'Sara',
       companyName: 'Co',
@@ -410,6 +437,17 @@ class EmptyReviewRepository implements ReviewRepository {
       const MonthSummary(recordedMinutes: 0, presentDays: 0, lateMinutes: 0);
 
   @override
+  Future<List<ReviewDetail>> listHistory(
+    String companyId,
+    String employeeId,
+  ) async => const [];
+
+  @override
+  Future<ReviewDetail> loadPunch(String companyId, String punchId) async {
+    return load(companyId, punchId);
+  }
+
+  @override
   Future<ReviewDetail> load(String companyId, String reviewId) async {
     return ReviewDetail(
       id: 'r1',
@@ -433,6 +471,8 @@ class EmptyReviewRepository implements ReviewRepository {
     required String reason,
     required int expectedVersion,
     required ReviewDetail preview,
+    bool voided = false,
+    String? action,
   }) async => DateTime.utc(2026, 3, 2, 15);
 
   @override

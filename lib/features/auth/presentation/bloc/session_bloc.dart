@@ -1,5 +1,6 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../domain/auth_repository.dart';
 import '../../domain/biometric_gateway.dart';
@@ -53,6 +54,39 @@ class SessionBloc extends Bloc<SessionEvent, SessionState> {
   final AuthRepository _auth;
   final BiometricGateway _biometrics;
   String? _handledLink;
+  String? _pendingPath;
+  static const _pendingKey = 'dawam_pending_auth_path';
+
+  void expectCallback() {
+    _pendingPath = '/callback';
+    _storePending('/callback');
+  }
+
+  void expectRecovery() {
+    _pendingPath = '/recovery';
+    _storePending('/recovery');
+  }
+
+  Future<void> _storePending(String? path) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (path == null) {
+        await prefs.remove(_pendingKey);
+      } else {
+        await prefs.setString(_pendingKey, path);
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _restorePending() async {
+    if (_pendingPath != null) {
+      return;
+    }
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      _pendingPath = prefs.getString(_pendingKey);
+    } catch (_) {}
+  }
 
   Future<void> _onStarted(
     SessionStarted event,
@@ -60,12 +94,14 @@ class SessionBloc extends Bloc<SessionEvent, SessionState> {
   ) async {
     emit(state.copyWith(busy: true, errorMessage: null));
     try {
+      await _restorePending();
       final user = await _auth.currentUser();
       if (user == null) {
         emit(const SessionState(status: AuthStatus.unauthenticated));
         return;
       }
       if (!user.emailConfirmed) {
+        expectCallback();
         emit(
           SessionState(
             status: AuthStatus.awaitingVerification,
@@ -81,7 +117,7 @@ class SessionBloc extends Bloc<SessionEvent, SessionState> {
       emit(
         SessionState(
           status: AuthStatus.unauthenticated,
-          errorMessage: error.toString(),
+          errorMessage: 'auth_failed',
         ),
       );
     }
@@ -160,6 +196,22 @@ class SessionBloc extends Bloc<SessionEvent, SessionState> {
         uri.queryParameters.containsKey('access_token') ||
         uri.fragment.contains('access_token') ||
         uri.fragment.contains('code=');
+    await _restorePending();
+    if (state.status == AuthStatus.awaitingVerification) {
+      _pendingPath ??= '/callback';
+    }
+    if (_pendingPath == null || uri.path != _pendingPath) {
+      emit(
+        state.copyWith(
+          busy: false,
+          errorMessage: 'invalid_auth_link',
+          status: state.identity == null
+              ? AuthStatus.unauthenticated
+              : state.status,
+        ),
+      );
+      return;
+    }
     if (!pathOk || !hasProof) {
       emit(
         state.copyWith(
@@ -173,6 +225,8 @@ class SessionBloc extends Bloc<SessionEvent, SessionState> {
       return;
     }
     _handledLink = key;
+    _pendingPath = null;
+    await _storePending(null);
     emit(state.copyWith(busy: true, errorMessage: null));
     try {
       if (uri.path == '/callback') {
@@ -197,7 +251,7 @@ class SessionBloc extends Bloc<SessionEvent, SessionState> {
         ),
       );
     } catch (error) {
-      emit(state.copyWith(busy: false, errorMessage: error.toString()));
+      emit(state.copyWith(busy: false, errorMessage: 'invalid_auth_link'));
     }
   }
 
@@ -205,6 +259,7 @@ class SessionBloc extends Bloc<SessionEvent, SessionState> {
     SessionVerificationPending event,
     Emitter<SessionState> emit,
   ) {
+    expectCallback();
     emit(
       SessionState(
         status: AuthStatus.awaitingVerification,

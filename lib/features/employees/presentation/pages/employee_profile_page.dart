@@ -3,7 +3,9 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/design/aurora_widgets.dart';
+import '../../../../core/l10n/failure_l10n.dart';
 import '../../../../core/l10n/l10n.dart';
+import '../../../reviews/domain/review_models.dart';
 import '../../../reviews/domain/review_repository.dart';
 import '../../domain/employee_models.dart';
 import '../../domain/employee_repository.dart';
@@ -42,11 +44,16 @@ class _EmployeeProfilePageState extends State<EmployeeProfilePage> {
       widget.companyId,
       widget.employeeId,
     );
+    final history = await reviews.listHistory(
+      widget.companyId,
+      widget.employeeId,
+    );
     return _ProfileData(
       employee,
       summary.recordedMinutes,
       summary.presentDays,
       summary.lateMinutes,
+      history,
     );
   }
 
@@ -72,7 +79,7 @@ class _EmployeeProfilePageState extends State<EmployeeProfilePage> {
             return SystemStateView(
               kind: SystemStateKind.error,
               title: l10n.errorTitle,
-              body: snapshot.error.toString(),
+              body: localizeFailure(context, snapshot.error),
             );
           }
           final data = snapshot.data!;
@@ -112,6 +119,21 @@ class _EmployeeProfilePageState extends State<EmployeeProfilePage> {
                   '/manager/${widget.companyId}/employees/${widget.employeeId}/manage',
                 ),
               ),
+              Text(l10n.historyMovements),
+              for (final punch in data.history)
+                ListTile(
+                  title: Text(punch.targetAction),
+                  subtitle: LtrText(
+                    '${punch.shiftLabel} ${punch.checkInHm}${punch.checkOutHm ?? ''}',
+                  ),
+                  onTap: () => context.go(
+                    '/manager/${widget.companyId}/punches/${punch.punchId}',
+                  ),
+                ),
+              ListTile(
+                title: Text(l10n.correctRecord),
+                onTap: () => context.go('/manager/${widget.companyId}/alerts'),
+              ),
               ListTile(
                 title: Text(l10n.resetPin),
                 onTap: () => context.go(
@@ -132,9 +154,11 @@ class _ProfileData {
     this.recordedMinutes,
     this.presentDays,
     this.lateMinutes,
+    this.history,
   );
   final EmployeeSummary employee;
   final int recordedMinutes;
   final int presentDays;
   final int lateMinutes;
+  final List<ReviewDetail> history;
 }

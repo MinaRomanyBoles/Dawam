@@ -29,7 +29,7 @@ class _FakeGeolocator extends GeolocatorPlatform {
     return Position(
       longitude: 0,
       latitude: 0,
-      timestamp: DateTime.utc(2026, 12, 24, 10),
+      timestamp: DateTime.now().toUtc(),
       accuracy: accuracy,
       altitude: 0,
       altitudeAccuracy: 0,

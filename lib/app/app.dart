@@ -187,6 +187,9 @@ class _DawamAppState extends State<DawamApp> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _connectivityCubit.refresh();
+    }
     if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden) {
       // Fail-closed Q16: always lock an authenticated manager session on pause,

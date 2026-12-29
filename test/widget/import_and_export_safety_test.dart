@@ -66,19 +66,22 @@ class _ScriptedEmployeeRepo extends EmptyEmployeeRepository {
     required String companyId,
     required String fileName,
     required List<int> bytes,
+    String? defaultBranchId,
   }) {
     return previewHandlers.removeAt(0)(fileName);
   }
 
   @override
-  Future<void> commitImport({
+  Future<List<ImportedEmployee>> commitImport({
     required String companyId,
     required String previewId,
+    String? defaultBranchId,
   }) async {
     committedIds.add(previewId);
     if (commitGate != null) {
       await commitGate!.future;
     }
+    return const [];
   }
 }
 

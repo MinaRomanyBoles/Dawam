@@ -93,7 +93,7 @@ stateDiagram-v2
 ```mermaid
 sequenceDiagram
     actor M as Manager
-    participant A as ReviewBloc
+    participant A as ReviewCubit
     participant R as Manager RPC
     participant D as PostgreSQL
     M->>A: Correct time and provide reason
@@ -115,7 +115,7 @@ sequenceDiagram
 ```mermaid
 sequenceDiagram
     actor M as Manager
-    participant A as ReportsBloc
+    participant A as ReportsCubit
     participant R as Report RPC
     participant D as PostgreSQL
     M->>A: Open report with filters

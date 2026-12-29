@@ -15,10 +15,12 @@ abstract class EmployeeRepository {
     required String companyId,
     required String fileName,
     required List<int> bytes,
+    String? defaultBranchId,
   });
-  Future<void> commitImport({
+  Future<List<ImportedEmployee>> commitImport({
     required String companyId,
     required String previewId,
+    String? defaultBranchId,
   });
   Future<void> transfer({
     required String companyId,

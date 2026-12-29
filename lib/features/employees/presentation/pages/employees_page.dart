@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/design/aurora_widgets.dart';
 import '../../../../core/design/manager_nav.dart';
+import '../../../../core/l10n/failure_l10n.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../domain/employee_models.dart';
 import '../../domain/employee_repository.dart';
@@ -85,7 +86,7 @@ class _EmployeesPageState extends State<EmployeesPage> {
                   return SystemStateView(
                     kind: SystemStateKind.error,
                     title: l10n.errorTitle,
-                    body: snapshot.error.toString(),
+                    body: localizeFailure(context, snapshot.error),
                   );
                 }
                 final rows = snapshot.data ?? const [];

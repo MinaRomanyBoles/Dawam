@@ -104,6 +104,7 @@ class _ManagerSignInPageState extends State<ManagerSignInPage> {
               label: l10n.continueGoogle,
               onPressed: () async {
                 try {
+                  context.read<SessionBloc>().expectCallback();
                   await context.read<AuthRepository>().signInWithGoogle();
                 } on AppFailure catch (failure) {
                   setState(

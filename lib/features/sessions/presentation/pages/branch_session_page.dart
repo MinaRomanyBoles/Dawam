@@ -51,8 +51,68 @@ class _BranchSessionPageState extends State<BranchSessionPage> {
     if (continuous) {
       return null;
     }
-    final cairo = CairoTime.toCairo(DateTime.now().toUtc());
-    return DateTime.utc(cairo.year, cairo.month, cairo.day, 21, 59);
+    return _sessionEndUtc;
+  }
+
+  DateTime? _sessionEndUtc;
+
+  Future<bool> _pickSessionEnd() async {
+    final cairoNow = CairoTime.toCairo(DateTime.now().toUtc());
+    final date = await showDatePicker(
+      context: context,
+      initialDate: DateTime(cairoNow.year, cairoNow.month, cairoNow.day),
+      firstDate: DateTime(cairoNow.year, cairoNow.month, cairoNow.day),
+      lastDate: DateTime(cairoNow.year + 1, cairoNow.month, cairoNow.day),
+    );
+    if (date == null || !mounted) {
+      return false;
+    }
+    final time = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(hour: cairoNow.hour, minute: cairoNow.minute),
+    );
+    if (time == null || !mounted) {
+      return false;
+    }
+    final hm =
+        '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}';
+    try {
+      final utc = CairoTime.utcFromLocal(localDate: date, hm: hm);
+      if (!utc.isAfter(DateTime.now().toUtc())) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.l10n.sessionEndRequired)),
+        );
+        return false;
+      }
+      setState(() => _sessionEndUtc = utc);
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(context.l10n.sessionEnd),
+          content: LtrText(
+            '${CairoTime.formatDate(utc)} ${CairoTime.formatHm(utc)}',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: Text(context.l10n.cancel),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: Text(context.l10n.save),
+            ),
+          ],
+        ),
+      );
+      return confirmed == true;
+    } on CairoTimeException {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.l10n.sessionEndRequired)),
+        );
+      }
+      return false;
+    }
   }
 
   Future<void> _control(
@@ -62,7 +122,18 @@ class _BranchSessionPageState extends State<BranchSessionPage> {
     bool? requiresQr,
     bool? requiresLocation,
   }) async {
-    await context.read<BranchSessionRepository>().control(
+    final timedStart = action == 'start' && !(continuous ?? session.continuous);
+    if (timedStart) {
+      final picked = await _pickSessionEnd();
+      if (!picked) {
+        return;
+      }
+    }
+    if (!mounted) {
+      return;
+    }
+    final sessions = context.read<BranchSessionRepository>();
+    await sessions.control(
       companyId: widget.companyId,
       branchId: widget.branchId,
       action: action,
@@ -96,7 +167,7 @@ class _BranchSessionPageState extends State<BranchSessionPage> {
             return SystemStateView(
               kind: SystemStateKind.error,
               title: l10n.errorTitle,
-              body: snapshot.error.toString(),
+              body: context.l10n.errorTitle,
             );
           }
           final session = snapshot.data!;

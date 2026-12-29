@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/design/aurora_widgets.dart';
+import '../../../../core/l10n/failure_l10n.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/network/app_failure.dart';
 import '../../domain/period_models.dart';
@@ -65,7 +66,7 @@ class _ClosedMonthPageState extends State<ClosedMonthPage> {
       if (!mounted) return;
       setState(() {
         _record = null;
-        _loadError = failure.message;
+        _loadError = localizeFailure(context, failure);
         _loading = false;
       });
     } catch (_) {
@@ -119,7 +120,7 @@ class _ClosedMonthPageState extends State<ClosedMonthPage> {
         await _load(preserveBanner: context.l10n.closureStaleReload);
         return;
       }
-      setState(() => _error = failure.message);
+      setState(() => _error = localizeFailure(context, failure));
     } catch (_) {
       if (!mounted) return;
       setState(() => _error = context.l10n.errorTitle);

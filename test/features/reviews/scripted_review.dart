@@ -29,6 +29,16 @@ class ScriptedReviewRepository implements ReviewRepository {
   }
 
   @override
+  Future<List<ReviewDetail>> listHistory(
+    String companyId,
+    String employeeId,
+  ) async => [detail];
+
+  @override
+  Future<ReviewDetail> loadPunch(String companyId, String punchId) async =>
+      detail;
+
+  @override
   Future<ReviewDetail> load(String companyId, String reviewId) async => detail;
 
   @override
@@ -41,6 +51,8 @@ class ScriptedReviewRepository implements ReviewRepository {
     required String reason,
     required int expectedVersion,
     required ReviewDetail preview,
+    bool voided = false,
+    String? action,
   }) async {
     lastLocalDate = localDate;
     lastHm = newExitHm;

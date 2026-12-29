@@ -49,6 +49,7 @@ class _RegisterPageState extends State<RegisterPage> {
         password: _password.text,
       );
       if (!mounted) return;
+      context.read<SessionBloc>().expectCallback();
       context.read<SessionBloc>().add(
         SessionVerificationPending(_email.text.trim()),
       );

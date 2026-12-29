@@ -23,15 +23,15 @@
 | الميزة | BLoC الرئيسي | المسؤولية |
 |---|---|---|
 | `auth` | SessionBloc | الدخول والتأكيد والاستعادة وقفل المدير |
-| `organizations` | CompanyBloc | الشركة النشطة والفروع والأقسام وإحداثيات الفرع |
-| `employees` | EmployeesBloc وImportBloc | الملف والتكليفات والنقل وإعادة التوظيف والدفعة |
-| `schedules` | ScheduleBloc | الجداول والورديات والاستثناءات والتقويم |
-| `sessions` | BranchSessionBloc | الجلسات والرمز وسياسة التحقق |
+| `organizations` | OrganizationCubit | الشركة النشطة والفروع والأقسام وإحداثيات الفرع |
+| `employees` | صفحات تستدعي `EmployeeRepository` عبر حقن المنشئ؛ لم يُضف `EmployeesBloc`/`ImportBloc` بعد | الملف والتكليفات والنقل وإعادة التوظيف والدفعة |
+| `schedules` | ScheduleCubit | الجداول والورديات والاستثناءات والتقويم |
+| `sessions` | صفحات تستدعي `BranchSessionRepository`؛ لم يُضف `BranchSessionBloc` بعد | الجلسات والرمز وسياسة التحقق |
 | `attendance` | PunchBloc | محاولة الموظف والإيصال واستعادة نتيجة مجهولة |
-| `reviews` | ReviewBloc | الحركات الناقصة والتصحيح والقرار اليدوي |
-| `dashboard` و`alerts` | DashboardBloc وAlertsBloc | المتابعة الحالية ومركز التنبيهات |
-| `reports` | ReportsBloc | اختيار الفلاتر وعرض آخر نسخة وتحديثها وتصديرها |
-| `periods` | PeriodBloc | فحص الإغلاق والإغلاق وإعادة الفتح لكل فرع |
+| `reviews` | ReviewCubit | الحركات الناقصة والتصحيح والقرار اليدوي |
+| `dashboard` و`alerts` | DashboardCubit وAlertsCubit | المتابعة الحالية ومركز التنبيهات |
+| `reports` | ReportsCubit | اختيار الفلاتر وعرض آخر نسخة وتحديثها وتصديرها |
+| `periods` | صفحات تستدعي `PeriodRepository`؛ لم يُضف `PeriodBloc` بعد | فحص الإغلاق والإغلاق وإعادة الفتح لكل فرع |
 | `settings` | PreferencesBloc | اختيار لغة الواجهة وتفضيلاتها المحلية |
 
 ## قواعد الاعتماد

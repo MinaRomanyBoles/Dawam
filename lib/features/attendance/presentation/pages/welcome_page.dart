@@ -7,6 +7,7 @@ import '../../../../core/design/aurora_widgets.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../settings/domain/preferences_repository.dart';
 import '../../../settings/presentation/bloc/preferences_bloc.dart';
+import '../bloc/punch_bloc.dart';
 
 class WelcomePage extends StatelessWidget {
   const WelcomePage({super.key, this.invalidLink = false});
@@ -66,6 +67,18 @@ class WelcomePage extends StatelessWidget {
                       child: Text(
                         l10n.invalidBranchLink,
                         style: const TextStyle(color: AuroraTokens.error),
+                      ),
+                    ),
+                  if (context.watch<PunchBloc>().state.recoveryRequestId !=
+                      null)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: SecondaryButton(
+                        label: l10n.resumePreviousAttempt,
+                        onPressed: () {
+                          context.read<PunchBloc>().add(PunchResumeRecovery());
+                          context.go('/punch/unknown');
+                        },
                       ),
                     ),
                   Image.asset(

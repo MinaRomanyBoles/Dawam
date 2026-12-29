@@ -12,19 +12,32 @@ class SupabaseScheduleRepository implements ScheduleRepository {
   final RpcClient _rpc;
 
   @override
-  Future<ScheduleSummary> load(String companyId, {String? branchId}) async {
+  Future<ScheduleSummary> load(
+    String companyId, {
+    String? branchId,
+    String? employeeId,
+  }) async {
     final versions = await _rpc.select(
       'schedule_versions',
       companyId: companyId,
     );
     final todayKey = CairoTime.formatDate(DateTime.now().toUtc());
     Map<String, dynamic>? chosen;
+    var chosenRank = -1;
     for (final row in versions) {
-      final matchesBranch = branchId == null
-          ? row['branch_id'] == null
-          : row['branch_id']?.toString() == branchId ||
-                row['branch_id'] == null;
-      if (!matchesBranch || row['employee_id'] != null) {
+      final rowEmployee = row['employee_id']?.toString();
+      final rowBranch = row['branch_id']?.toString();
+      var rank = -1;
+      if (employeeId != null && rowEmployee == employeeId) {
+        rank = 3;
+      } else if (rowEmployee == null &&
+          branchId != null &&
+          rowBranch == branchId) {
+        rank = 2;
+      } else if (rowEmployee == null && rowBranch == null) {
+        rank = 1;
+      }
+      if (rank < 0) {
         continue;
       }
       final range = row['active_dates']?.toString() ?? '';
@@ -33,14 +46,12 @@ class SupabaseScheduleRepository implements ScheduleRepository {
       final coversToday =
           (start == null || start.compareTo(todayKey) <= 0) &&
           (end == null || todayKey.compareTo(end) < 0);
-      if (!coversToday && chosen != null) {
+      if (!coversToday) {
         continue;
       }
-      chosen = row;
-      if (coversToday &&
-          branchId != null &&
-          row['branch_id']?.toString() == branchId) {
-        break;
+      if (rank >= chosenRank) {
+        chosen = row;
+        chosenRank = rank;
       }
     }
     final pattern = chosen?['week_pattern'];
@@ -82,12 +93,21 @@ class SupabaseScheduleRepository implements ScheduleRepository {
           ? ''
           : branches.first['name']?.toString() ?? '',
       effectiveOn: _rangeStart(chosen?['active_dates']?.toString() ?? '') ?? '',
-      inherited: branchId != null && chosen?['branch_id'] == null,
+      inherited:
+          (employeeId != null && chosen?['employee_id'] == null) ||
+          (branchId != null &&
+              employeeId == null &&
+              chosen?['branch_id'] == null),
       startHm: day is Map ? day['start']?.toString() ?? '09:00' : '09:00',
       endHm: day is Map ? day['end']?.toString() ?? '17:00' : '17:00',
       restWeekday: rest,
       days: days,
       weekPattern: weekPattern,
+      sourceScope: chosen?['employee_id'] != null
+          ? 'employee'
+          : chosen?['branch_id'] != null
+          ? 'branch'
+          : 'company',
     );
   }
 
@@ -97,21 +117,96 @@ class SupabaseScheduleRepository implements ScheduleRepository {
     required String startHm,
     required String endHm,
     required DateTime effectiveOn,
+    String? branchId,
+    String? employeeId,
+    Map<String, Map<String, String>?>? weekPattern,
   }) async {
-    final current = await load(companyId);
-    final pattern = current.weekPattern.isEmpty
-        ? {
-            for (final day in ['1', '2', '3', '4', '5'])
-              day: {'start': startHm, 'end': endHm},
-          }
-        : {
-            for (final entry in current.weekPattern.entries)
-              entry.key: {'start': startHm, 'end': endHm},
-          };
+    final current = await load(companyId, branchId: branchId);
+    final pattern =
+        weekPattern ??
+        (current.weekPattern.isEmpty
+            ? {
+                for (final day in ['1', '2', '3', '4', '5'])
+                  day: {'start': startHm, 'end': endHm},
+              }
+            : {
+                for (final entry in current.weekPattern.entries)
+                  entry.key: {'start': startHm, 'end': endHm},
+              });
     try {
       await _rpc.rpc('save_schedule', {
         'p_company_id': companyId,
         'p_payload': {
+          'start_on': effectiveOn.toIso8601String().split('T').first,
+          'week_pattern': pattern,
+          'branch_id': ?branchId,
+          'employee_id': ?employeeId,
+        },
+      });
+    } catch (error) {
+      final text = error.toString();
+      if (text.contains('period_closed')) {
+        throw const AppFailure(
+          FailureKind.conflict,
+          'This month is closed for the branch.',
+          code: 'period_closed',
+        );
+      }
+      if (text.contains('schedule_conflict')) {
+        throw const AppFailure(
+          FailureKind.conflict,
+          'This schedule overlaps an existing version.',
+          code: 'schedule_conflict',
+        );
+      }
+      rethrow;
+    }
+  }
+
+  @override
+  Future<void> saveSchedulesBulk({
+    required String companyId,
+    required List<String> employeeIds,
+    required String startHm,
+    required String endHm,
+    required DateTime effectiveOn,
+    Map<String, Map<String, String>?>? weekPattern,
+  }) async {
+    if (employeeIds.isEmpty) {
+      throw const AppFailure(
+        FailureKind.validation,
+        'Select at least one employee.',
+        code: 'employee_required',
+      );
+    }
+    if (employeeIds.length == 1) {
+      await saveSchedule(
+        companyId: companyId,
+        startHm: startHm,
+        endHm: endHm,
+        effectiveOn: effectiveOn,
+        employeeId: employeeIds.first,
+        weekPattern: weekPattern,
+      );
+      return;
+    }
+    final current = await load(companyId, employeeId: employeeIds.first);
+    final pattern =
+        weekPattern ??
+        (current.weekPattern.isEmpty
+            ? {
+                for (final day in ['1', '2', '3', '4', '5'])
+                  day: {'start': startHm, 'end': endHm},
+              }
+            : {
+                for (final entry in current.weekPattern.entries)
+                  entry.key: {'start': startHm, 'end': endHm},
+              });
+    try {
+      await _rpc.rpc('save_schedules_bulk', {
+        'p_company_id': companyId,
+        'p_payload': {
+          'employee_ids': employeeIds,
           'start_on': effectiveOn.toIso8601String().split('T').first,
           'week_pattern': pattern,
         },
@@ -170,6 +265,38 @@ class SupabaseScheduleRepository implements ScheduleRepository {
     } catch (error) {
       if (error.toString().contains('mission_conflict')) {
         return 'mission_conflict';
+      }
+      rethrow;
+    }
+  }
+
+  @override
+  Future<void> saveExceptionsBulk({
+    required String companyId,
+    required List<String> employeeIds,
+    required ScheduleException exception,
+    required bool resolveConflict,
+  }) async {
+    try {
+      await _rpc.rpc('save_exceptions_bulk', {
+        'p_company_id': companyId,
+        'p_payload': {
+          'employee_ids': employeeIds,
+          'kind': exception.kind,
+          'workday': exception.from.toIso8601String().split('T').first,
+          'from_on': exception.from.toIso8601String().split('T').first,
+          'to_on': exception.to.toIso8601String().split('T').first,
+          'resolve_conflict': resolveConflict,
+          'reason': exception.kind,
+        },
+      });
+    } catch (error) {
+      if (error.toString().contains('mission_conflict')) {
+        throw const AppFailure(
+          FailureKind.conflict,
+          'mission_conflict',
+          code: 'mission_conflict',
+        );
       }
       rethrow;
     }

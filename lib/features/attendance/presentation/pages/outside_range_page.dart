@@ -86,6 +86,7 @@ class OutsideRangePage extends StatelessWidget {
                   label: l10n.retryLocation,
                   onPressed: () {
                     context.read<PunchBloc>().add(PunchRetryAfterRejection());
+                    context.go('/punch');
                   },
                 ),
                 TextButton(

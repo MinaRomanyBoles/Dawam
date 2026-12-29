@@ -16,6 +16,7 @@ class AppFailure implements Exception {
     this.code,
     this.distanceM,
     this.allowedRadiusM,
+    this.retryAfterSeconds,
   });
 
   final FailureKind kind;
@@ -23,6 +24,7 @@ class AppFailure implements Exception {
   final String? code;
   final double? distanceM;
   final int? allowedRadiusM;
+  final int? retryAfterSeconds;
 
   bool get isUnknownOutcome => kind == FailureKind.unknownOutcome;
 

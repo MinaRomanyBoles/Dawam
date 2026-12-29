@@ -38,6 +38,7 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
       _error = null;
     });
     try {
+      context.read<SessionBloc>().expectRecovery();
       await context.read<AuthRepository>().sendRecovery(_email.text.trim());
       setState(() => _sent = true);
     } on AppFailure catch (failure) {

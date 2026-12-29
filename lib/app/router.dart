@@ -76,6 +76,7 @@ GoRouter createRouter({
       }
       if (online &&
           punchBloc.state.phase == PunchPhase.unknown &&
+          !punchBloc.state.recoveryParked &&
           path != '/punch/unknown') {
         return '/punch/unknown';
       }
@@ -283,6 +284,14 @@ GoRouter createRouter({
         builder: (context, state) => CorrectRecordPage(
           companyId: state.pathParameters['companyId']!,
           reviewId: state.pathParameters['id']!,
+        ),
+      ),
+      GoRoute(
+        path: '/manager/:companyId/punches/:id',
+        builder: (context, state) => CorrectRecordPage(
+          companyId: state.pathParameters['companyId']!,
+          reviewId: state.pathParameters['id']!,
+          punchId: state.pathParameters['id']!,
         ),
       ),
       GoRoute(

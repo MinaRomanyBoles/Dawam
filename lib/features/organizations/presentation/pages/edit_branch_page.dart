@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/design/aurora_tokens.dart';
 import '../../../../core/design/aurora_widgets.dart';
+import '../../../../core/l10n/failure_l10n.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/network/app_failure.dart';
 import '../../domain/org_models.dart';
@@ -251,7 +252,7 @@ class _EditBranchPageState extends State<EditBranchPage> {
       } else if (failure.code == 'location_required_without_coordinates') {
         setState(() => _error = l10n.locationConfigInvalid);
       } else {
-        setState(() => _error = failure.message);
+        setState(() => _error = localizeFailure(context, failure));
       }
     } finally {
       if (mounted) setState(() => _busy = false);

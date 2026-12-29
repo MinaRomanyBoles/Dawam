@@ -78,7 +78,11 @@ class AppDependencies {
     return AppDependencies(
       config: resolved,
       gateway: gateway,
-      connectivity: DeviceConnectivityMonitor(),
+      connectivity: DeviceConnectivityMonitor(
+        healthUrl: resolved.supabaseUrl.isEmpty
+            ? null
+            : '${resolved.supabaseUrl.replaceAll(RegExp(r'/$'), '')}/auth/v1/health',
+      ),
       authRepository: SupabaseAuthRepository(gateway),
       biometricGateway: DeviceBiometricGateway(),
       organizationRepository: SupabaseOrganizationRepository(gateway),

@@ -319,6 +319,7 @@ class SupabasePeriodRepository implements PeriodRepository {
         'p_company_id': companyId,
         'p_closure_id': closureId.trim(),
         'p_reason': reason.trim(),
+        'p_expected_revision': expectedRevision,
       });
     } catch (error) {
       final text = error.toString();

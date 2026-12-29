@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/design/aurora_widgets.dart';
+import '../../../../core/l10n/failure_l10n.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/network/app_failure.dart';
 import '../../../organizations/domain/org_models.dart';
@@ -24,7 +25,8 @@ class ManageEmploymentPage extends StatefulWidget {
   State<ManageEmploymentPage> createState() => _ManageEmploymentPageState();
 }
 
-class _ManageEmploymentPageState extends State<ManageEmploymentPage> {
+class _ManageEmploymentPageState extends State<ManageEmploymentPage>
+    with WidgetsBindingObserver {
   late Future<EmployeeSummary> _future;
   List<BranchSummary> _branches = const [];
   String? _branchId;
@@ -36,6 +38,7 @@ class _ManageEmploymentPageState extends State<ManageEmploymentPage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _future = context.read<EmployeeRepository>().getById(
       widget.companyId,
       widget.employeeId,
@@ -56,9 +59,23 @@ class _ManageEmploymentPageState extends State<ManageEmploymentPage> {
         })
         .catchError((Object error) {
           if (mounted) {
-            setState(() => _error = error.toString());
+            setState(() => _error = localizeFailure(context, error));
           }
         });
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _pinOnce = null;
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed && _pinOnce != null) {
+      setState(() => _pinOnce = null);
+    }
   }
 
   Future<void> _pickDate() async {
@@ -92,7 +109,7 @@ class _ManageEmploymentPageState extends State<ManageEmploymentPage> {
                   ? SystemStateKind.error
                   : SystemStateKind.loading,
               title: snapshot.hasError ? l10n.errorTitle : l10n.loading,
-              body: snapshot.error?.toString() ?? l10n.manageEmployment,
+              body: localizeFailure(context, snapshot.error),
             );
           }
           final employee = snapshot.data!;
@@ -140,10 +157,8 @@ class _ManageEmploymentPageState extends State<ManageEmploymentPage> {
                           );
                         } on AppFailure catch (failure) {
                           setState(() {
-                            _blocked =
-                                failure.message.contains('open') ||
-                                failure.code == 'open_attendance';
-                            _error = failure.message;
+                            _blocked = failure.code == 'open_attendance';
+                            _error = localizeFailure(context, failure);
                           });
                         }
                       },

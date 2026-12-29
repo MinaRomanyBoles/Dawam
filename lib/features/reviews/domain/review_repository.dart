@@ -7,6 +7,8 @@ abstract class ReviewRepository {
     String? month,
   });
   Future<ReviewDetail> load(String companyId, String reviewId);
+  Future<List<ReviewDetail>> listHistory(String companyId, String employeeId);
+  Future<ReviewDetail> loadPunch(String companyId, String punchId);
   Future<DateTime> amend({
     required String companyId,
     required String reviewId,
@@ -16,6 +18,8 @@ abstract class ReviewRepository {
     required String reason,
     required int expectedVersion,
     required ReviewDetail preview,
+    bool voided = false,
+    String? action,
   });
   Future<void> resolve({
     required String companyId,

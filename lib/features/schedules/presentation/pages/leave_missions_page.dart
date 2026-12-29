@@ -4,11 +4,14 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/design/aurora_tokens.dart';
 import '../../../../core/design/aurora_widgets.dart';
+import '../../../../core/l10n/failure_l10n.dart';
 import '../../../../core/l10n/l10n.dart';
+import '../../../../core/network/app_failure.dart';
 import '../../../employees/domain/employee_models.dart';
 import '../../../employees/domain/employee_repository.dart';
 import '../../domain/schedule_models.dart';
 import '../../domain/schedule_repository.dart';
+import '../bloc/schedule_cubit.dart';
 
 class LeaveMissionsPage extends StatefulWidget {
   const LeaveMissionsPage({super.key, required this.companyId});
@@ -23,33 +26,59 @@ class _LeaveMissionsPageState extends State<LeaveMissionsPage> {
   bool _conflict = false;
   bool _resolved = false;
   List<EmployeeSummary> _employees = const [];
-  String? _employeeId;
+  final Set<String> _selected = {};
   DateTime _from = DateTime.now();
   DateTime _to = DateTime.now();
   String? _error;
+  ScheduleCubit? _cubit;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _cubit ??= ScheduleCubit(
+      repository: context.read<ScheduleRepository>(),
+      companyId: widget.companyId,
+      employeeRepository: context.read<EmployeeRepository>(),
+    );
+    if (_employees.isEmpty) {
+      _loadEmployees();
+    }
+  }
+
+  @override
+  void dispose() {
+    _cubit?.close();
+    super.dispose();
+  }
 
   @override
   void initState() {
     super.initState();
-    context
-        .read<EmployeeRepository>()
-        .list(widget.companyId)
-        .then((rows) {
-          if (!mounted) {
-            return;
-          }
-          setState(() {
-            _employees = rows;
-            if (rows.isNotEmpty) {
-              _employeeId = rows.first.id;
-            }
-          });
-        })
-        .catchError((Object error) {
-          if (mounted) {
-            setState(() => _error = error.toString());
-          }
-        });
+  }
+
+  Future<void> _loadEmployees() async {
+    final cubit = _cubit;
+    if (cubit == null) {
+      return;
+    }
+    await cubit.loadScopes();
+    if (!mounted || cubit != _cubit) {
+      return;
+    }
+    setState(() {
+      _employees = cubit.state.employees;
+      if (_employees.isNotEmpty && _selected.isEmpty) {
+        _selected.add(_employees.first.id);
+      }
+      if (cubit.state.error != null) {
+        _error = localizeFailure(context, cubit.state.error);
+      }
+    });
+  }
+
+  void _clearConsent() {
+    _resolved = false;
+    _conflict = false;
   }
 
   Future<void> _pick({required bool from}) async {
@@ -63,6 +92,7 @@ class _LeaveMissionsPageState extends State<LeaveMissionsPage> {
       return;
     }
     setState(() {
+      _clearConsent();
       if (from) {
         _from = picked;
         if (_to.isBefore(_from)) {
@@ -75,31 +105,58 @@ class _LeaveMissionsPageState extends State<LeaveMissionsPage> {
   }
 
   Future<void> _save() async {
-    EmployeeSummary? employee;
-    for (final row in _employees) {
-      if (row.id == _employeeId) {
-        employee = row;
-        break;
-      }
-    }
-    if (employee == null) {
+    if (_selected.isEmpty) {
       setState(() => _error = context.l10n.requiredField);
       return;
     }
-    final conflict = await context.read<ScheduleRepository>().saveException(
-      companyId: widget.companyId,
-      exception: ScheduleException(
-        employeeId: employee.id,
-        employeeName: employee.name,
-        kind: _kind,
-        from: _from,
-        to: _to,
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(context.l10n.leaveMissions),
+        content: Text(
+          '${context.l10n.confirmBulkSave}\n${_iso(_from)} → ${_iso(_to)} • ${_selected.length}',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(context.l10n.cancel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(context.l10n.save),
+          ),
+        ],
       ),
-      resolveConflict: _resolved,
     );
-    setState(() {
-      _conflict = conflict != null && !_resolved;
-    });
+    if (confirmed != true || !mounted) {
+      return;
+    }
+    try {
+      await _cubit!.saveExceptionsBulk(
+        employeeIds: _selected.toList(),
+        exception: ScheduleException(
+          employeeName: '',
+          kind: _kind,
+          from: _from,
+          to: _to,
+        ),
+        resolveConflict: _resolved,
+      );
+      if (mounted) {
+        setState(() {
+          _conflict = false;
+          _error = null;
+        });
+      }
+    } on AppFailure catch (failure) {
+      setState(() {
+        if (failure.code == 'mission_conflict') {
+          _conflict = !_resolved;
+        } else {
+          _error = localizeFailure(context, failure);
+        }
+      });
+    }
   }
 
   String _iso(DateTime value) =>
@@ -134,19 +191,20 @@ class _LeaveMissionsPageState extends State<LeaveMissionsPage> {
             subtitle: LtrText(_iso(_to)),
             onTap: () => _pick(from: false),
           ),
-          DropdownButtonFormField<String>(
-            // ignore: deprecated_member_use
-            value: _employeeId,
-            decoration: InputDecoration(labelText: l10n.chooseEmployee),
-            items: [
-              for (final employee in _employees)
-                DropdownMenuItem(
-                  value: employee.id,
-                  child: Text('${employee.name} • ${employee.code}'),
-                ),
-            ],
-            onChanged: (value) => setState(() => _employeeId = value),
-          ),
+          Text(l10n.bulkEmployees),
+          for (final employee in _employees)
+            CheckboxListTile(
+              value: _selected.contains(employee.id),
+              title: Text('${employee.name} • ${employee.code}'),
+              onChanged: (selected) => setState(() {
+                _clearConsent();
+                if (selected == true) {
+                  _selected.add(employee.id);
+                } else {
+                  _selected.remove(employee.id);
+                }
+              }),
+            ),
           const SizedBox(height: 12),
           Text(l10n.requestType),
           Wrap(
@@ -156,7 +214,10 @@ class _LeaveMissionsPageState extends State<LeaveMissionsPage> {
                 ChoiceChip(
                   label: Text(entry.value),
                   selected: _kind == entry.key,
-                  onSelected: (_) => setState(() => _kind = entry.key),
+                  onSelected: (_) => setState(() {
+                    _kind = entry.key;
+                    _clearConsent();
+                  }),
                 ),
             ],
           ),

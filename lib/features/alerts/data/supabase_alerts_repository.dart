@@ -10,46 +10,24 @@ class SupabaseAlertsRepository implements AlertsRepository {
 
   @override
   Future<List<AlertItem>> list(String companyId) async {
-    final data = await _rpc.rpc('list_alerts', {'p_company_id': companyId});
-    final reviews = await _rpc.selectEq('reviews', {
-      'company_id': companyId,
-      'status': 'open',
+    final data = await _rpc.rpc('list_alert_details', {
+      'p_company_id': companyId,
     });
-    final alerts = _rpc.asList(data).map((row) {
-      final source = row['source_key']?.toString() ?? '';
-      String? reviewId;
-      if (source.startsWith('shift_end:')) {
-        final shiftId = source.substring('shift_end:'.length);
-        for (final review in reviews) {
-          if (review['shift_id']?.toString() == shiftId) {
-            reviewId = review['id']?.toString();
-            break;
-          }
-        }
-      }
+    final rows = data is List
+        ? _rpc.asList(data)
+        : _rpc.asList(data is Map ? data['rows'] ?? data : data);
+    return rows.map((row) {
       return AlertItem(
         id: row['id'].toString(),
         title: row['kind']?.toString() ?? '',
-        detail: source,
+        detail: [
+          row['employee_name'] ?? row['employee_code'] ?? '',
+          row['branch_name'] ?? '',
+          row['workday'] ?? '',
+        ].where((item) => item.toString().trim().isNotEmpty).join(' • '),
         kind: row['kind']?.toString() ?? '',
-        reviewId: reviewId,
+        reviewId: row['review_id']?.toString(),
       );
     }).toList();
-    for (final review in reviews) {
-      final id = review['id']?.toString();
-      if (id == null || alerts.any((item) => item.reviewId == id)) {
-        continue;
-      }
-      alerts.add(
-        AlertItem(
-          id: 'review-$id',
-          title: review['kind']?.toString() ?? '',
-          detail: review['source_key']?.toString() ?? '',
-          kind: review['kind']?.toString() ?? '',
-          reviewId: id,
-        ),
-      );
-    }
-    return alerts;
   }
 }

@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/design/aurora_widgets.dart';
+import '../../../../core/l10n/failure_l10n.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/time/cairo_time.dart';
 import '../../domain/period_models.dart';
@@ -70,7 +71,7 @@ class _MonthClosurePageState extends State<MonthClosurePage> {
             return SystemStateView(
               kind: SystemStateKind.error,
               title: l10n.errorTitle,
-              body: snapshot.error.toString(),
+              body: localizeFailure(context, snapshot.error),
             );
           }
           final checks = snapshot.data ?? const [];

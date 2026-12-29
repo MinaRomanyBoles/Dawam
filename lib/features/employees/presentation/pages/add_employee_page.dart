@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/design/aurora_widgets.dart';
+import '../../../../core/l10n/failure_l10n.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/network/app_failure.dart';
 import '../../../organizations/domain/org_models.dart';
@@ -17,7 +18,8 @@ class AddEmployeePage extends StatefulWidget {
   State<AddEmployeePage> createState() => _AddEmployeePageState();
 }
 
-class _AddEmployeePageState extends State<AddEmployeePage> {
+class _AddEmployeePageState extends State<AddEmployeePage>
+    with WidgetsBindingObserver {
   final _name = TextEditingController();
   List<BranchSummary> _branches = const [];
   List<DepartmentSummary> _departments = const [];
@@ -32,6 +34,7 @@ class _AddEmployeePageState extends State<AddEmployeePage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _load();
   }
 
@@ -52,15 +55,24 @@ class _AddEmployeePageState extends State<AddEmployeePage> {
       });
     } catch (error) {
       if (mounted) {
-        setState(() => _error = error.toString());
+        setState(() => _error = localizeFailure(context, error));
       }
     }
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _pinOnce = null;
     _name.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed && _pinOnce != null) {
+      setState(() => _pinOnce = null);
+    }
   }
 
   Future<void> _pickHireDate() async {
@@ -94,7 +106,7 @@ class _AddEmployeePageState extends State<AddEmployeePage> {
         _createdId = created.employee.id;
       });
     } on AppFailure catch (failure) {
-      setState(() => _error = failure.message);
+      setState(() => _error = localizeFailure(context, failure));
     } finally {
       if (mounted) setState(() => _busy = false);
     }

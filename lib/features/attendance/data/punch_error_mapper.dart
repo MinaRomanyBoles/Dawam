@@ -8,12 +8,14 @@ class PunchMappedError {
     required this.message,
     this.distanceM,
     this.allowedRadiusM,
+    this.retryAfterSeconds,
   });
 
   final String code;
   final String message;
   final double? distanceM;
   final int? allowedRadiusM;
+  final int? retryAfterSeconds;
 }
 
 class PunchErrorMapper {
@@ -50,6 +52,8 @@ class PunchErrorMapper {
           ? distance.toDouble()
           : double.tryParse('$distance'),
       allowedRadiusM: allowedRadius,
+      retryAfterSeconds:
+          map['retry_after_s'] as int? ?? map['retry_after_seconds'] as int?,
     );
   }
 
@@ -60,6 +64,7 @@ class PunchErrorMapper {
       code: mapped.code,
       distanceM: mapped.distanceM,
       allowedRadiusM: mapped.allowedRadiusM,
+      retryAfterSeconds: mapped.retryAfterSeconds,
     );
   }
 
