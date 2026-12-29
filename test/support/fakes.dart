@@ -85,6 +85,9 @@ class FakeAuthRepository implements AuthRepository {
   Future<void> signInWithGoogle() async {}
 
   @override
+  Future<void> linkGoogle() async {}
+
+  @override
   Future<void> handleAuthCallback(Uri uri) async {
     final code = uri.queryParameters['code'];
     if (code == null ||
@@ -424,7 +427,8 @@ class EmptyDashboardRepository implements DashboardRepository {
 
 class EmptyAlertsRepository implements AlertsRepository {
   @override
-  Future<List<AlertItem>> list(String companyId) async => const [];
+  Future<List<AlertItem>> list(String companyId, {String? branchId}) async =>
+      const [];
 }
 
 class EmptyReviewRepository implements ReviewRepository {
@@ -474,6 +478,17 @@ class EmptyReviewRepository implements ReviewRepository {
     bool voided = false,
     String? action,
   }) async => DateTime.utc(2026, 3, 2, 15);
+
+  @override
+  Future<void> addMovement({
+    required String companyId,
+    required String employeeId,
+    required String action,
+    required DateTime localDate,
+    required String hm,
+    Duration? chosenOffset,
+    required String reason,
+  }) async {}
 
   @override
   Future<void> resolve({

@@ -9,9 +9,10 @@ class SupabaseAlertsRepository implements AlertsRepository {
   final RpcClient _rpc;
 
   @override
-  Future<List<AlertItem>> list(String companyId) async {
+  Future<List<AlertItem>> list(String companyId, {String? branchId}) async {
     final data = await _rpc.rpc('list_alert_details', {
       'p_company_id': companyId,
+      'p_branch_id': ?branchId,
     });
     final rows = data is List
         ? _rpc.asList(data)

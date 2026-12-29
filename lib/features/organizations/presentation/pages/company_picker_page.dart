@@ -7,8 +7,8 @@ import '../../../../core/design/aurora_widgets.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/network/app_failure.dart';
 import '../../../auth/presentation/bloc/session_bloc.dart';
-import '../../domain/org_models.dart';
 import '../../domain/organization_repository.dart';
+import '../bloc/organization_cubit.dart';
 
 class CompanyPickerPage extends StatefulWidget {
   const CompanyPickerPage({super.key});
@@ -18,12 +18,20 @@ class CompanyPickerPage extends StatefulWidget {
 }
 
 class _CompanyPickerPageState extends State<CompanyPickerPage> {
-  late Future<List<CompanySummary>> _future;
+  OrganizationCubit? _cubit;
 
   @override
-  void initState() {
-    super.initState();
-    _future = context.read<OrganizationRepository>().listCompanies();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _cubit ??= OrganizationCubit(
+      repository: context.read<OrganizationRepository>(),
+    )..loadCompanies();
+  }
+
+  @override
+  void dispose() {
+    _cubit?.close();
+    super.dispose();
   }
 
   @override
@@ -43,18 +51,18 @@ class _CompanyPickerPageState extends State<CompanyPickerPage> {
           ),
         ],
       ),
-      body: FutureBuilder<List<CompanySummary>>(
-        future: _future,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState != ConnectionState.done) {
+      body: BlocBuilder<OrganizationCubit, OrganizationState>(
+        bloc: _cubit,
+        builder: (context, state) {
+          if (state.loading) {
             return SystemStateView(
               kind: SystemStateKind.loading,
               title: l10n.loading,
               body: l10n.selectCompanySubtitle,
             );
           }
-          if (snapshot.hasError) {
-            final error = snapshot.error;
+          if (state.error != null) {
+            final error = state.error;
             return SystemStateView(
               kind: SystemStateKind.error,
               title: l10n.errorTitle,
@@ -62,14 +70,10 @@ class _CompanyPickerPageState extends State<CompanyPickerPage> {
                   ? l10n.configMissing
                   : l10n.errorTitle,
               actionLabel: l10n.retry,
-              onAction: () => setState(() {
-                _future = context
-                    .read<OrganizationRepository>()
-                    .listCompanies();
-              }),
+              onAction: () => _cubit?.loadCompanies(),
             );
           }
-          final companies = snapshot.data ?? const [];
+          final companies = state.companies;
           if (companies.isEmpty) {
             return SystemStateView(
               kind: SystemStateKind.empty,

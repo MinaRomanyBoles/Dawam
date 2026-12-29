@@ -64,6 +64,26 @@ class ReviewCubit extends Cubit<ReviewState> {
     );
   }
 
+  Future<void> addMovement({
+    required String companyId,
+    required String employeeId,
+    required String action,
+    required DateTime localDate,
+    required String hm,
+    Duration? chosenOffset,
+    required String reason,
+  }) {
+    return repository.addMovement(
+      companyId: companyId,
+      employeeId: employeeId,
+      action: action,
+      localDate: localDate,
+      hm: hm,
+      chosenOffset: chosenOffset,
+      reason: reason,
+    );
+  }
+
   Future<DateTime> amend({
     required String companyId,
     required String reviewId,

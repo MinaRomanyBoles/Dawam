@@ -28,6 +28,7 @@ import '../features/employees/presentation/pages/employees_page.dart';
 import '../features/employees/presentation/pages/import_employees_page.dart';
 import '../features/employees/presentation/pages/manage_employment_page.dart';
 import '../features/organizations/presentation/pages/companies_branches_page.dart';
+import '../features/reviews/presentation/pages/add_movement_page.dart';
 import '../features/organizations/presentation/pages/company_picker_page.dart';
 import '../features/organizations/presentation/pages/create_company_page.dart';
 import '../features/organizations/presentation/pages/edit_branch_page.dart';
@@ -226,6 +227,13 @@ GoRouter createRouter({
       GoRoute(
         path: '/manager/:companyId/employees/:id',
         builder: (context, state) => EmployeeProfilePage(
+          companyId: state.pathParameters['companyId']!,
+          employeeId: state.pathParameters['id']!,
+        ),
+      ),
+      GoRoute(
+        path: '/manager/:companyId/employees/:id/movements/new',
+        builder: (context, state) => AddMovementPage(
           companyId: state.pathParameters['companyId']!,
           employeeId: state.pathParameters['id']!,
         ),

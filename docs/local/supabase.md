@@ -21,7 +21,7 @@ npx supabase start
 npx supabase test db
 ```
 
-Do not run `npx supabase db reset` against the working local database. Use that command only on a disposable isolated stack. Apply later files as forward migrations through `202612240038`.
+Do not run `npx supabase db reset` against the working local database. Use that command only on a disposable isolated stack. Apply later files as forward migrations through `202612240039`.
 
 `npx supabase start` prints the local API URL and publishable key. Copy those into untracked `.env`:
 
@@ -69,6 +69,6 @@ A branch session must be started before a new punch is accepted. Seed branches r
 
 ## Tests
 
-`npx supabase test db` runs `supabase/tests/*.sql`. Expected public business table count is 26. Challenge and rate-limit tables live in the `private` schema. Apply forward migrations through `202612240038`; do not rewrite published files `001`–`033`. The working database must not be reset to apply them. Cloud Dawam currently remains at `001`–`033` until an authorized later migrate. Local verification uses the same forward sequence.
+`npx supabase test db` runs `supabase/tests/*.sql`. Expected public business table count is 26. Challenge and rate-limit tables live in the `private` schema. Apply forward migrations through `202612240039`; do not rewrite published files `001`–`033`. The working database must not be reset to apply them. Cloud Dawam currently remains at `001`–`033` until an authorized later migrate. Local verification uses the same forward sequence.
 
 The real-device acceptance file `integration_test/physical_device_acceptance_test.dart` now skips visibly when fixture dart-defines are missing. T26 is a separate case and skips unless `DAWAM_ACC_REVIEW_ID` is provided. A skipped T26 run is not a two-device pass. Two clients inside one process also do not prove a two-device run.

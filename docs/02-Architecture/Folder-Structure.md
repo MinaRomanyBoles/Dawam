@@ -24,14 +24,14 @@
 |---|---|---|
 | `auth` | SessionBloc | الدخول والتأكيد والاستعادة وقفل المدير |
 | `organizations` | OrganizationCubit | الشركة النشطة والفروع والأقسام وإحداثيات الفرع |
-| `employees` | صفحات تستدعي `EmployeeRepository` عبر حقن المنشئ؛ لم يُضف `EmployeesBloc`/`ImportBloc` بعد | الملف والتكليفات والنقل وإعادة التوظيف والدفعة |
+| `employees` | EmployeesCubit | القائمة والملف والإضافة والاستيراد وإدارة التكليف |
 | `schedules` | ScheduleCubit | الجداول والورديات والاستثناءات والتقويم |
-| `sessions` | صفحات تستدعي `BranchSessionRepository`؛ لم يُضف `BranchSessionBloc` بعد | الجلسات والرمز وسياسة التحقق |
+| `sessions` | BranchSessionCubit | الجلسات والرمز وسياسة التحقق |
 | `attendance` | PunchBloc | محاولة الموظف والإيصال واستعادة نتيجة مجهولة |
 | `reviews` | ReviewCubit | الحركات الناقصة والتصحيح والقرار اليدوي |
 | `dashboard` و`alerts` | DashboardCubit وAlertsCubit | المتابعة الحالية ومركز التنبيهات |
 | `reports` | ReportsCubit | اختيار الفلاتر وعرض آخر نسخة وتحديثها وتصديرها |
-| `periods` | صفحات تستدعي `PeriodRepository`؛ لم يُضف `PeriodBloc` بعد | فحص الإغلاق والإغلاق وإعادة الفتح لكل فرع |
+| `periods` | PeriodCubit | فحص الإغلاق والإغلاق وإعادة الفتح لكل فرع |
 | `settings` | PreferencesBloc | اختيار لغة الواجهة وتفضيلاتها المحلية |
 
 ## قواعد الاعتماد

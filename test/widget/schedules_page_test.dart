@@ -101,7 +101,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(SchedulesPage), findsOneWidget);
     expect(find.text('2026-04-01'), findsOneWidget);
-    expect(find.text('1: 09:00 – 17:00'), findsOneWidget);
-    expect(find.text('6: 10:00 – 14:00'), findsOneWidget);
+    expect(find.text('Monday: 09:00 – 17:00'), findsOneWidget);
+    expect(find.text('Saturday: 10:00 – 14:00'), findsOneWidget);
   });
 }

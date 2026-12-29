@@ -243,7 +243,13 @@ class _ReportResultsPageState extends State<ReportResultsPage> {
                         Text(row.employeeName),
                         LtrText(row.employeeCode),
                         if (row.action != null) ...[
-                          Text('${l10n.movements}: ${row.action}'),
+                          Text(
+                            '${l10n.movements}: ${row.action == 'IN'
+                                ? l10n.checkIn
+                                : row.action == 'OUT'
+                                ? l10n.checkOut
+                                : row.action}',
+                          ),
                           LtrText(row.recorded),
                           if (row.workday != null) LtrText(row.workday!),
                         ] else ...[

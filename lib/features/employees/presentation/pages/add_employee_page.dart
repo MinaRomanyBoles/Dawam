@@ -6,9 +6,9 @@ import '../../../../core/design/aurora_widgets.dart';
 import '../../../../core/l10n/failure_l10n.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/network/app_failure.dart';
-import '../../../organizations/domain/org_models.dart';
 import '../../../organizations/domain/organization_repository.dart';
 import '../../domain/employee_repository.dart';
+import '../bloc/employees_cubit.dart';
 
 class AddEmployeePage extends StatefulWidget {
   const AddEmployeePage({super.key, required this.companyId});
@@ -21,8 +21,7 @@ class AddEmployeePage extends StatefulWidget {
 class _AddEmployeePageState extends State<AddEmployeePage>
     with WidgetsBindingObserver {
   final _name = TextEditingController();
-  List<BranchSummary> _branches = const [];
-  List<DepartmentSummary> _departments = const [];
+  EmployeesCubit? _cubit;
   String? _branchId;
   String? _departmentId;
   DateTime _hireDate = DateTime.now();
@@ -35,29 +34,19 @@ class _AddEmployeePageState extends State<AddEmployeePage>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _load();
   }
 
-  Future<void> _load() async {
-    try {
-      final org = context.read<OrganizationRepository>();
-      final branches = await org.listBranches(widget.companyId);
-      final departments = await org.listDepartments(widget.companyId);
-      if (!mounted) {
-        return;
-      }
-      setState(() {
-        _branches = branches;
-        _departments = departments;
-        if (branches.isNotEmpty) {
-          _branchId = branches.first.id;
-        }
-      });
-    } catch (error) {
-      if (mounted) {
-        setState(() => _error = localizeFailure(context, error));
-      }
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_cubit != null) {
+      return;
     }
+    _cubit = EmployeesCubit(
+      repository: context.read<EmployeeRepository>(),
+      organizationRepository: context.read<OrganizationRepository>(),
+      companyId: widget.companyId,
+    )..loadFormCatalog();
   }
 
   @override
@@ -65,6 +54,7 @@ class _AddEmployeePageState extends State<AddEmployeePage>
     WidgetsBinding.instance.removeObserver(this);
     _pinOnce = null;
     _name.dispose();
+    _cubit?.close();
     super.dispose();
   }
 
@@ -88,16 +78,20 @@ class _AddEmployeePageState extends State<AddEmployeePage>
   }
 
   Future<void> _save() async {
-    if (_branchId == null || _name.text.trim().isEmpty) {
+    final branchId =
+        _branchId ??
+        (_cubit!.state.branches.isEmpty
+            ? null
+            : _cubit!.state.branches.first.id);
+    if (branchId == null || _name.text.trim().isEmpty) {
       setState(() => _error = context.l10n.requiredField);
       return;
     }
     setState(() => _busy = true);
     try {
-      final created = await context.read<EmployeeRepository>().create(
-        companyId: widget.companyId,
+      final created = await _cubit!.create(
         name: _name.text.trim(),
-        branchId: _branchId!,
+        branchId: branchId,
         departmentId: _departmentId,
         hireDate: _hireDate,
       );
@@ -115,86 +109,99 @@ class _AddEmployeePageState extends State<AddEmployeePage>
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final branchDepartments = _departments
-        .where((item) => item.branchId == _branchId)
-        .toList();
-    return AuroraScaffold(
-      header: AuroraHeader(
-        title: l10n.addEmployee,
-        onBack: () => context.go('/manager/${widget.companyId}/employees'),
-      ),
-      body: ListView(
-        children: [
-          Text(l10n.globalEmployeeId),
-          Text(l10n.pinAfterSave),
-          const SizedBox(height: 16),
-          AuroraField(label: l10n.fullName, controller: _name),
-          const SizedBox(height: 12),
-          DropdownButtonFormField<String>(
-            // ignore: deprecated_member_use
-            value: _branchId,
-            decoration: InputDecoration(labelText: l10n.branch),
-            items: [
-              for (final branch in _branches)
-                DropdownMenuItem(value: branch.id, child: Text(branch.name)),
-            ],
-            onChanged: _createdId == null
-                ? (value) => setState(() {
-                    _branchId = value;
-                    _departmentId = null;
-                  })
-                : null,
+    return BlocBuilder<EmployeesCubit, EmployeesState>(
+      bloc: _cubit,
+      builder: (context, state) {
+        final branches = state.branches;
+        final selectedBranchId =
+            _branchId ?? (branches.isEmpty ? null : branches.first.id);
+        final branchDepartments = state.departments
+            .where((item) => item.branchId == selectedBranchId)
+            .toList();
+        return AuroraScaffold(
+          header: AuroraHeader(
+            title: l10n.addEmployee,
+            onBack: () => context.go('/manager/${widget.companyId}/employees'),
           ),
-          const SizedBox(height: 12),
-          DropdownButtonFormField<String?>(
-            // ignore: deprecated_member_use
-            value: _departmentId,
-            decoration: InputDecoration(labelText: l10n.department),
-            items: [
-              DropdownMenuItem<String?>(
-                value: null,
-                child: Text(l10n.noDepartment),
+          body: ListView(
+            children: [
+              Text(l10n.globalEmployeeId),
+              Text(l10n.pinAfterSave),
+              const SizedBox(height: 16),
+              AuroraField(label: l10n.fullName, controller: _name),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                // ignore: deprecated_member_use
+                value: selectedBranchId,
+                decoration: InputDecoration(labelText: l10n.branch),
+                items: [
+                  for (final branch in branches)
+                    DropdownMenuItem(
+                      value: branch.id,
+                      child: Text(branch.name),
+                    ),
+                ],
+                onChanged: _createdId == null
+                    ? (value) => setState(() {
+                        _branchId = value;
+                        _departmentId = null;
+                      })
+                    : null,
               ),
-              for (final department in branchDepartments)
-                DropdownMenuItem<String?>(
-                  value: department.id,
-                  child: Text(department.name),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String?>(
+                // ignore: deprecated_member_use
+                value: _departmentId,
+                decoration: InputDecoration(labelText: l10n.department),
+                items: [
+                  DropdownMenuItem<String?>(
+                    value: null,
+                    child: Text(l10n.noDepartment),
+                  ),
+                  for (final department in branchDepartments)
+                    DropdownMenuItem<String?>(
+                      value: department.id,
+                      child: Text(department.name),
+                    ),
+                ],
+                onChanged: _createdId == null
+                    ? (value) => setState(() => _departmentId = value)
+                    : null,
+              ),
+              const SizedBox(height: 12),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(l10n.hireDate),
+                subtitle: LtrText(
+                  '${_hireDate.year}-${_hireDate.month.toString().padLeft(2, '0')}-${_hireDate.day.toString().padLeft(2, '0')}',
                 ),
-            ],
-            onChanged: _createdId == null
-                ? (value) => setState(() => _departmentId = value)
-                : null,
-          ),
-          const SizedBox(height: 12),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(l10n.hireDate),
-            subtitle: LtrText(
-              '${_hireDate.year}-${_hireDate.month.toString().padLeft(2, '0')}-${_hireDate.day.toString().padLeft(2, '0')}',
-            ),
-            trailing: const Icon(Icons.event),
-            onTap: _createdId == null ? _pickHireDate : null,
-          ),
-          if (_pinOnce != null) ...[
-            const SizedBox(height: 16),
-            Text(l10n.pinShownOnce),
-            LtrText(
-              _pinOnce!,
-              style: Theme.of(context).textTheme.headlineSmall,
-            ),
-          ],
-          if (_error != null) Text(_error!),
-        ],
-      ),
-      footer: PrimaryButton(
-        label: l10n.saveOpenProfile,
-        busy: _busy,
-        onPressed: _createdId == null
-            ? _save
-            : () => context.go(
-                '/manager/${widget.companyId}/employees/$_createdId',
+                trailing: const Icon(Icons.event),
+                onTap: _createdId == null ? _pickHireDate : null,
               ),
-      ),
+              if (_pinOnce != null) ...[
+                const SizedBox(height: 16),
+                Text(l10n.pinShownOnce),
+                LtrText(
+                  _pinOnce!,
+                  style: Theme.of(context).textTheme.headlineSmall,
+                ),
+              ],
+              if (_error != null) Text(_error!),
+              if (state.error != null)
+                Text(localizeFailure(context, state.error)),
+            ],
+          ),
+          footer: PrimaryButton(
+            label: l10n.saveOpenProfile,
+            busy: _busy,
+            onPressed: _createdId == null
+                ? _save
+                : () => context.go(
+                    '/manager/${widget.companyId}/employees/$_createdId',
+                  ),
+          ),
+        );
+      },
     );
   }
 }

@@ -21,6 +21,15 @@ abstract class ReviewRepository {
     bool voided = false,
     String? action,
   });
+  Future<void> addMovement({
+    required String companyId,
+    required String employeeId,
+    required String action,
+    required DateTime localDate,
+    required String hm,
+    Duration? chosenOffset,
+    required String reason,
+  });
   Future<void> resolve({
     required String companyId,
     required String reviewId,

@@ -156,6 +156,17 @@ class ScheduleCubit extends Cubit<ScheduleState> {
     );
   }
 
+  Future<String?> saveException({
+    required ScheduleException exception,
+    required bool resolveConflict,
+  }) {
+    return repository.saveException(
+      companyId: companyId,
+      exception: exception,
+      resolveConflict: resolveConflict,
+    );
+  }
+
   Future<void> saveExceptionsBulk({
     required List<String> employeeIds,
     required ScheduleException exception,

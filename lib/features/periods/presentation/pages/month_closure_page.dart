@@ -6,8 +6,8 @@ import '../../../../core/design/aurora_widgets.dart';
 import '../../../../core/l10n/failure_l10n.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/time/cairo_time.dart';
-import '../../domain/period_models.dart';
 import '../../domain/period_repository.dart';
+import '../bloc/period_cubit.dart';
 import '../period_blocker_text.dart';
 
 class MonthClosurePage extends StatefulWidget {
@@ -19,14 +19,28 @@ class MonthClosurePage extends StatefulWidget {
 }
 
 class _MonthClosurePageState extends State<MonthClosurePage> {
-  late Future<List<PeriodCheck>> _future;
+  PeriodCubit? _cubit;
   late String _month;
 
   @override
   void initState() {
     super.initState();
     _month = CairoTime.formatDate(DateTime.now().toUtc()).substring(0, 7);
-    _future = context.read<PeriodRepository>().check(widget.companyId, _month);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _cubit ??= PeriodCubit(
+      repository: context.read<PeriodRepository>(),
+      companyId: widget.companyId,
+    )..check(_month);
+  }
+
+  @override
+  void dispose() {
+    _cubit?.close();
+    super.dispose();
   }
 
   List<String> get _months {
@@ -45,7 +59,7 @@ class _MonthClosurePageState extends State<MonthClosurePage> {
   void _selectMonth(String month) {
     setState(() {
       _month = month;
-      _future = context.read<PeriodRepository>().check(widget.companyId, month);
+      _cubit?.check(month);
     });
   }
 
@@ -57,24 +71,24 @@ class _MonthClosurePageState extends State<MonthClosurePage> {
         title: l10n.monthClosure,
         onBack: () => context.go('/manager/${widget.companyId}/more'),
       ),
-      body: FutureBuilder<List<PeriodCheck>>(
-        future: _future,
+      body: BlocBuilder<PeriodCubit, PeriodState>(
+        bloc: _cubit,
         builder: (context, snapshot) {
-          if (!snapshot.hasData && !snapshot.hasError) {
+          if (snapshot.loading && snapshot.checks.isEmpty) {
             return SystemStateView(
               kind: SystemStateKind.loading,
               title: l10n.loading,
               body: l10n.monthClosure,
             );
           }
-          if (snapshot.hasError) {
+          if (snapshot.error != null) {
             return SystemStateView(
               kind: SystemStateKind.error,
               title: l10n.errorTitle,
               body: localizeFailure(context, snapshot.error),
             );
           }
-          final checks = snapshot.data ?? const [];
+          final checks = snapshot.checks;
           final closed = checks.expand((c) => c.closedMonths).toList();
           return ListView(
             children: [

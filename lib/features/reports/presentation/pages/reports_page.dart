@@ -384,7 +384,9 @@ class _ReportsPageState extends State<ReportsPage> {
                 else ...[
                   if (_last!.stale) Text(l10n.staleReport),
                   Text(
-                    l10n.lastComputed(CairoTime.formatHm(_last!.calculatedAt)),
+                    l10n.lastComputed(
+                      '${CairoTime.formatDate(_last!.calculatedAt)} ${CairoTime.formatHm(_last!.calculatedAt)}',
+                    ),
                   ),
                   TextButton(
                     onPressed: () {

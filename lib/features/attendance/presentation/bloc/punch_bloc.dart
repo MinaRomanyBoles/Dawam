@@ -152,7 +152,7 @@ class PunchState {
       requestId: requestId ?? this.requestId,
       employeeCode: clearSecrets ? '' : employeeCode ?? this.employeeCode,
       pin: clearSecrets ? '' : pin ?? this.pin,
-      branchToken: branchToken ?? this.branchToken,
+      branchToken: clearSecrets ? null : branchToken ?? this.branchToken,
       challenge: (clearSecrets || clearChallenge)
           ? null
           : challenge ?? this.challenge,
@@ -546,7 +546,6 @@ class PunchBloc extends Bloc<PunchEvent, PunchState> {
     emit(
       PunchState(
         action: state.action,
-        branchToken: state.branchToken,
         requestId: const Uuid().v4(),
         recoveryRequestId: state.recoveryRequestId,
         recoveryAction: state.recoveryAction,
@@ -615,6 +614,7 @@ class PunchBloc extends Bloc<PunchEvent, PunchState> {
             message: 'location_outside',
             distanceM: failure.distanceM,
             allowedRadiusM: failure.allowedRadiusM ?? state.allowedRadiusM,
+            clearSecrets: true,
           ),
         );
         return;
@@ -676,6 +676,18 @@ class PunchBloc extends Bloc<PunchEvent, PunchState> {
                 .difference(location.measuredAt.toUtc())
                 .inSeconds;
       if (location == null || age > 60) {
+        final allowed = await _location.ensurePermission();
+        if (!allowed) {
+          emit(
+            state.copyWith(
+              busy: false,
+              phase: PunchPhase.unknown,
+              message: 'location_denied',
+              clearSecrets: true,
+            ),
+          );
+          return;
+        }
         location = await _location.readOnce();
       }
     }

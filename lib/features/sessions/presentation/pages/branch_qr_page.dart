@@ -7,7 +7,7 @@ import '../../../../core/design/aurora_widgets.dart';
 import '../../../../core/l10n/failure_l10n.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../domain/branch_session_repository.dart';
-import '../../domain/session_models.dart';
+import '../bloc/branch_session_cubit.dart';
 
 class BranchQrPage extends StatefulWidget {
   const BranchQrPage({
@@ -24,40 +24,49 @@ class BranchQrPage extends StatefulWidget {
 }
 
 class _BranchQrPageState extends State<BranchQrPage> {
-  BranchSessionSnapshot? _session;
+  BranchSessionCubit? _cubit;
   String? _payload;
   String? _error;
   bool _busy = false;
 
   @override
-  void initState() {
-    super.initState();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_cubit != null) {
+      return;
+    }
+    _cubit = BranchSessionCubit(
+      repository: context.read<BranchSessionRepository>(),
+      companyId: widget.companyId,
+      branchId: widget.branchId,
+    );
     _load();
   }
 
+  @override
+  void dispose() {
+    _cubit?.close();
+    super.dispose();
+  }
+
   Future<void> _load() async {
-    try {
-      final session = await context.read<BranchSessionRepository>().load(
-        widget.companyId,
-        widget.branchId,
-      );
-      setState(() {
-        _session = session;
-        _payload = session.qrPayload ?? _payload;
-      });
-    } catch (error) {
-      setState(() => _error = localizeFailure(context, error));
+    await _cubit?.load();
+    if (!mounted) {
+      return;
     }
+    setState(() {
+      _payload = _cubit?.state.snapshot?.qrPayload ?? _payload;
+      _error = _cubit?.state.error == null
+          ? null
+          : localizeFailure(context, _cubit!.state.error);
+    });
   }
 
   Future<void> _issue() async {
     setState(() => _busy = true);
     try {
-      final payload = await context.read<BranchSessionRepository>().issueQr(
-        widget.companyId,
-        widget.branchId,
-      );
-      setState(() => _payload = payload);
+      await _cubit!.issueQr();
+      setState(() => _payload = _cubit!.state.qrPayload);
       await _load();
     } catch (error) {
       setState(() => _error = localizeFailure(context, error));
@@ -84,18 +93,15 @@ class _BranchQrPageState extends State<BranchQrPage> {
       ),
     );
     if (confirmed != true || !mounted) return;
-    final payload = await context.read<BranchSessionRepository>().rotateQr(
-      widget.companyId,
-      widget.branchId,
-    );
-    setState(() => _payload = payload);
+    await _cubit!.rotateQr();
+    setState(() => _payload = _cubit!.state.qrPayload);
     await _load();
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final issued = _session?.qrIssued == true;
+    final issued = _cubit?.state.snapshot?.qrIssued == true;
     return AuroraScaffold(
       header: AuroraHeader(
         title: l10n.branchQr,

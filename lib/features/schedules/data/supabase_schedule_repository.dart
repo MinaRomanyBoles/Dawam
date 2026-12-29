@@ -253,12 +253,15 @@ class SupabaseScheduleRepository implements ScheduleRepository {
         'p_company_id': companyId,
         'p_payload': {
           'employee_id': employeeId,
+          if (exception.branchId != null) 'branch_id': exception.branchId,
           'kind': exception.kind,
           'workday': exception.from.toIso8601String().split('T').first,
           'from_on': exception.from.toIso8601String().split('T').first,
           'to_on': exception.to.toIso8601String().split('T').first,
           'resolve_conflict': resolveConflict,
           'reason': exception.kind,
+          if (exception.shiftOverride != null)
+            'shift_override': exception.shiftOverride,
         },
       });
       return null;

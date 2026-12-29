@@ -185,11 +185,7 @@ class SupabaseEmployeeRepository implements EmployeeRepository {
       'p_company_id': companyId,
       'p_employee_id': employeeId,
       'p_to_branch_id': null,
-      'p_effective_on': DateTime.now()
-          .toUtc()
-          .toIso8601String()
-          .split('T')
-          .first,
+      'p_effective_on': CairoTime.formatDate(DateTime.now().toUtc()),
       'p_kind': 'terminate',
     });
   }
@@ -204,11 +200,7 @@ class SupabaseEmployeeRepository implements EmployeeRepository {
       'p_company_id': companyId,
       'p_employee_id': employeeId,
       'p_to_branch_id': branchId,
-      'p_effective_on': DateTime.now()
-          .toUtc()
-          .toIso8601String()
-          .split('T')
-          .first,
+      'p_effective_on': CairoTime.formatDate(DateTime.now().toUtc()),
       'p_kind': 'rehire',
     });
   }
@@ -302,19 +294,15 @@ class SupabaseEmployeeRepository implements EmployeeRepository {
         return const [];
       }
       final headers = sheet.rows.first
-          .map((cell) => cell?.value?.toString().trim().toLowerCase() ?? '')
+          .map((cell) => _excelCellText(cell?.value).toLowerCase())
           .toList();
       return sheet.rows
           .skip(1)
-          .where(
-            (line) => line.any(
-              (c) => c?.value != null && c!.value.toString().trim().isNotEmpty,
-            ),
-          )
+          .where((line) => line.any((c) => _excelCellText(c?.value).isNotEmpty))
           .map((line) {
             final row = <String, dynamic>{};
             for (var i = 0; i < headers.length && i < line.length; i++) {
-              row[headers[i]] = line[i]?.value?.toString().trim();
+              row[headers[i]] = _excelCellText(line[i]?.value);
             }
             return _normalizeImportRow(row);
           })
@@ -328,6 +316,16 @@ class SupabaseEmployeeRepository implements EmployeeRepository {
         code: 'import_file_invalid',
       );
     }
+  }
+
+  String _excelCellText(CellValue? value) {
+    if (value == null) {
+      return '';
+    }
+    if (value is TextCellValue) {
+      return value.value.toString().trim();
+    }
+    return value.toString().trim();
   }
 
   Map<String, dynamic> _normalizeImportRow(Map<String, dynamic> row) {

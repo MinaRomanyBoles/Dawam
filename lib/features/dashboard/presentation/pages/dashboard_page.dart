@@ -209,7 +209,13 @@ class _DashboardPageState extends State<DashboardPage> {
                 for (final item in _data!.recent)
                   ListTile(
                     title: Text(item.employeeName),
-                    subtitle: Text(item.label),
+                    subtitle: Text(
+                      item.label == 'IN'
+                          ? l10n.checkIn
+                          : item.label == 'OUT'
+                          ? l10n.checkOut
+                          : item.label,
+                    ),
                     trailing: LtrText(item.timeHm),
                   ),
               ],

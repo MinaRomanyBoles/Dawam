@@ -8,7 +8,7 @@
 | Current Production Release Version | `1.0.0+3` (`fcb413e515e3ff9dd23eb4cee7c071c93a510dfb` on `main`; historical pre-cutover RCs were `1.0.0+1`/`1.0.0+2`) |
 | Android SDK | `minSdk=24`, `targetSdk=36` |
 | Deep Links | `dawam://auth/callback`, `dawam://auth/recovery`, `dawam://branch` (strictly separated) |
-| Production Supabase Project | `kchpjxxrixxsbiaueojt` (`eu-west-3`, migrations `001`–`033` applied, `prepare-punch` & `record-punch` v2 active). Local candidate migrations `034`–`038` are not applied to cloud in this assignment. Uniform projects are strictly out of scope |
+| Production Supabase Project | `kchpjxxrixxsbiaueojt` (`eu-west-3`, migrations `001`–`033` applied, `prepare-punch` & `record-punch` v2 active). Local candidate migrations `034`–`039` are not applied to cloud in this assignment. Uniform projects are strictly out of scope |
 | Public Website & Privacy Policy | `https://dawam.minaromany.online/` & `https://dawam.minaromany.online/privacy` (dedicated Cloudflare Pages project `dawam-site`, separate from portfolio) |
 
 ## 2. Database Migration Strategy (Forward-Only)
@@ -27,8 +27,8 @@
   3. `supabase/migrations/202612240033_branch_radius_version_guard.sql`:
      - Hardens `public.manage_organization` branch updates so any update specifying `verification_radius_m` requires an explicit `p_expected_version` (`version_required` on `NULL`, `version_conflict` on mismatch), preventing stale/unloaded clients from silently resetting a custom radius to `50`.
      - Preserves backward compatibility for legacy updates that omit `verification_radius_m` (keeping the saved radius intact).
-  4. `supabase/migrations/202612240034_audit_phase1_correctness.sql` through `202612240038_audit_import_alerts.sql`:
-     - Mission coverage, import branch binding, Cairo-effective assignments, CSV `HH:MM` durations, reopen revision binding, alert details, bulk exceptions/schedules, employee punch history, session end validation, GPS accuracy 25 m, cooldown `retry_after_s`, and a server-side import default branch.
+  4. `supabase/migrations/202612240034_audit_phase1_correctness.sql` through `202612240039_audit_followup.sql`:
+     - Mission coverage, import branch binding, Cairo-effective assignments, CSV `HH:MM` durations, reopen revision binding, alert details, bulk exceptions/schedules, employee punch history, session end validation, GPS accuracy 25 m, cooldown `retry_after_s`, a server-side import default branch, and closed-month protection when applying due transfers.
      - Apply only after merge and an explicit later cloud migrate authorization. Do not reset cloud data.
 - **Client compatibility guard**: Before mutating a company/branch on an un-upgraded (`030`/`031`) backend, `SupabaseOrganizationRepository` probes `public.branches.verification_radius_m` (`SQLSTATE 42703` fails closed with localized `backend_upgrade_required` before any write) and refuses any `manage_organization` response that omits or mismatches `verification_radius_m`.
 - Verify locally before any cloud push using `bash scripts/verify_migrations_upgrade.sh` (runs clean `001..latest` replay plus `030/031/032/033 -> latest` upgrades on isolated scratch databases, including `42703` legacy probe and `version_required` guard assertions).

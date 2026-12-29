@@ -444,6 +444,33 @@ class SupabaseReviewRepository implements ReviewRepository {
   }
 
   @override
+  Future<void> addMovement({
+    required String companyId,
+    required String employeeId,
+    required String action,
+    required DateTime localDate,
+    required String hm,
+    Duration? chosenOffset,
+    required String reason,
+  }) async {
+    final resolved = CorrectionInstant.resolve(
+      workday: localDate,
+      localDate: localDate,
+      hm: hm,
+      chosenOffset: chosenOffset,
+    );
+    final requestId = const Uuid().v4();
+    await _rpc.rpc('manual_punch', {
+      'p_company_id': companyId,
+      'p_employee_id': employeeId,
+      'p_action': action,
+      'p_occurred_at': resolved.utcIso,
+      'p_reason': reason,
+      'p_request_id': requestId,
+    });
+  }
+
+  @override
   Future<void> resolve({
     required String companyId,
     required String reviewId,

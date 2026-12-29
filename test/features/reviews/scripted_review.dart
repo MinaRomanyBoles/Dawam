@@ -74,6 +74,19 @@ class ScriptedReviewRepository implements ReviewRepository {
   }
 
   @override
+  Future<void> addMovement({
+    required String companyId,
+    required String employeeId,
+    required String action,
+    required DateTime localDate,
+    required String hm,
+    Duration? chosenOffset,
+    required String reason,
+  }) async {
+    lastReason = reason;
+  }
+
+  @override
   Future<void> resolve({
     required String companyId,
     required String reviewId,

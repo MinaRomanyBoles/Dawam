@@ -7,6 +7,7 @@ import '../../../../core/l10n/l10n.dart';
 import '../../../../core/time/cairo_time.dart';
 import '../../domain/branch_session_repository.dart';
 import '../../domain/session_models.dart';
+import '../bloc/branch_session_cubit.dart';
 
 class BranchSessionPage extends StatefulWidget {
   const BranchSessionPage({
@@ -23,12 +24,16 @@ class BranchSessionPage extends StatefulWidget {
 }
 
 class _BranchSessionPageState extends State<BranchSessionPage> {
-  late Future<BranchSessionSnapshot> _future;
+  BranchSessionCubit? _cubit;
 
   @override
-  void initState() {
-    super.initState();
-    _reload();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _cubit ??= BranchSessionCubit(
+      repository: context.read<BranchSessionRepository>(),
+      companyId: widget.companyId,
+      branchId: widget.branchId,
+    )..load();
   }
 
   @override
@@ -36,15 +41,19 @@ class _BranchSessionPageState extends State<BranchSessionPage> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.companyId != widget.companyId ||
         oldWidget.branchId != widget.branchId) {
-      setState(_reload);
+      _cubit?.close();
+      _cubit = BranchSessionCubit(
+        repository: context.read<BranchSessionRepository>(),
+        companyId: widget.companyId,
+        branchId: widget.branchId,
+      )..load();
     }
   }
 
-  void _reload() {
-    _future = context.read<BranchSessionRepository>().load(
-      widget.companyId,
-      widget.branchId,
-    );
+  @override
+  void dispose() {
+    _cubit?.close();
+    super.dispose();
   }
 
   DateTime? _until(bool continuous) {
@@ -132,17 +141,13 @@ class _BranchSessionPageState extends State<BranchSessionPage> {
     if (!mounted) {
       return;
     }
-    final sessions = context.read<BranchSessionRepository>();
-    await sessions.control(
-      companyId: widget.companyId,
-      branchId: widget.branchId,
+    await _cubit!.control(
       action: action,
       continuous: continuous ?? session.continuous,
       requiresQr: requiresQr ?? session.requiresQr,
       requiresLocation: requiresLocation ?? session.requiresLocation,
       until: _until(continuous ?? session.continuous),
     );
-    setState(_reload);
   }
 
   @override
@@ -153,24 +158,24 @@ class _BranchSessionPageState extends State<BranchSessionPage> {
         title: l10n.branchSession,
         onBack: () => context.go('/manager/${widget.companyId}/more'),
       ),
-      body: FutureBuilder<BranchSessionSnapshot>(
-        future: _future,
+      body: BlocBuilder<BranchSessionCubit, BranchSessionViewState>(
+        bloc: _cubit,
         builder: (context, snapshot) {
-          if (!snapshot.hasData && !snapshot.hasError) {
+          if (snapshot.loading && snapshot.snapshot == null) {
             return SystemStateView(
               kind: SystemStateKind.loading,
               title: l10n.loading,
               body: l10n.branchSession,
             );
           }
-          if (snapshot.hasError) {
+          if (snapshot.error != null || snapshot.snapshot == null) {
             return SystemStateView(
               kind: SystemStateKind.error,
               title: l10n.errorTitle,
               body: context.l10n.errorTitle,
             );
           }
-          final session = snapshot.data!;
+          final session = snapshot.snapshot!;
           return ListView(
             children: [
               Text(
@@ -247,10 +252,10 @@ class _BranchSessionPageState extends State<BranchSessionPage> {
           );
         },
       ),
-      footer: FutureBuilder<BranchSessionSnapshot>(
-        future: _future,
+      footer: BlocBuilder<BranchSessionCubit, BranchSessionViewState>(
+        bloc: _cubit,
         builder: (context, snapshot) {
-          final session = snapshot.data;
+          final session = snapshot.snapshot;
           final paused = session?.state == BranchSessionState.paused;
           final inactive =
               session == null ||

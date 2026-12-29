@@ -41,11 +41,15 @@ class ScheduleException {
     required this.from,
     required this.to,
     this.employeeId,
+    this.branchId,
+    this.shiftOverride,
   });
 
   final String employeeName;
   final String? employeeId;
+  final String? branchId;
   final String kind;
   final DateTime from;
   final DateTime to;
+  final Map<String, String>? shiftOverride;
 }

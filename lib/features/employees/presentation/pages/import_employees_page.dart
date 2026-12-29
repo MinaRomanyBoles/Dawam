@@ -11,10 +11,10 @@ import '../../../../core/l10n/failure_l10n.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/network/app_failure.dart';
 import '../../../auth/presentation/bloc/session_bloc.dart';
-import '../../../organizations/domain/org_models.dart';
 import '../../../organizations/domain/organization_repository.dart';
 import '../../domain/employee_models.dart';
 import '../../domain/employee_repository.dart';
+import '../bloc/employees_cubit.dart';
 
 class ImportEmployeesPage extends StatefulWidget {
   const ImportEmployeesPage({super.key, required this.companyId});
@@ -26,13 +26,13 @@ class ImportEmployeesPage extends StatefulWidget {
 
 class _ImportEmployeesPageState extends State<ImportEmployeesPage>
     with WidgetsBindingObserver {
+  EmployeesCubit? _cubit;
   ImportPreview? _preview;
   String? _selectedFileName;
   String? _error;
   bool _picking = false;
   bool _committing = false;
   int _requestSeq = 0;
-  List<BranchSummary> _branches = const [];
   String? _defaultBranchId;
   List<ImportedEmployee> _imported = const [];
   String? _pinOnce;
@@ -43,31 +43,26 @@ class _ImportEmployeesPageState extends State<ImportEmployeesPage>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    context
-        .read<OrganizationRepository>()
-        .listBranches(widget.companyId)
-        .then((branches) {
-          if (!mounted) {
-            return;
-          }
-          setState(() {
-            _branches = branches;
-            if (branches.isNotEmpty) {
-              _defaultBranchId = branches.first.id;
-            }
-          });
-        })
-        .catchError((Object error) {
-          if (mounted) {
-            setState(() => _error = localizeFailure(context, error));
-          }
-        });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_cubit != null) {
+      return;
+    }
+    _cubit = EmployeesCubit(
+      repository: context.read<EmployeeRepository>(),
+      organizationRepository: context.read<OrganizationRepository>(),
+      companyId: widget.companyId,
+    )..loadFormCatalog();
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _pinOnce = null;
+    _cubit?.close();
     super.dispose();
   }
 
@@ -90,6 +85,11 @@ class _ImportEmployeesPageState extends State<ImportEmployeesPage>
       'active_employee_cap' => l10n.importErrorCap,
       _ => code,
     };
+  }
+
+  String? get _branchId {
+    final branches = _cubit?.state.branches ?? const [];
+    return _defaultBranchId ?? (branches.isEmpty ? null : branches.first.id);
   }
 
   Future<void> _pick() async {
@@ -149,11 +149,10 @@ class _ImportEmployeesPageState extends State<ImportEmployeesPage>
         _selectedFileName = file.name;
         _error = null;
       });
-      final preview = await context.read<EmployeeRepository>().previewImport(
-        companyId: widget.companyId,
+      final preview = await _cubit!.previewImport(
         fileName: file.name,
         bytes: bytes,
-        defaultBranchId: _defaultBranchId,
+        defaultBranchId: _branchId,
       );
       if (!mounted ||
           seq != _requestSeq ||
@@ -221,10 +220,9 @@ class _ImportEmployeesPageState extends State<ImportEmployeesPage>
       _error = null;
     });
     try {
-      final created = await context.read<EmployeeRepository>().commitImport(
-        companyId: widget.companyId,
+      final created = await _cubit!.commitImport(
         previewId: preview.previewId,
-        defaultBranchId: _defaultBranchId,
+        defaultBranchId: _branchId,
       );
       if (!mounted ||
           seq != _requestSeq ||
@@ -254,10 +252,7 @@ class _ImportEmployeesPageState extends State<ImportEmployeesPage>
   }
 
   Future<void> _setupPin(ImportedEmployee employee) async {
-    final pin = await context.read<EmployeeRepository>().resetPin(
-      widget.companyId,
-      employee.id,
-    );
+    final pin = await _cubit!.resetPin(employee.id);
     if (!mounted) {
       return;
     }
@@ -279,95 +274,112 @@ class _ImportEmployeesPageState extends State<ImportEmployeesPage>
                   .length +
               preview.errors.where((item) => item.row == 0).length;
     final canConfirm = !_busy && preview != null && preview.canCommit;
-    return AuroraScaffold(
-      header: AuroraHeader(
-        title: l10n.importTitle,
-        onBack: () => context.go('/manager/${widget.companyId}/employees'),
-      ),
-      body: ListView(
-        children: [
-          if (_branches.isNotEmpty)
-            DropdownButtonFormField<String>(
-              // ignore: deprecated_member_use
-              value: _defaultBranchId,
-              decoration: InputDecoration(labelText: l10n.importDefaultBranch),
-              items: [
-                for (final branch in _branches)
-                  DropdownMenuItem(value: branch.id, child: Text(branch.name)),
-              ],
-              onChanged: _busy
-                  ? null
-                  : (value) => setState(() {
-                      _defaultBranchId = value;
-                      _preview = null;
-                    }),
-            ),
-          const SizedBox(height: 12),
-          PrimaryButton(
-            label: l10n.chooseFile,
-            busy: _picking,
-            onPressed: _busy ? null : _pick,
+    return BlocBuilder<EmployeesCubit, EmployeesState>(
+      bloc: _cubit,
+      builder: (context, state) {
+        final branches = state.branches;
+        final selectedBranchId = _branchId;
+        return AuroraScaffold(
+          header: AuroraHeader(
+            title: l10n.importTitle,
+            onBack: () => context.go('/manager/${widget.companyId}/employees'),
           ),
-          if (_selectedFileName != null) ...[
-            const SizedBox(height: 12),
-            Text(l10n.selectedFile(_selectedFileName!)),
-          ],
-          if (preview != null) ...[
-            const SizedBox(height: 16),
-            Text('${l10n.validRows}: ${preview.validRows}'),
-            Text('${l10n.invalidRows}: $invalidCount'),
-            Text(l10n.noPartialImport),
-            for (final error in preview.errors)
-              ListTile(
-                title: Text('${l10n.errorsToResolve} ${error.row}'),
-                subtitle: Text(_errorLabel(error.message)),
-              ),
-          ],
-          if (_imported.isNotEmpty) ...[
-            const SizedBox(height: 16),
-            Text(l10n.importPinSetupTitle),
-            for (final employee in _imported)
-              ListTile(
-                title: Text(
-                  employee.name.isEmpty ? employee.code : employee.name,
+          body: ListView(
+            children: [
+              if (branches.isNotEmpty)
+                DropdownButtonFormField<String>(
+                  // ignore: deprecated_member_use
+                  value: selectedBranchId,
+                  decoration: InputDecoration(
+                    labelText: l10n.importDefaultBranch,
+                  ),
+                  items: [
+                    for (final branch in branches)
+                      DropdownMenuItem(
+                        value: branch.id,
+                        child: Text(branch.name),
+                      ),
+                  ],
+                  onChanged: _busy
+                      ? null
+                      : (value) => setState(() {
+                          _defaultBranchId = value;
+                          _preview = null;
+                        }),
                 ),
-                subtitle: LtrText(employee.code),
-                trailing: TextButton(
-                  onPressed: () => _setupPin(employee),
-                  child: Text(l10n.setupImportedPin),
+              const SizedBox(height: 12),
+              PrimaryButton(
+                label: l10n.chooseFile,
+                busy: _picking,
+                onPressed: _busy ? null : _pick,
+              ),
+              if (_selectedFileName != null) ...[
+                const SizedBox(height: 12),
+                Text(l10n.selectedFile(_selectedFileName!)),
+              ],
+              if (preview != null) ...[
+                const SizedBox(height: 16),
+                Text('${l10n.validRows}: ${preview.validRows}'),
+                Text('${l10n.invalidRows}: $invalidCount'),
+                Text(l10n.noPartialImport),
+                for (final error in preview.errors)
+                  ListTile(
+                    title: Text('${l10n.errorsToResolve} ${error.row}'),
+                    subtitle: Text(_errorLabel(error.message)),
+                  ),
+              ],
+              if (_imported.isNotEmpty) ...[
+                const SizedBox(height: 16),
+                Text(l10n.importPinSetupTitle),
+                for (final employee in _imported)
+                  ListTile(
+                    title: Text(
+                      employee.name.isEmpty ? employee.code : employee.name,
+                    ),
+                    subtitle: LtrText(employee.code),
+                    trailing: TextButton(
+                      onPressed: () => _setupPin(employee),
+                      child: Text(l10n.setupImportedPin),
+                    ),
+                  ),
+                if (_pinOnce != null) ...[
+                  Text(l10n.pinShownOnce),
+                  LtrText(
+                    _pinOnce!,
+                    style: Theme.of(context).textTheme.headlineSmall,
+                  ),
+                  TextButton(
+                    onPressed: () => setState(() => _pinOnce = null),
+                    child: Text(l10n.done),
+                  ),
+                ],
+              ],
+              if (_error != null) ...[
+                const SizedBox(height: 12),
+                Text(
+                  _error!,
+                  style: const TextStyle(color: AuroraTokens.error),
                 ),
-              ),
-            if (_pinOnce != null) ...[
-              Text(l10n.pinShownOnce),
-              LtrText(
-                _pinOnce!,
-                style: Theme.of(context).textTheme.headlineSmall,
-              ),
-              TextButton(
-                onPressed: () => setState(() => _pinOnce = null),
-                child: Text(l10n.done),
-              ),
+              ],
+              if (state.error != null)
+                Text(localizeFailure(context, state.error)),
             ],
-          ],
-          if (_error != null) ...[
-            const SizedBox(height: 12),
-            Text(_error!, style: const TextStyle(color: AuroraTokens.error)),
-          ],
-        ],
-      ),
-      footer: _imported.isNotEmpty
-          ? PrimaryButton(
-              label: l10n.done,
-              onPressed: () =>
-                  context.go('/manager/${widget.companyId}/employees'),
-            )
-          : PrimaryButton(
-              label: preview == null || preview.canCommit
-                  ? l10n.confirmImport
-                  : l10n.confirmImportBlocked(invalidCount),
-              busy: _committing,
-              onPressed: canConfirm ? _commit : null,
-            ),
+          ),
+          footer: _imported.isNotEmpty
+              ? PrimaryButton(
+                  label: l10n.done,
+                  onPressed: () =>
+                      context.go('/manager/${widget.companyId}/employees'),
+                )
+              : PrimaryButton(
+                  label: preview == null || preview.canCommit
+                      ? l10n.confirmImport
+                      : l10n.confirmImportBlocked(invalidCount),
+                  busy: _committing,
+                  onPressed: canConfirm ? _commit : null,
+                ),
+        );
+      },
     );
   }
 }

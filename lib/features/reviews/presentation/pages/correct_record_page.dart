@@ -113,31 +113,37 @@ class _CorrectRecordPageState extends State<CorrectRecordPage> {
       }
       return;
     }
-    if (_reason.text.trim().isEmpty || _exit.text.trim().isEmpty) {
+    if (_reason.text.trim().isEmpty) {
       setState(() => _error = l10n.requiredField);
       return;
     }
-    final localDate =
-        _localDate ??
-        (detail.candidateLocalDates.length == 1
-            ? detail.candidateLocalDates.first
-            : null);
+    final voiding = _voided && detail.punchId != null;
+    if (!voiding && _exit.text.trim().isEmpty) {
+      setState(() => _error = l10n.requiredField);
+      return;
+    }
+    final occurred = detail.occurredAtUtc;
+    final localDate = voiding && occurred != null
+        ? CairoTime.cairoDateOnly(occurred)
+        : _localDate ??
+              (detail.candidateLocalDates.length == 1
+                  ? detail.candidateLocalDates.first
+                  : null);
     if (localDate == null) {
       setState(() => _error = l10n.correctionDateRequired);
       return;
     }
+    final hm = voiding && occurred != null
+        ? CairoTime.formatHm(occurred)
+        : _exit.text.trim();
     try {
-      if (CairoTime.isNonexistentLocal(
-        localDate: localDate,
-        hm: _exit.text.trim(),
-      )) {
+      if (!voiding &&
+          CairoTime.isNonexistentLocal(localDate: localDate, hm: hm)) {
         setState(() => _error = l10n.nonexistentLocalTime);
         return;
       }
-      if (CairoTime.isRepeatedLocal(
-            localDate: localDate,
-            hm: _exit.text.trim(),
-          ) &&
+      if (!voiding &&
+          CairoTime.isRepeatedLocal(localDate: localDate, hm: hm) &&
           _offset == null) {
         setState(() => _error = l10n.repeatedLocalTime);
         return;
@@ -146,7 +152,7 @@ class _CorrectRecordPageState extends State<CorrectRecordPage> {
         companyId: widget.companyId,
         reviewId: widget.reviewId,
         localDate: localDate,
-        newExitHm: _exit.text.trim(),
+        newExitHm: hm,
         chosenOffset: _offset,
         reason: _reason.text.trim(),
         expectedVersion: detail.version,

@@ -101,6 +101,110 @@ class _SchedulesPageState extends State<SchedulesPage> {
     });
   }
 
+  String _weekdayLabel(BuildContext context, int weekday) {
+    final l10n = context.l10n;
+    return switch (weekday) {
+      1 => l10n.weekday1,
+      2 => l10n.weekday2,
+      3 => l10n.weekday3,
+      4 => l10n.weekday4,
+      5 => l10n.weekday5,
+      6 => l10n.weekday6,
+      7 => l10n.weekday7,
+      _ => '$weekday',
+    };
+  }
+
+  Future<void> _datedOverride() async {
+    final start = TextEditingController(text: _schedule?.startHm ?? '09:00');
+    final end = TextEditingController(text: _schedule?.endHm ?? '17:00');
+    var day = DateTime.now();
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (context) {
+        return StatefulBuilder(
+          builder: (context, setDialog) {
+            final l10n = context.l10n;
+            return AlertDialog(
+              title: Text(l10n.datedOverride),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(l10n.effective),
+                    subtitle: LtrText(
+                      '${day.year}-${day.month.toString().padLeft(2, '0')}-${day.day.toString().padLeft(2, '0')}',
+                    ),
+                    onTap: () async {
+                      final picked = await showDatePicker(
+                        context: context,
+                        initialDate: day,
+                        firstDate: DateTime(day.year - 1),
+                        lastDate: DateTime(day.year + 1),
+                      );
+                      if (picked != null) {
+                        setDialog(() => day = picked);
+                      }
+                    },
+                  ),
+                  AuroraField(
+                    label: l10n.shiftStart,
+                    controller: start,
+                    ltr: true,
+                  ),
+                  const SizedBox(height: 12),
+                  AuroraField(label: l10n.shiftEnd, controller: end, ltr: true),
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context, false),
+                  child: Text(l10n.cancel),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.pop(context, true),
+                  child: Text(l10n.save),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+    if (saved != true || !mounted) {
+      start.dispose();
+      end.dispose();
+      return;
+    }
+    try {
+      await _cubit!.saveException(
+        exception: ScheduleException(
+          employeeName: '',
+          kind: 'shift',
+          from: day,
+          to: day,
+          employeeId: _scope == 'employee' ? _employeeId : null,
+          branchId: _scope == 'branch' ? _branchId : null,
+          shiftOverride: {'start': start.text.trim(), 'end': end.text.trim()},
+        ),
+        resolveConflict: false,
+      );
+      if (mounted) {
+        await _reload();
+      }
+    } on AppFailure catch (failure) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(localizeFailure(context, failure))),
+        );
+      }
+    } finally {
+      start.dispose();
+      end.dispose();
+    }
+  }
+
   String _sourceLabel(BuildContext context, ScheduleSummary schedule) {
     final l10n = context.l10n;
     if (!schedule.inherited) {
@@ -160,7 +264,7 @@ class _SchedulesPageState extends State<SchedulesPage> {
                       children: [
                         for (var weekday = 1; weekday <= 7; weekday++)
                           FilterChip(
-                            label: Text('$weekday'),
+                            label: Text(_weekdayLabel(context, weekday)),
                             selected: restDays.contains(weekday),
                             onSelected: (selected) => setDialog(() {
                               if (selected) {
@@ -177,7 +281,7 @@ class _SchedulesPageState extends State<SchedulesPage> {
                       if (!restDays.contains(weekday))
                         Row(
                           children: [
-                            Text('$weekday'),
+                            Text(_weekdayLabel(context, weekday)),
                             const SizedBox(width: 8),
                             Expanded(
                               child: AuroraField(
@@ -443,10 +547,14 @@ class _SchedulesPageState extends State<SchedulesPage> {
                     LtrText(schedule.effectiveOn),
                     if (schedule.inherited) Text(l10n.inherited),
                     LtrText('${schedule.startHm} – ${schedule.endHm}'),
-                    Text('${l10n.weeklyRest}: ${schedule.restWeekday}'),
+                    Text(
+                      '${l10n.weeklyRest}: ${_weekdayLabel(context, schedule.restWeekday)}',
+                    ),
                     Text(l10n.weekdays),
                     for (final day in schedule.days)
-                      LtrText('${day.weekday}: ${day.startHm} – ${day.endHm}'),
+                      LtrText(
+                        '${_weekdayLabel(context, day.weekday)}: ${day.startHm} – ${day.endHm}',
+                      ),
                   ],
                 ),
               ),
@@ -464,6 +572,10 @@ class _SchedulesPageState extends State<SchedulesPage> {
                 await _edit(schedule);
               }
             },
+          ),
+          TextButton(
+            onPressed: _datedOverride,
+            child: Text(l10n.datedOverride),
           ),
           TextButton(
             onPressed: () =>

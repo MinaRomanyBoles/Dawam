@@ -429,5 +429,16 @@
   "inheritedFromCompany": "موروث من الشركة",
   "inheritedFromBranch": "موروث من الفرع",
   "perDayHours": "ساعات كل يوم",
-  "confirmBulkSave": "حفظ هذا الطلب لكل موظف محدد"
+  "confirmBulkSave": "حفظ هذا الطلب لكل موظف محدد",
+  "addMovement": "إضافة حركة",
+  "datedOverride": "استثناء دوام مؤرخ",
+  "linkGoogle": "ربط دخول Google",
+  "setAccountPassword": "تعيين كلمة مرور الحساب",
+  "weekday1": "الاثنين",
+  "weekday2": "الثلاثاء",
+  "weekday3": "الأربعاء",
+  "weekday4": "الخميس",
+  "weekday5": "الجمعة",
+  "weekday6": "السبت",
+  "weekday7": "الأحد"
 }

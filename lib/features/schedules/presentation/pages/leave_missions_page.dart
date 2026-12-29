@@ -145,6 +145,7 @@ class _LeaveMissionsPageState extends State<LeaveMissionsPage> {
       if (mounted) {
         setState(() {
           _conflict = false;
+          _resolved = false;
           _error = null;
         });
       }
