@@ -55,6 +55,16 @@ class FakeConnectivity implements ConnectivityMonitor {
 
 class FakeAuthRepository implements AuthRepository {
   ManagerIdentity? user;
+  AppFailure? nextFailure;
+  bool signInConfirmsEmail = true;
+
+  void _throwIfNeeded() {
+    final failure = nextFailure;
+    if (failure != null) {
+      nextFailure = null;
+      throw failure;
+    }
+  }
 
   @override
   Future<ManagerIdentity?> currentUser() async => user;
@@ -64,7 +74,12 @@ class FakeAuthRepository implements AuthRepository {
     required String email,
     required String password,
   }) async {
-    user = ManagerIdentity(userId: 'u1', email: email, emailConfirmed: true);
+    _throwIfNeeded();
+    user = ManagerIdentity(
+      userId: 'u1',
+      email: email,
+      emailConfirmed: signInConfirmsEmail,
+    );
     return user!;
   }
 
@@ -73,7 +88,9 @@ class FakeAuthRepository implements AuthRepository {
     required String fullName,
     required String email,
     required String password,
-  }) async {}
+  }) async {
+    _throwIfNeeded();
+  }
 
   @override
   Future<void> resendVerification(String email) async {}

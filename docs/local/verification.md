@@ -8,7 +8,7 @@
 |---|---|
 | `dart format --output=none --set-exit-if-changed lib test integration_test` | PASS |
 | `flutter analyze` | PASS |
-| `flutter test` الافتراضي | 164/164 PASS؛ اختبارات القبول الحية تتخطى بصمت إذا لم تُضبط `127.0.0.1`، وهذا التخطي ليس نجاحًا |
+| `flutter test` الافتراضي | 168/168 PASS بعد توجيه صفحات المصادقة والإعدادات عبر `SessionBloc`؛ اختبارات القبول الحية تتخطى بصمت إذا لم تُضبط `127.0.0.1`، وهذا التخطي ليس نجاحًا |
 | T14 / T15 / T19 / T20 الحية المضبوطة | PASS بعد ضبط الأسرار المحلية ودون طباعتها |
 | `node test/acceptance/run_t15_rpc_drop_edge.mjs` | PASS: 503 ثم نفس الإيصال والوقت وصف واحد |
 | Edge | 8/8 PASS |

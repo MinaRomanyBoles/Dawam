@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/design/aurora_widgets.dart';
 import '../../../../core/l10n/l10n.dart';
-import '../../../auth/domain/auth_repository.dart';
 import '../../../auth/presentation/bloc/session_bloc.dart';
 import '../../domain/preferences_repository.dart';
 import '../bloc/preferences_bloc.dart';
@@ -63,10 +62,7 @@ class SettingsPage extends StatelessWidget {
           ),
           ListTile(
             title: Text(l10n.linkGoogle),
-            onTap: () async {
-              context.read<SessionBloc>().expectCallback();
-              await context.read<AuthRepository>().linkGoogle();
-            },
+            onTap: () => context.read<SessionBloc>().requestGoogleLink(),
           ),
           ListTile(
             title: Text(l10n.setAccountPassword),
@@ -98,7 +94,7 @@ class SettingsPage extends StatelessWidget {
               if (saved == true &&
                   password.text.length >= 8 &&
                   context.mounted) {
-                await context.read<AuthRepository>().updatePassword(
+                context.read<SessionBloc>().requestPasswordUpdate(
                   password.text,
                 );
               }
