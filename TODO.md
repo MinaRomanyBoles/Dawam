@@ -1,6 +1,6 @@
 # دوام | المهام وحالة الإطلاق
 
-**خط الأساس الإنتاجي الحالي**: الإصدار `1.0.0+3` على `main` (`fcb413e515e3ff9dd23eb4cee7c071c93a510dfb`) بعد دمج [PR #1](https://github.com/MinaRomanyBoles/Dawam/pull/1)، وترقية Dawam Cloud (`kchpjxxrixxsbiaueojt`) إلى الترحيلات `001`–`033` ودالتَي Edge `v2`، وإطلاق الموقع العام (`https://dawam.minaromany.online/`) وسياسة الخصوصية (`/privacy`)، ونقل Google OAuth (`dawam-518916`) إلى `In production` مع توثيق ونشر Branding. النتائج التفصيلية لمصفوفة القبول (36 حالة: `30 PASS` · `6 PARTIAL`) في [docs/local/verification.md](docs/local/verification.md).
+**خط الأساس الإنتاجي الحالي**: الإصدار `1.0.0+3` على الالتزام الإنتاجي `fcb413e515e3ff9dd23eb4cee7c071c93a510dfb` بعد دمج [PR #1](https://github.com/MinaRomanyBoles/Dawam/pull/1) و[PR #2](https://github.com/MinaRomanyBoles/Dawam/pull/2)، وترقية Dawam Cloud (`kchpjxxrixxsbiaueojt`) إلى الترحيلات `001`–`033` ودالتَي Edge `v2`، وإطلاق الموقع العام (`https://dawam.minaromany.online/`) وسياسة الخصوصية (`/privacy`)، ونقل Google OAuth (`dawam-518916`) إلى `In production` مع توثيق ونشر Branding. النتائج التفصيلية لمصفوفة القبول (36 حالة: `30 PASS` · `6 PARTIAL`) في [docs/local/verification.md](docs/local/verification.md). مسودة GitHub Release `v1.0.0` تبقى غير منشورة حتى تعليمات لاحقة.
 
 ## Phase 2 — Project Setup
 
@@ -39,8 +39,9 @@
 - [x] **P5.1** تحصين `AndroidManifest.xml` (`allowBackup=false`, `usesCleartextTraffic=false`) وبناء وتوقيع والتحقق من حزمة الإنتاج `1.0.0+3` (`fcb413e`).
 - [x] **P5.2** إعداد وتشغيل GitHub Actions CI (`.github/workflows/ci.yml`) ودمج PR #1 في `main`.
 - [x] **P5.3** نشر الموقع العام (`https://dawam.minaromany.online/`) وسياسة الخصوصية (`/privacy`) عبر مشروع Cloudflare Pages مستقل (`dawam-site`)، والتقاط 11 لقطة شاشة حقيقية، وإعادة كتابة `README.md` و`README.en.md` ومزامنة أدلة التشغيل والاستخدام.
-- [ ] **P5.4** إتمام عناصر المراجعة اليدوية المتبقية قبل تحويل مسودة GitHub Release (`v1.0.0`) إلى إصدار عام منشور:
+- [x] **P5.4** تصحيح ملاحظات ما بعد دمج PR #2: ملاحظات مسودة الإصدار، ادّعاءات التحميل العام في الموقع وREADME، إتاحة معرض اللقطات للوحة المفاتيح، وفصل اختبار `T26` بحيث يظهر غياب بيانات المراجعة بدل النجاح الصامت. مسودة `v1.0.0` تبقى Draft.
+- [ ] **P5.5** إتمام عناصر المراجعة اليدوية المتبقية قبل تحويل مسودة GitHub Release (`v1.0.0`) إلى إصدار عام منشور:
   - مسح رمز QR حي بكاميرا `phone-a` من شاشة أخرى (`T01` / `T09`).
   - تسجيل دخول تفاعلي عبر Google بحساب ثانٍ خارج قائمة الاختبار السابقة (`T03`).
-  - اختبار تزامن بهاتفين فعليين إن لزم استيفاء شرط الهاتفين حرفيًا (`T12` / `T26`).
-  - اعتماد المراجعة المستقلة لـ PR #2 ومراقبة فحصَي T+1h وT+24h، واعتماد سياسة الاحتفاظ بصفوف `location_evidence` و`punch_attempts` قبل تشغيل الموظفين فعليًا.
+  - اختبار تزامن بهاتفين فعليين حرفيًا (`T12`) وجهازَين منفصلَين عند توفر الهاتف (`T26`).
+  - مراجعة GitHub رسمية مستقلة (`T36` / `Q48`) دون موافقة ذاتية، واعتماد سياسة الاحتفاظ بصفوف `location_evidence` و`punch_attempts` قبل تشغيل الموظفين فعليًا.

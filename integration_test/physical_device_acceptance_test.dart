@@ -101,8 +101,11 @@ void main() {
       branch25Id.isNotEmpty &&
       branch100Id.isNotEmpty;
 
-  test('real-device acceptance: 033 radius & locks, T09, T12, T13/T14, T26, Q16', () async {
+  test('real-device acceptance: 033 radius & locks, T09, T12, T13/T14, Q16', () async {
     if (!configured) {
+      markTestSkipped(
+        'Device acceptance fixture is incomplete; T09/T12/T13/T14/Q16 were not executed',
+      );
       return;
     }
 
@@ -116,7 +119,7 @@ void main() {
     final deps = AppDependencies.production(config: config);
     await deps.gateway.initialize();
 
-    // Secondary independent HTTP SupabaseClient for genuine two-client races (T12, T26, 033 conflict)
+    // Secondary independent HTTP SupabaseClient for genuine two-client races (T12, 033 conflict)
     final secondClient = SupabaseClient(
       config.supabaseUrl,
       config.supabaseAnonKey,
@@ -136,8 +139,6 @@ void main() {
       final sessionRepo = SupabaseBranchSessionRepository(deps.gateway);
       final punchRepo1 = SupabasePunchRepository(deps.gateway);
       final punchRepo2 = SupabasePunchRepository(secondGateway);
-      final reviewRepo1 = SupabaseReviewRepository(deps.gateway);
-      final reviewRepo2 = SupabaseReviewRepository(secondGateway);
 
       // 2. Branch custom radius persistence, cold-reload refetch, 033 version_required & version_conflict
       final initialBranches = await orgRepo1.listBranches(companyId);
@@ -525,48 +526,7 @@ void main() {
       expect(raceAccepted, 1);
       expect(raceRejected.length, 1);
 
-      // 6. T26: Concurrent manual correction race from two independent clients
-      if (reviewId.isNotEmpty) {
-        final detail1 = await reviewRepo1.load(companyId, reviewId);
-        final detail2 = await reviewRepo2.load(companyId, reviewId);
-        expect(detail1.version, detail2.version);
-
-        final amendResults = await Future.wait<Object>([
-          reviewRepo1
-              .amend(
-                companyId: companyId,
-                reviewId: reviewId,
-                localDate: detail1.workday,
-                newExitHm: '17:00',
-                reason: 'PhoneA client 1 concurrent correction',
-                expectedVersion: detail1.version,
-                preview: detail1,
-              )
-              .then<Object>((d) => d)
-              .catchError((Object e) => e),
-          reviewRepo2
-              .amend(
-                companyId: companyId,
-                reviewId: reviewId,
-                localDate: detail2.workday,
-                newExitHm: '17:15',
-                reason: 'PhoneA client 2 concurrent correction',
-                expectedVersion: detail2.version,
-                preview: detail2,
-              )
-              .then<Object>((d) => d)
-              .catchError((Object e) => e),
-        ]);
-        final amendOk = amendResults.whereType<DateTime>().length;
-        final amendConflicts = amendResults
-            .whereType<AppFailure>()
-            .where((f) => f.kind == FailureKind.conflict)
-            .length;
-        expect(amendOk, 1);
-        expect(amendConflicts, 1);
-      }
-
-      // 7. Q16: Manager cold-boot fail-closed lock, unlock, and immediate lock on backgrounding
+      // 6. Q16: Manager cold-boot fail-closed lock, unlock, and immediate lock on backgrounding
       final sessionBloc = SessionBloc(
         authRepository: deps.authRepository,
         biometricGateway: _StubBiometric(),
@@ -591,6 +551,93 @@ void main() {
           .timeout(const Duration(seconds: 5));
       expect(locked.status, AuthStatus.locked);
       await sessionBloc.close();
+    } finally {
+      await secondClient.dispose();
+      await deps.authRepository.signOut();
+    }
+  });
+
+  test('T26 concurrent correction race requires review fixture', () async {
+    if (!configured) {
+      markTestSkipped(
+        'T26 not executed: acceptance fixture environment is incomplete',
+      );
+      return;
+    }
+    if (reviewId.isEmpty) {
+      markTestSkipped(
+        'T26 not executed: DAWAM_ACC_REVIEW_ID is empty; missing fixture is not a pass',
+      );
+      return;
+    }
+
+    final config = AppConfig.fromEnvironment();
+    expect(
+      config.supabaseUrl.contains('127.0.0.1'),
+      isTrue,
+      reason: 'T26 must target an isolated local backend',
+    );
+
+    final deps = AppDependencies.production(config: config);
+    await deps.gateway.initialize();
+    final secondClient = SupabaseClient(
+      config.supabaseUrl,
+      config.supabaseAnonKey,
+    );
+    final secondGateway = _ClientGateway(config, secondClient);
+
+    try {
+      await deps.authRepository.signIn(email: email, password: password);
+      await secondClient.auth.signInWithPassword(
+        email: email,
+        password: password,
+      );
+
+      final reviewRepo1 = SupabaseReviewRepository(deps.gateway);
+      final reviewRepo2 = SupabaseReviewRepository(secondGateway);
+      final detail1 = await reviewRepo1.load(companyId, reviewId);
+      final detail2 = await reviewRepo2.load(companyId, reviewId);
+      expect(detail1.version, detail2.version);
+
+      final amendResults = await Future.wait<Object>([
+        reviewRepo1
+            .amend(
+              companyId: companyId,
+              reviewId: reviewId,
+              localDate: detail1.workday,
+              newExitHm: '17:00',
+              reason: 'Client 1 concurrent correction',
+              expectedVersion: detail1.version,
+              preview: detail1,
+            )
+            .then<Object>((r) => r)
+            .catchError((Object e) => e),
+        reviewRepo2
+            .amend(
+              companyId: companyId,
+              reviewId: reviewId,
+              localDate: detail2.workday,
+              newExitHm: '17:15',
+              reason: 'Client 2 concurrent correction',
+              expectedVersion: detail2.version,
+              preview: detail2,
+            )
+            .then<Object>((r) => r)
+            .catchError((Object e) => e),
+      ]);
+      final amendOk = amendResults.whereType<DateTime>().length;
+      final amendConflicts = amendResults
+          .whereType<AppFailure>()
+          .where((f) => f.kind == FailureKind.conflict)
+          .length;
+      expect(amendOk, 1);
+      expect(amendConflicts, 1);
+
+      final refreshed = await reviewRepo1.load(companyId, reviewId);
+      expect(refreshed.version, detail1.version + 1);
+      expect(refreshed.checkInHm, detail1.checkInHm);
+      expect(refreshed.punchId, detail1.punchId);
+      expect(refreshed.checkOutHm, isNot(detail1.checkOutHm));
     } finally {
       await secondClient.dispose();
       await deps.authRepository.signOut();
