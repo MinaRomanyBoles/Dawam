@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { readFileSync, writeFileSync, unlinkSync } from 'node:fs';
+import { readFileSync, statSync, writeFileSync, unlinkSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
 const API = 'http://127.0.0.1:54321';
 const FN_PORT = 54336;
@@ -8,8 +9,50 @@ const NETWORK = 'supabase_network_dawam_app';
 const PROXY_NAME = 'dawam-t15-proxy';
 const FN_NAME = 'dawam-t15-edge';
 
+function wslOutput(args) {
+  const result = spawnSync('wsl', ['--exec', ...args], { encoding: 'utf8' });
+  return {
+    status: result.status,
+    stdout: (result.stdout || '').trim(),
+    stderr: (result.stderr || '').trim(),
+  };
+}
+
+function mountSource(relative, kind) {
+  const source = fileURLToPath(new URL(relative, import.meta.url));
+  const stat = statSync(source);
+  if (!(kind === 'file' ? stat.isFile() : stat.isDirectory())) {
+    throw new Error(`Invalid T15 ${kind}: ${relative}`);
+  }
+  const converted = wslOutput(['wslpath', '-a', '-u', source]);
+  if (converted.status !== 0 || !converted.stdout.startsWith('/') || /[,\r\n]/.test(converted.stdout)) {
+    throw new Error(`Unable to resolve WSL bind source for ${relative}`);
+  }
+  const canonical = wslOutput(['readlink', '-f', converted.stdout]);
+  const path = canonical.status === 0 && canonical.stdout.startsWith('/') ? canonical.stdout : converted.stdout;
+  if (/[,\r\n]/.test(path) || path.includes('/Desktop/dawam_app')) {
+    throw new Error(`T15 bind source resolved outside the retained clone for ${relative}`);
+  }
+  const exists = wslOutput(['test', kind === 'file' ? '-f' : '-d', path]);
+  if (exists.status !== 0) {
+    throw new Error(`WSL bind source is missing for ${relative}`);
+  }
+  return path;
+}
+
+function wslEnvFile(windowsPath) {
+  const dest = '/tmp/dawam-t15-edge.env';
+  const copied = spawnSync('wsl', ['--exec', 'bash', '-c', `umask 077; cat > '${dest}'`], {
+    input: readFileSync(windowsPath),
+  });
+  if (copied.status !== 0) {
+    throw new Error('Unable to stage the T15 env file inside WSL');
+  }
+  return dest;
+}
+
 function envFile() {
-  const text = readFileSync('.env', 'utf8');
+  const text = readFileSync(new URL('../../.env', import.meta.url), 'utf8');
   const map = {};
   for (const line of text.split(/\r?\n/)) {
     const i = line.indexOf('=');
@@ -84,11 +127,14 @@ function localServiceKey() {
 
 function cleanup() {
   spawnSync('wsl', ['docker', 'rm', '-f', FN_NAME, PROXY_NAME], { encoding: 'utf8' });
+  spawnSync('wsl', ['--exec', 'rm', '-f', '/tmp/dawam-t15-edge.env'], { encoding: 'utf8' });
 }
 
 const env = envFile();
 const secrets = secretsFile();
-const ids = JSON.parse(readFileSync('test/acceptance/live_ids.json', 'utf8'));
+const ids = JSON.parse(readFileSync(new URL('./live_ids.json', import.meta.url), 'utf8'));
+const proxySource = mountSource('./t15_rpc_drop_proxy.mjs', 'file');
+const functionSource = mountSource('../../supabase/functions/record-punch', 'directory');
 const headers = {
   apikey: env.SUPABASE_ANON_KEY,
   Authorization: `Bearer ${env.SUPABASE_ANON_KEY}`,
@@ -106,8 +152,8 @@ const proxyStart = spawnSync(
     PROXY_NAME,
     '--network',
     NETWORK,
-    '-v',
-    '/mnt/c/Users/Mina_/Desktop/dawam_app/test/acceptance/t15_rpc_drop_proxy.mjs:/proxy.mjs:ro',
+    '--mount',
+    `type=bind,src=${proxySource},dst=/proxy.mjs,readonly`,
     'node:20-alpine',
     'node',
     '/proxy.mjs',
@@ -124,7 +170,7 @@ writeFileSync(
   envFilePath,
   `SUPABASE_URL=http://${PROXY_NAME}:54333\nSUPABASE_SERVICE_ROLE_KEY=${serviceKey}\n`,
 );
-const envWsl = envFilePath.replace(/\\/g, '/').replace(/^([A-Za-z]):/, (_, d) => `/mnt/${d.toLowerCase()}`);
+const envWsl = wslEnvFile(envFilePath);
 
 const started = spawnSync(
   'wsl',
@@ -140,8 +186,8 @@ const started = spawnSync(
     `${FN_PORT}:8000`,
     '--env-file',
     envWsl,
-    '-v',
-    '/mnt/c/Users/Mina_/Desktop/dawam_app/supabase/functions/record-punch:/fn',
+    '--mount',
+    `type=bind,src=${functionSource},dst=/fn`,
     'denoland/deno:2.1.4',
     'deno',
     'run',
