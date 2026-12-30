@@ -29,42 +29,41 @@ class _RetryAlertsRepository implements AlertsRepository {
 }
 
 void main() {
-  testWidgets(
-    'alerts retry sends a fresh request after a loading error',
-    (tester) async {
-      final repository = _RetryAlertsRepository();
-      final auth = FakeAuthRepository()
-        ..user = const ManagerIdentity(
-          userId: 'u1',
-          email: 'manager@example.test',
-          emailConfirmed: true,
-        );
-
-      await tester.pumpWidget(
-        DawamApp(
-          dependencies: fakeDependencies(
-            auth: auth,
-            alertsRepository: repository,
-          ),
-          locale: const Locale('en'),
-        ),
+  testWidgets('alerts retry sends a fresh request after a loading error', (
+    tester,
+  ) async {
+    final repository = _RetryAlertsRepository();
+    final auth = FakeAuthRepository()
+      ..user = const ManagerIdentity(
+        userId: 'u1',
+        email: 'manager@example.test',
+        emailConfirmed: true,
       );
-      await tester.pumpAndSettle();
-      await unlockRestoredManager(tester);
 
-      final navigatorContext = tester.element(find.byType(Navigator));
-      GoRouter.of(navigatorContext).go('/manager/c1/alerts');
-      await tester.pumpAndSettle();
+    await tester.pumpWidget(
+      DawamApp(
+        dependencies: fakeDependencies(
+          auth: auth,
+          alertsRepository: repository,
+        ),
+        locale: const Locale('en'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await unlockRestoredManager(tester);
 
-      expect(repository.calls, 1);
-      expect(find.text('temporary network failure'), findsNothing);
-      expect(find.text('Retry'), findsOneWidget);
+    final navigatorContext = tester.element(find.byType(Navigator));
+    GoRouter.of(navigatorContext).go('/manager/c1/alerts');
+    await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Retry'));
-      await tester.pumpAndSettle();
+    expect(repository.calls, 1);
+    expect(find.text('temporary network failure'), findsNothing);
+    expect(find.text('Retry'), findsOneWidget);
 
-      expect(repository.calls, 2);
-      expect(find.text('Review required'), findsOneWidget);
-    },
-  );
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+
+    expect(repository.calls, 2);
+    expect(find.text('Review required'), findsOneWidget);
+  });
 }
