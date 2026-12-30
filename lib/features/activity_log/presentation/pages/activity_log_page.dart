@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -341,8 +343,8 @@ class _ActivityLogPageState extends State<ActivityLogPage> {
     final keys = {...event.oldValues.keys, ...event.newValues.keys}.toList()
       ..sort();
     final changed = keys.where(
-      (key) => event.oldValues[key]?.toString() !=
-          event.newValues[key]?.toString(),
+      (key) => jsonEncode(event.oldValues[key]) !=
+          jsonEncode(event.newValues[key]),
     );
     final widgets = <Widget>[];
     for (final key in changed) {
@@ -428,6 +430,7 @@ class _ActivityLogPageState extends State<ActivityLogPage> {
     'action' => l10n.fieldAction,
     'occurred_at' => l10n.fieldOccurredAt,
     'voided' => l10n.fieldVoided,
+    'credential_version' => l10n.fieldCredentialVersion,
     _ => _humanize(value),
   };
 
