@@ -698,6 +698,56 @@ REVOKE ALL ON FUNCTION public.save_schedule(uuid, jsonb, integer) FROM PUBLIC, a
 GRANT EXECUTE ON FUNCTION public.save_schedule(uuid, jsonb, integer) TO authenticated;
 
 
+CREATE OR REPLACE FUNCTION public.amend_punch(
+  p_company_id uuid,
+  p_punch_id uuid,
+  p_expected_version integer,
+  p_action text,
+  p_occurred_at timestamptz,
+  p_voided boolean,
+  p_reason text
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $
+DECLARE
+  uid uuid := (SELECT auth.uid());
+  p public.punches%ROWTYPE;
+  sh public.shift_instances%ROWTYPE;
+  rev integer;
+BEGIN
+  IF uid IS NULL OR NOT private.owns_company(p_company_id) THEN
+    RAISE EXCEPTION 'not_authorized' USING ERRCODE = '42501';
+  END IF;
+  SELECT * INTO p FROM public.punches WHERE company_id = p_company_id AND id = p_punch_id FOR UPDATE;
+  IF p.version IS DISTINCT FROM p_expected_version THEN
+    RAISE EXCEPTION 'version_conflict' USING ERRCODE = 'P0001';
+  END IF;
+  SELECT * INTO sh FROM public.shift_instances WHERE company_id = p_company_id AND id = p.shift_id;
+  PERFORM private.bump_period(p_company_id, sh.branch_id, sh.workday);
+  SELECT coalesce(max(revision), 0) + 1 INTO rev
+  FROM public.punch_revisions WHERE company_id = p_company_id AND punch_id = p_punch_id;
+  INSERT INTO public.punch_revisions (
+    company_id, punch_id, revision, effective_action, occurred_at, shift_id, voided, reason, actor_id
+  ) VALUES (
+    p_company_id, p_punch_id, rev, coalesce(p_action, p.action), coalesce(p_occurred_at, p.occurred_at),
+    p.shift_id, coalesce(p_voided, false), p_reason, uid
+  );
+  UPDATE public.punches SET version = version + 1 WHERE company_id = p_company_id AND id = p_punch_id;
+  PERFORM private.rebuild_shift(p_company_id, p.shift_id);
+  PERFORM private.append_audit(p_company_id, uid, 'punch', p_punch_id::text, 'amend', p_reason,
+    jsonb_build_object('action', p.action, 'occurred_at', p.occurred_at),
+    jsonb_build_object(
+      'action', coalesce(p_action, p.action),
+      'occurred_at', coalesce(p_occurred_at, p.occurred_at),
+      'voided', coalesce(p_voided, false)
+    ));
+  RETURN jsonb_build_object('punch_id', p_punch_id, 'revision', rev, 'version', p.version + 1);
+END;
+$;
+
 CREATE OR REPLACE FUNCTION public.list_audit_events(
   p_company_id uuid,
   p_from timestamptz DEFAULT NULL,
