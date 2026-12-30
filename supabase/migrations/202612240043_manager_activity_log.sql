@@ -313,6 +313,391 @@ $$;
 REVOKE ALL ON FUNCTION public.save_employee(uuid, jsonb, integer) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.save_employee(uuid, jsonb, integer) TO authenticated;
 
+CREATE OR REPLACE FUNCTION public.resolve_review(
+  p_company_id uuid,
+  p_review_id uuid,
+  p_decision jsonb,
+  p_reason text
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $
+DECLARE
+  uid uuid := (SELECT auth.uid());
+  rv public.reviews%ROWTYPE;
+  old_values jsonb;
+  new_values jsonb;
+BEGIN
+  IF uid IS NULL OR NOT private.owns_company(p_company_id) THEN
+    RAISE EXCEPTION 'not_authorized' USING ERRCODE = '42501';
+  END IF;
+  SELECT jsonb_build_object('status', status, 'decision', decision)
+  INTO old_values
+  FROM public.reviews
+  WHERE company_id = p_company_id AND id = p_review_id AND status = 'open'
+  FOR UPDATE;
+  UPDATE public.reviews
+  SET status = 'decided', decision = p_decision, decided_by = uid, decided_at = now(), reason = p_reason
+  WHERE company_id = p_company_id AND id = p_review_id AND status = 'open'
+  RETURNING * INTO rv;
+  IF rv.id IS NULL THEN
+    RAISE EXCEPTION 'not_found';
+  END IF;
+  PERFORM private.rebuild_shift(p_company_id, rv.shift_id);
+  new_values := jsonb_build_object('status', rv.status, 'decision', rv.decision);
+  PERFORM private.append_audit(
+    p_company_id, uid, 'review', p_review_id::text, 'resolve', p_reason,
+    old_values, new_values
+  );
+  RETURN jsonb_build_object('id', rv.id, 'status', 'decided');
+END;
+$;
+
+CREATE OR REPLACE FUNCTION public.close_month(
+  p_company_id uuid,
+  p_branch_id uuid,
+  p_month_start date,
+  p_expected_version bigint
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $
+DECLARE
+  uid uuid := (SELECT auth.uid());
+  chk jsonb;
+  per public.branch_periods%ROWTYPE;
+  rev integer;
+  snap jsonb;
+  cid uuid;
+BEGIN
+  IF uid IS NULL OR NOT private.owns_company(p_company_id) THEN
+    RAISE EXCEPTION 'not_authorized' USING ERRCODE = '42501';
+  END IF;
+  SELECT * INTO per FROM public.branch_periods
+  WHERE company_id = p_company_id AND branch_id = p_branch_id AND month_start = p_month_start
+  FOR UPDATE;
+  IF per.id IS NULL THEN
+    RAISE EXCEPTION 'period_missing' USING ERRCODE = 'P0001';
+  END IF;
+  IF per.state = 'closed' THEN
+    RAISE EXCEPTION 'already_closed' USING ERRCODE = 'P0001';
+  END IF;
+  IF per.source_version IS DISTINCT FROM p_expected_version THEN
+    RAISE EXCEPTION 'version_conflict';
+  END IF;
+  chk := public.check_close(p_company_id, p_branch_id, p_month_start);
+  IF (chk->>'ok')::boolean IS NOT TRUE THEN
+    RETURN chk;
+  END IF;
+  SELECT coalesce(max(revision), 0) + 1 INTO rev
+  FROM public.closures WHERE company_id = p_company_id AND period_id = per.id;
+  SELECT jsonb_build_object(
+    'days', coalesce(jsonb_agg(to_jsonb(od)), '[]'::jsonb),
+    'employees', count(DISTINCT od.employee_id),
+    'punches', (
+      SELECT count(*)
+      FROM public.punches p
+      JOIN public.shift_instances s ON s.company_id = p.company_id AND s.id = p.shift_id
+      WHERE p.company_id = p_company_id AND s.branch_id = p_branch_id
+        AND date_trunc('month', s.workday)::date = p_month_start
+    )
+  ) INTO snap
+  FROM public.operational_days od
+  WHERE od.company_id = p_company_id AND od.branch_id = p_branch_id
+    AND date_trunc('month', od.workday)::date = p_month_start;
+  INSERT INTO public.closures (company_id, period_id, revision, source_version, closed_by, snapshot)
+  VALUES (p_company_id, per.id, rev, per.source_version, uid, snap)
+  RETURNING id INTO cid;
+  UPDATE public.branch_periods SET state = 'closed' WHERE company_id = p_company_id AND id = per.id;
+  PERFORM private.append_audit(
+    p_company_id, uid, 'period', per.id::text, 'close', NULL,
+    jsonb_build_object('state', per.state, 'source_version', per.source_version),
+    jsonb_build_object('state', 'closed', 'source_version', per.source_version, 'revision', rev)
+  );
+  RETURN jsonb_build_object('ok', true, 'closure_id', cid, 'revision', rev, 'source_version', per.source_version);
+END;
+$;
+
+CREATE OR REPLACE FUNCTION public.reopen_month(
+  p_company_id uuid,
+  p_closure_id uuid,
+  p_reason text,
+  p_expected_revision integer DEFAULT NULL
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $
+DECLARE
+  uid uuid := (SELECT auth.uid());
+  cl public.closures%ROWTYPE;
+BEGIN
+  IF uid IS NULL OR NOT private.owns_company(p_company_id) THEN
+    RAISE EXCEPTION 'not_authorized' USING ERRCODE = '42501';
+  END IF;
+  IF length(btrim(coalesce(p_reason, ''))) = 0 THEN
+    RAISE EXCEPTION 'reason_required';
+  END IF;
+  SELECT * INTO cl FROM public.closures
+  WHERE company_id = p_company_id AND id = p_closure_id AND reopened_at IS NULL;
+  IF cl.id IS NULL THEN
+    RAISE EXCEPTION 'closure_inactive';
+  END IF;
+  IF p_expected_revision IS NOT NULL AND cl.revision IS DISTINCT FROM p_expected_revision THEN
+    RAISE EXCEPTION 'closure_stale';
+  END IF;
+  UPDATE public.closures
+  SET reopened_by = uid, reopened_at = now(), reopen_reason = p_reason
+  WHERE company_id = p_company_id AND id = p_closure_id AND reopened_at IS NULL
+  RETURNING * INTO cl;
+  IF cl.id IS NULL THEN
+    RAISE EXCEPTION 'closure_inactive';
+  END IF;
+  UPDATE public.branch_periods SET state = 'open', source_version = source_version + 1
+  WHERE company_id = p_company_id AND id = cl.period_id;
+  PERFORM private.append_audit(
+    p_company_id, uid, 'period', cl.period_id::text, 'reopen', p_reason,
+    jsonb_build_object('state', 'closed', 'revision', cl.revision),
+    jsonb_build_object('state', 'open', 'revision', cl.revision)
+  );
+  RETURN jsonb_build_object('ok', true);
+END;
+$;
+
+CREATE OR REPLACE FUNCTION public.save_schedule(
+  p_company_id uuid,
+  p_payload jsonb,
+  p_expected_version integer DEFAULT NULL
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $
+DECLARE
+  uid uuid := private.require_owner(p_company_id);
+  new_id uuid;
+  start_on date := (p_payload->>'start_on')::date;
+  end_on date := (p_payload->>'end_on')::date;
+  payload_branch uuid := NULLIF(p_payload->>'branch_id', '')::uuid;
+  emp uuid := NULLIF(p_payload->>'employee_id', '')::uuid;
+  stored_branch uuid;
+  branch uuid := payload_branch;
+  assigned_branch uuid;
+  rec record;
+  existing public.schedule_versions%ROWTYPE;
+  next_start date;
+  d date;
+  lock_branch uuid;
+  lock_end date;
+  old_values jsonb;
+  new_values jsonb;
+BEGIN
+  IF start_on IS NULL THEN
+    RAISE EXCEPTION 'invalid_start' USING ERRCODE = 'P0001';
+  END IF;
+  IF p_payload ? 'employee_id'
+     AND jsonb_typeof(p_payload->'employee_id') = 'string'
+     AND btrim(p_payload->>'employee_id') = '' THEN
+    RAISE EXCEPTION 'employee_required' USING ERRCODE = 'P0001';
+  END IF;
+  IF p_payload ? 'branch_id'
+     AND jsonb_typeof(p_payload->'branch_id') = 'string'
+     AND btrim(p_payload->>'branch_id') = '' THEN
+    RAISE EXCEPTION 'branch_required' USING ERRCODE = 'P0001';
+  END IF;
+  IF emp IS NOT NULL THEN
+    IF NOT EXISTS (
+      SELECT 1 FROM public.employees e
+      WHERE e.company_id = p_company_id AND e.id = emp
+    ) THEN
+      RAISE EXCEPTION 'employee_scope' USING ERRCODE = 'P0001';
+    END IF;
+    SELECT a.branch_id INTO assigned_branch
+    FROM public.assignments a
+    WHERE a.company_id = p_company_id
+      AND a.employee_id = emp
+      AND a.active_dates @> start_on
+    LIMIT 1;
+    IF assigned_branch IS NULL THEN
+      RAISE EXCEPTION 'employee_unassigned' USING ERRCODE = 'P0001';
+    END IF;
+    IF payload_branch IS NOT NULL AND payload_branch IS DISTINCT FROM assigned_branch THEN
+      RAISE EXCEPTION 'employee_branch_mismatch' USING ERRCODE = 'P0001';
+    END IF;
+    branch := assigned_branch;
+    stored_branch := NULL;
+  ELSIF payload_branch IS NOT NULL THEN
+    IF NOT EXISTS (
+      SELECT 1 FROM public.branches b
+      WHERE b.company_id = p_company_id AND b.id = payload_branch
+    ) THEN
+      RAISE EXCEPTION 'branch_scope' USING ERRCODE = 'P0001';
+    END IF;
+    stored_branch := payload_branch;
+  ELSE
+    stored_branch := NULL;
+  END IF;
+  lock_branch := branch;
+
+  SELECT min(lower(sv.active_dates)) INTO next_start
+  FROM public.schedule_versions sv
+  WHERE sv.company_id = p_company_id
+    AND (
+      (emp IS NOT NULL AND sv.employee_id = emp)
+      OR (
+        emp IS NULL
+        AND sv.employee_id IS NULL
+        AND sv.branch_id IS NOT DISTINCT FROM stored_branch
+      )
+    )
+    AND lower(sv.active_dates) > start_on;
+  IF end_on IS NULL AND next_start IS NOT NULL THEN
+    end_on := next_start;
+  END IF;
+  IF end_on IS NOT NULL AND next_start IS NOT NULL AND end_on > next_start THEN
+    RAISE EXCEPTION 'schedule_conflict' USING ERRCODE = 'P0001';
+  END IF;
+
+  SELECT coalesce(
+    jsonb_agg(
+      jsonb_build_object(
+        'id', sv.id,
+        'active_dates', sv.active_dates,
+        'week_pattern', sv.week_pattern
+      )
+      ORDER BY lower(sv.active_dates)
+    ),
+    '[]'::jsonb
+  )
+  INTO old_values
+  FROM public.schedule_versions sv
+  WHERE sv.company_id = p_company_id
+    AND (
+      (emp IS NOT NULL AND sv.employee_id = emp)
+      OR (
+        emp IS NULL
+        AND sv.employee_id IS NULL
+        AND sv.branch_id IS NOT DISTINCT FROM stored_branch
+      )
+    )
+    AND sv.active_dates && daterange(start_on, end_on, '[)');
+
+  FOR existing IN
+    SELECT * FROM public.schedule_versions
+    WHERE company_id = p_company_id
+      AND (
+        (emp IS NOT NULL AND employee_id = emp)
+        OR (
+          emp IS NULL
+          AND employee_id IS NULL
+          AND branch_id IS NOT DISTINCT FROM stored_branch
+        )
+      )
+      AND active_dates && daterange(start_on, end_on, '[)')
+    ORDER BY lower(active_dates)
+  LOOP
+    IF lower(existing.active_dates) = start_on THEN
+      RAISE EXCEPTION 'schedule_conflict' USING ERRCODE = 'P0001';
+    END IF;
+    IF lower(existing.active_dates) > start_on THEN
+      CONTINUE;
+    END IF;
+    IF upper(existing.active_dates) IS NULL OR upper(existing.active_dates) > start_on THEN
+      UPDATE public.schedule_versions
+      SET active_dates = daterange(lower(existing.active_dates), start_on, '[)')
+      WHERE company_id = p_company_id AND id = existing.id;
+    END IF;
+  END LOOP;
+
+  IF lock_branch IS NULL THEN
+    FOR rec IN SELECT b.id FROM public.branches b WHERE b.company_id = p_company_id AND b.archived_at IS NULL LOOP
+      lock_end := private.schedule_lock_end(p_company_id, rec.id, start_on, end_on);
+      d := start_on;
+      WHILE d < lock_end LOOP
+        PERFORM private.lock_branch_month(p_company_id, rec.id, d, NULL);
+        d := (date_trunc('month', d) + interval '1 month')::date;
+      END LOOP;
+    END LOOP;
+  ELSE
+    lock_end := private.schedule_lock_end(p_company_id, lock_branch, start_on, end_on);
+    d := start_on;
+    WHILE d < lock_end LOOP
+      PERFORM private.lock_branch_month(p_company_id, lock_branch, d, p_expected_version);
+      d := (date_trunc('month', d) + interval '1 month')::date;
+    END LOOP;
+  END IF;
+
+  INSERT INTO public.schedule_versions (
+    company_id, branch_id, employee_id, active_dates, week_pattern, timezone
+  ) VALUES (
+    p_company_id, stored_branch, emp,
+    daterange(start_on, end_on, '[)'), p_payload->'week_pattern', 'Africa/Cairo'
+  ) RETURNING id INTO new_id;
+
+  IF lock_branch IS NULL THEN
+    FOR rec IN SELECT b.id FROM public.branches b WHERE b.company_id = p_company_id AND b.archived_at IS NULL LOOP
+      lock_end := private.schedule_lock_end(p_company_id, rec.id, start_on, end_on);
+      d := start_on;
+      WHILE d < lock_end LOOP
+        PERFORM private.bump_period(p_company_id, rec.id, d);
+        d := (date_trunc('month', d) + interval '1 month')::date;
+      END LOOP;
+    END LOOP;
+  ELSE
+    lock_end := private.schedule_lock_end(p_company_id, lock_branch, start_on, end_on);
+    d := start_on;
+    WHILE d < lock_end LOOP
+      PERFORM private.bump_period(p_company_id, lock_branch, d);
+      d := (date_trunc('month', d) + interval '1 month')::date;
+    END LOOP;
+  END IF;
+
+  FOR rec IN
+    SELECT s.id, s.company_id
+    FROM public.shift_instances s
+    WHERE s.company_id = p_company_id
+      AND s.workday >= start_on
+      AND (end_on IS NULL OR s.workday < end_on)
+      AND (emp IS NULL OR s.employee_id = emp)
+      AND (stored_branch IS NULL OR s.branch_id = stored_branch)
+      AND NOT private.period_is_closed(s.company_id, s.branch_id, s.workday)
+  LOOP
+    PERFORM private.reclassify_open_shift(rec.company_id, rec.id);
+    PERFORM private.rebuild_shift(rec.company_id, rec.id);
+  END LOOP;
+
+  new_values := jsonb_build_object(
+    'id', new_id,
+    'branch_id', stored_branch,
+    'employee_id', emp,
+    'active_dates', daterange(start_on, end_on, '[)'),
+    'week_pattern', p_payload->'week_pattern'
+  );
+  PERFORM private.append_audit(
+    p_company_id, uid, 'schedule', new_id::text, 'save', NULL,
+    old_values, new_values
+  );
+  RETURN jsonb_build_object('id', new_id, 'start_on', start_on, 'end_on', end_on);
+END;
+$;
+
+
+REVOKE ALL ON FUNCTION public.resolve_review(uuid, uuid, jsonb, text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.resolve_review(uuid, uuid, jsonb, text) TO authenticated;
+REVOKE ALL ON FUNCTION public.close_month(uuid, uuid, date, bigint) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.close_month(uuid, uuid, date, bigint) TO authenticated;
+REVOKE ALL ON FUNCTION public.reopen_month(uuid, uuid, text, integer) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.reopen_month(uuid, uuid, text, integer) TO authenticated;
+REVOKE ALL ON FUNCTION public.save_schedule(uuid, jsonb, integer) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.save_schedule(uuid, jsonb, integer) TO authenticated;
+
+
 CREATE OR REPLACE FUNCTION public.list_audit_events(
   p_company_id uuid,
   p_from timestamptz DEFAULT NULL,
