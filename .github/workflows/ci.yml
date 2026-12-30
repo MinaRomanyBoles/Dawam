@@ -111,6 +111,26 @@ jobs:
         with:
           version: 3.8.0
 
+      - name: Select an available local Supabase DB port
+        run: |
+          python3 - <<'PY'
+          import socket
+          from pathlib import Path
+
+          config = Path("supabase/config.jsonc")
+          content = config.read_text()
+          marker = '"port": 54322,'
+          if content.count(marker) != 1:
+              raise SystemExit("Expected exactly one Supabase DB port setting.")
+
+          with socket.socket() as sock:
+              sock.bind(("127.0.0.1", 0))
+              port = sock.getsockname()[1]
+
+          config.write_text(content.replace(marker, f'"port": {port},', 1))
+          print(f"Using available local Supabase DB port: {port}")
+          PY
+
       - name: Start ephemeral local Supabase (DB + Auth)
         run: supabase start -x studio,inbucket,imgproxy,edge-runtime,logflare,vector,supavisor
 
