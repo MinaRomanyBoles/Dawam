@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(19);
+SELECT plan(20);
 
 INSERT INTO auth.users (
   instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -49,6 +49,19 @@ BEGIN
   );
 END;
 $q$;
+
+SAVEPOINT audit_atomicity;
+INSERT INTO public.branches (company_id, id, name) VALUES
+('43bbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1', '43cccccc-cccc-cccc-cccc-ccccccccccc2', 'Rolled Back Branch');
+ROLLBACK TO SAVEPOINT audit_atomicity;
+SELECT is(
+  (SELECT count(*)::integer FROM public.list_audit_events(
+    '43bbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1',
+    p_entity_key => '43cccccc-cccc-cccc-cccc-ccccccccccc2'
+  )),
+  0,
+  'rolled-back business changes leave no audit event'
+);
 
 SELECT is(
   has_table_privilege('authenticated', 'public.audit_events', 'SELECT'),
