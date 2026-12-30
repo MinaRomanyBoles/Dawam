@@ -152,6 +152,90 @@ void main() {
     },
   );
 
+  testWidgets('repeated PIN request for the same employee is ignored', (
+    tester,
+  ) async {
+    FilePicker.platform = _QueueFilePicker();
+    final employees = _DelayedPinRepository();
+    final auth = FakeAuthRepository()
+      ..user = const ManagerIdentity(
+        userId: 'u1',
+        email: 'manager@example.test',
+        emailConfirmed: true,
+      );
+    await tester.pumpWidget(
+      DawamApp(
+        dependencies: fakeDependencies(
+          auth: auth,
+          employeeRepository: employees,
+        ),
+        locale: const Locale('en'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await unlockRestoredManager(tester);
+    GoRouter.of(
+      tester.element(find.byType(Navigator)),
+    ).go('/manager/c1/employees/import');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Choose Excel or CSV file'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Confirm import'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Set up PIN').first);
+    await tester.pump();
+    await tester.tap(find.text('Set up PIN').first);
+    await tester.pump();
+    expect(employees.requested, ['e1']);
+    employees.pins['e1']!.complete('111111');
+    await tester.pump();
+    expect(find.text('PIN for Nadia (000001)'), findsOneWidget);
+  });
+
+  testWidgets('late PIN after leaving the import page is discarded', (
+    tester,
+  ) async {
+    FilePicker.platform = _QueueFilePicker();
+    final employees = _DelayedPinRepository();
+    final auth = FakeAuthRepository()
+      ..user = const ManagerIdentity(
+        userId: 'u1',
+        email: 'manager@example.test',
+        emailConfirmed: true,
+      );
+    await tester.pumpWidget(
+      DawamApp(
+        dependencies: fakeDependencies(
+          auth: auth,
+          employeeRepository: employees,
+        ),
+        locale: const Locale('en'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await unlockRestoredManager(tester);
+    GoRouter.of(
+      tester.element(find.byType(Navigator)),
+    ).go('/manager/c1/employees/import');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Choose Excel or CSV file'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Confirm import'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Set up PIN').first);
+    await tester.pump();
+    GoRouter.of(
+      tester.element(find.byType(Navigator)),
+    ).go('/manager/c1/employees');
+    await tester.pumpAndSettle();
+    employees.pins['e1']!.complete('111111');
+    await tester.pump();
+    expect(find.text('111111'), findsNothing);
+    expect(find.text('PIN for Nadia (000001)'), findsNothing);
+  });
+
   testWidgets('late PIN after backgrounding is discarded', (tester) async {
     FilePicker.platform = _QueueFilePicker();
     final employees = _DelayedPinRepository();

@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(11);
+SELECT plan(14);
 
 INSERT INTO auth.users (
   instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -120,6 +120,14 @@ SELECT lives_ok(
   'assigned employee schedule save succeeds'
 );
 
+SELECT lives_ok(
+  $$SELECT public.save_schedule(
+      '40bbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1',
+      '{"employee_id":"40dddddd-dddd-dddd-dddd-ddddddddddd1","branch_id":"40cccccc-cccc-cccc-cccc-ccccccccccc1","start_on":"2026-05-01","week_pattern":{"1":{"start":"11:00","end":"19:00"},"2":{"start":"11:00","end":"19:00"},"3":{"start":"11:00","end":"19:00"},"4":{"start":"11:00","end":"19:00"},"5":{"start":"11:00","end":"19:00"}}}'::jsonb
+    )$$,
+  'matching assigned branch id still saves an employee schedule'
+);
+
 SELECT throws_ok(
   $$SELECT public.save_exception(
       '40bbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1',
@@ -149,6 +157,24 @@ SELECT is(
       AND lower(active_dates) = '2026-01-01'),
   1,
   'failed empty or mismatched saves leave the original company schedule in place'
+);
+
+SELECT is(
+  (SELECT count(*)::int FROM public.schedule_versions
+    WHERE company_id = '40bbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1'
+      AND employee_id = '40dddddd-dddd-dddd-dddd-ddddddddddd1'
+      AND branch_id IS NULL),
+  2,
+  'employee saves store employee scope after resolving the assigned branch'
+);
+
+SELECT is(
+  (SELECT count(*)::int FROM public.schedule_versions
+    WHERE company_id = '40bbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1'
+      AND employee_id = '40dddddd-dddd-dddd-dddd-ddddddddddd1'
+      AND branch_id IS NOT NULL),
+  0,
+  'employee saves never persist a branch id on the employee row'
 );
 
 SELECT * FROM finish();
