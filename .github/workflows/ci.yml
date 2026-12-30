@@ -106,9 +106,10 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Setup Supabase CLI
+        id: setup-supabase
         uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 3.8.0
 
       - name: Start ephemeral local Supabase (DB + Auth)
         run: supabase start -x studio,inbucket,imgproxy,edge-runtime,logflare,vector,supavisor
@@ -122,5 +123,5 @@ jobs:
         run: supabase test db
 
       - name: Stop local Supabase
-        if: always()
+        if: always() && steps.setup-supabase.outcome == 'success'
         run: supabase stop --no-backup
