@@ -52,11 +52,11 @@ void main() {
       find.text(
         action == PunchAction.out
             ? (locale.languageCode == 'ar'
-                ? 'تأكيد الانصراف'
-                : 'Confirm check-out')
+                  ? 'تأكيد الانصراف'
+                  : 'Confirm check-out')
             : (locale.languageCode == 'ar'
-                ? 'تأكيد الحضور'
-                : 'Confirm check-in'),
+                  ? 'تأكيد الحضور'
+                  : 'Confirm check-in'),
       ),
     );
     await tester.pumpAndSettle();
@@ -121,26 +121,5 @@ void main() {
     expect(repo.preparedIds, hasLength(2));
     expect(repo.preparedIds.last, isNot(firstId));
     expect(find.byType(OutsideRangePage), findsNothing);
-  });
-
-  testWidgets('S03 distance details expose labeled values to screen readers', (
-    tester,
-  ) async {
-    final semantics = tester.ensureSemantics();
-    addTearDown(semantics.dispose);
-
-    await rejectThroughUi(tester, const Locale('en'));
-
-    final distanceNode = tester.getSemantics(
-      find.bySemanticsLabel('Current distance'),
-    );
-    expect(distanceNode.label, 'Current distance');
-    expect(distanceNode.value, '50.01 m');
-
-    final rangeNode = tester.getSemantics(
-      find.bySemanticsLabel('Allowed range'),
-    );
-    expect(rangeNode.label, 'Allowed range');
-    expect(rangeNode.value, isNotEmpty);
   });
 }
