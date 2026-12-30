@@ -118,50 +118,52 @@ void main() {
     tester,
   ) async {
     final semantics = tester.ensureSemantics();
-    addTearDown(semantics.dispose);
+    try {
+      final recovered = PunchReceipt(
+        requestId: 'req-recover',
+        punchId: 'punch-99',
+        action: PunchAction.inn,
+        occurredAt: DateTime.utc(2026, 12, 26, 9, 15),
+        employeeCode: '000001',
+        branchName: 'Alexandria Branch',
+      );
+      final repo = _ReplayReceiptRepository(
+        recordThrowsUnknown: true,
+        recoverReceipt: recovered,
+      );
 
-    final recovered = PunchReceipt(
-      requestId: 'req-recover',
-      punchId: 'punch-99',
-      action: PunchAction.inn,
-      occurredAt: DateTime.utc(2026, 12, 26, 9, 15),
-      employeeCode: '000001',
-      branchName: 'Alexandria Branch',
-    );
-    final repo = _ReplayReceiptRepository(
-      recordThrowsUnknown: true,
-      recoverReceipt: recovered,
-    );
+      await tester.pumpWidget(
+        DawamApp(
+          dependencies: fakeDependencies(punchRepository: repo),
+          locale: const Locale('en'),
+        ),
+      );
+      await tester.pumpAndSettle();
 
-    await tester.pumpWidget(
-      DawamApp(
-        dependencies: fakeDependencies(punchRepository: repo),
-        locale: const Locale('en'),
-      ),
-    );
-    await tester.pumpAndSettle();
+      await tester.tap(find.text('Record attendance'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).at(0), '000001');
+      await tester.enterText(find.byType(TextField).at(1), '123456');
+      await tester.tap(find.text('Confirm check-in'));
+      await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Record attendance'));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).at(0), '000001');
-    await tester.enterText(find.byType(TextField).at(1), '123456');
-    await tester.tap(find.text('Confirm check-in'));
-    await tester.pumpAndSettle();
+      expect(find.byType(UnknownOutcomePage), findsOneWidget);
+      await tester.enterText(find.byType(TextField).at(0), '000001');
+      await tester.enterText(find.byType(TextField).at(1), '123456');
+      await tester.tap(find.text('Check previous attempt'));
+      await tester.pumpAndSettle();
 
-    expect(find.byType(UnknownOutcomePage), findsOneWidget);
-    await tester.enterText(find.byType(TextField).at(0), '000001');
-    await tester.enterText(find.byType(TextField).at(1), '123456');
-    await tester.tap(find.text('Check previous attempt'));
-    await tester.pumpAndSettle();
+      expect(find.byType(PunchReceiptPage), findsOneWidget);
+      expect(find.text('Alexandria Branch'), findsOneWidget);
+      expect(find.text('000001'), findsOneWidget);
 
-    expect(find.byType(PunchReceiptPage), findsOneWidget);
-    expect(find.text('Alexandria Branch'), findsOneWidget);
-    expect(find.text('000001'), findsOneWidget);
-
-    final titleSemantics = tester.getSemantics(find.text('Checked in'));
-    expect(titleSemantics.hasFlag(SemanticsFlag.isHeader), isTrue);
-    expect(titleSemantics.hasFlag(SemanticsFlag.isLiveRegion), isTrue);
-    final content = tester.getSize(find.byType(ListView));
-    expect(content.width, lessThanOrEqualTo(560));
+      final titleSemantics = tester.getSemantics(find.text('Checked in'));
+      expect(titleSemantics.flagsCollection.isHeader, isTrue);
+      expect(titleSemantics.flagsCollection.isLiveRegion, isTrue);
+      final content = tester.getSize(find.byType(ListView));
+      expect(content.width, lessThanOrEqualTo(560));
+    } finally {
+      semantics.dispose();
+    }
   });
 }
