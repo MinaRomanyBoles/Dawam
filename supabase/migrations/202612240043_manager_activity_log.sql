@@ -205,10 +205,12 @@ CREATE TRIGGER audit_session_policy_changes
 AFTER INSERT ON public.policy_versions
 FOR EACH ROW EXECUTE FUNCTION private.audit_admin_row_change('session_policy');
 
--- The raw table is no longer a client read surface. The RPC below returns
--- company-scoped, redacted fields only; writes remain private append operations.
-REVOKE SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER
+-- Preserve the existing RLS-scoped SELECT contract. The Manager UI uses the
+-- redacted RPC; direct client writes remain unavailable and append-only triggers
+-- protect the history even from privileged write paths.
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER
 ON TABLE public.audit_events FROM PUBLIC, anon, authenticated;
+GRANT SELECT ON TABLE public.audit_events TO authenticated;
 
 CREATE INDEX IF NOT EXISTS audit_events_company_time_id_idx
   ON public.audit_events (company_id, event_time DESC, id DESC);
