@@ -80,9 +80,9 @@ class _ActivityLogPageState extends State<ActivityLogPage> {
   Future<void> _apply() async {
     final actorId = _actor.text.trim();
     if (actorId.isNotEmpty && !_isUuid(actorId)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(context.l10n.invalidActorId)),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(context.l10n.invalidActorId)));
       return;
     }
     await _cubit!.setFilters(_filters);
@@ -121,10 +121,7 @@ class _ActivityLogPageState extends State<ActivityLogPage> {
         title: l10n.activityLog,
         onBack: () => context.go('/manager/${widget.companyId}/more'),
       ),
-      bottomNavigationBar: ManagerNavBar(
-        companyId: widget.companyId,
-        index: 3,
-      ),
+      bottomNavigationBar: ManagerNavBar(companyId: widget.companyId, index: 3),
       body: _cubit == null
           ? const Center(child: CircularProgressIndicator())
           : BlocBuilder<ActivityLogCubit, ActivityLogState>(
@@ -325,11 +322,7 @@ class _ActivityLogPageState extends State<ActivityLogPage> {
           children: [
             _detailLine(l10n.affectedRecord, event.entityKey, ltr: true),
             _detailLine(l10n.actorId, event.actorId ?? '—', ltr: true),
-            _detailLine(
-              l10n.fullTimestamp,
-              fullDate,
-              ltr: true,
-            ),
+            _detailLine(l10n.fullTimestamp, fullDate, ltr: true),
             if (event.reason?.trim().isNotEmpty == true)
               _detailLine(l10n.reason, event.reason!),
             ..._changes(event, l10n),
@@ -343,8 +336,8 @@ class _ActivityLogPageState extends State<ActivityLogPage> {
     final keys = {...event.oldValues.keys, ...event.newValues.keys}.toList()
       ..sort();
     final changed = keys.where(
-      (key) => jsonEncode(event.oldValues[key]) !=
-          jsonEncode(event.newValues[key]),
+      (key) =>
+          jsonEncode(event.oldValues[key]) != jsonEncode(event.newValues[key]),
     );
     final widgets = <Widget>[];
     for (final key in changed) {
@@ -398,7 +391,10 @@ class _ActivityLogPageState extends State<ActivityLogPage> {
     if (value == null) return '—';
     if (value is Map) {
       return value.entries
-          .map((entry) => '${_humanize(entry.key.toString())}: ${_display(entry.value)}')
+          .map(
+            (entry) =>
+                '${_humanize(entry.key.toString())}: ${_display(entry.value)}',
+          )
           .join(', ');
     }
     if (value is List) return value.map(_display).join(', ');

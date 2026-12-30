@@ -88,9 +88,9 @@ void main() {
     await tester.pumpAndSettle();
     await unlockRestoredManager(tester);
 
-    GoRouter.of(tester.element(find.byType(Navigator))).go(
-      '/manager/c1/activity-log',
-    );
+    GoRouter.of(
+      tester.element(find.byType(Navigator)),
+    ).go('/manager/c1/activity-log');
     await tester.pumpAndSettle();
 
     expect(find.text('سجل النشاط الإداري'), findsOneWidget);

@@ -61,17 +61,21 @@ void main() {
       await cubit.close();
     });
 
-    test('loads the first page and marks whether more records may exist', () async {
-      final repository = _AuditRepository()..pages.add(List.generate(30, _event));
-      final cubit = ActivityLogCubit(repository: repository, companyId: 'c1');
+    test(
+      'loads the first page and marks whether more records may exist',
+      () async {
+        final repository = _AuditRepository()
+          ..pages.add(List.generate(30, _event));
+        final cubit = ActivityLogCubit(repository: repository, companyId: 'c1');
 
-      await cubit.load();
+        await cubit.load();
 
-      expect(cubit.state.loading, isFalse);
-      expect(cubit.state.events, hasLength(30));
-      expect(cubit.state.hasMore, isTrue);
-      await cubit.close();
-    });
+        expect(cubit.state.loading, isFalse);
+        expect(cubit.state.events, hasLength(30));
+        expect(cubit.state.hasMore, isTrue);
+        await cubit.close();
+      },
+    );
 
     test('applies filters and resets the current page', () async {
       final filters = AuditFilters(
@@ -97,22 +101,25 @@ void main() {
       await cubit.close();
     });
 
-    test('loads the next page using the last event as a stable cursor', () async {
-      final first = List.generate(30, _event);
-      final second = [_event(30), _event(31)];
-      final repository = _AuditRepository()
-        ..pages.add(first)
-        ..pages.add(second);
-      final cubit = ActivityLogCubit(repository: repository, companyId: 'c1');
+    test(
+      'loads the next page using the last event as a stable cursor',
+      () async {
+        final first = List.generate(30, _event);
+        final second = [_event(30), _event(31)];
+        final repository = _AuditRepository()
+          ..pages.add(first)
+          ..pages.add(second);
+        final cubit = ActivityLogCubit(repository: repository, companyId: 'c1');
 
-      await cubit.load();
-      await cubit.loadMore();
+        await cubit.load();
+        await cubit.loadMore();
 
-      expect(cubit.state.events, hasLength(32));
-      expect(repository.lastCursor?.id, 'event-29');
-      expect(cubit.state.hasMore, isFalse);
-      await cubit.close();
-    });
+        expect(cubit.state.events, hasLength(32));
+        expect(repository.lastCursor?.id, 'event-29');
+        expect(cubit.state.hasMore, isFalse);
+        await cubit.close();
+      },
+    );
 
     test('exposes errors and can retry after a failed request', () async {
       final repository = _AuditRepository()..failure = StateError('offline');

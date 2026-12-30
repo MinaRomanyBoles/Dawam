@@ -56,9 +56,8 @@ class _MorePageState extends State<MorePage> {
                 leading: const Icon(Icons.history),
                 title: Text(l10n.activityLog),
                 subtitle: Text(l10n.activityLogDescription),
-                onTap: () => context.go(
-                  '/manager/${widget.companyId}/activity-log',
-                ),
+                onTap: () =>
+                    context.go('/manager/${widget.companyId}/activity-log'),
               ),
               ListTile(
                 title: Text(l10n.companiesBranches),

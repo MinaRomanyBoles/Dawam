@@ -285,9 +285,8 @@ GoRouter createRouter({
       ),
       GoRoute(
         path: '/manager/:companyId/activity-log',
-        builder: (context, state) => ActivityLogPage(
-          companyId: state.pathParameters['companyId']!,
-        ),
+        builder: (context, state) =>
+            ActivityLogPage(companyId: state.pathParameters['companyId']!),
       ),
       GoRoute(
         path: '/manager/:companyId/alerts',

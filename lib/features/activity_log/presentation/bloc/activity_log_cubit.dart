@@ -23,10 +23,8 @@ class ActivityLogState {
 }
 
 class ActivityLogCubit extends Cubit<ActivityLogState> {
-  ActivityLogCubit({
-    required this.repository,
-    required this.companyId,
-  }) : super(const ActivityLogState());
+  ActivityLogCubit({required this.repository, required this.companyId})
+    : super(const ActivityLogState());
 
   final AuditRepository repository;
   final String companyId;
@@ -41,19 +39,19 @@ class ActivityLogCubit extends Cubit<ActivityLogState> {
         filters: state.filters,
       );
       if (isClosed || request != _request) return;
-      emit(ActivityLogState(
-        events: events,
-        filters: state.filters,
-        loading: false,
-        hasMore: events.length == 30,
-      ));
+      emit(
+        ActivityLogState(
+          events: events,
+          filters: state.filters,
+          loading: false,
+          hasMore: events.length == 30,
+        ),
+      );
     } catch (error) {
       if (isClosed || request != _request) return;
-      emit(ActivityLogState(
-        filters: state.filters,
-        loading: false,
-        error: error,
-      ));
+      emit(
+        ActivityLogState(filters: state.filters, loading: false, error: error),
+      );
     }
   }
 
@@ -65,19 +63,23 @@ class ActivityLogCubit extends Cubit<ActivityLogState> {
   Future<void> clearFilters() => setFilters(const AuditFilters());
 
   Future<void> loadMore() async {
-    if (state.loading || state.loadingMore || !state.hasMore ||
+    if (state.loading ||
+        state.loadingMore ||
+        !state.hasMore ||
         state.events.isEmpty) {
       return;
     }
     final request = ++_request;
     final current = state;
-    emit(ActivityLogState(
-      events: current.events,
-      filters: current.filters,
-      loading: false,
-      loadingMore: true,
-      hasMore: current.hasMore,
-    ));
+    emit(
+      ActivityLogState(
+        events: current.events,
+        filters: current.filters,
+        loading: false,
+        loadingMore: true,
+        hasMore: current.hasMore,
+      ),
+    );
     try {
       final page = await repository.list(
         companyId: companyId,
@@ -85,21 +87,25 @@ class ActivityLogCubit extends Cubit<ActivityLogState> {
         before: current.events.last,
       );
       if (isClosed || request != _request) return;
-      emit(ActivityLogState(
-        events: [...current.events, ...page],
-        filters: current.filters,
-        loading: false,
-        hasMore: page.length == 30,
-      ));
+      emit(
+        ActivityLogState(
+          events: [...current.events, ...page],
+          filters: current.filters,
+          loading: false,
+          hasMore: page.length == 30,
+        ),
+      );
     } catch (error) {
       if (isClosed || request != _request) return;
-      emit(ActivityLogState(
-        events: current.events,
-        filters: current.filters,
-        loading: false,
-        hasMore: current.hasMore,
-        error: error,
-      ));
+      emit(
+        ActivityLogState(
+          events: current.events,
+          filters: current.filters,
+          loading: false,
+          hasMore: current.hasMore,
+          error: error,
+        ),
+      );
     }
   }
 }

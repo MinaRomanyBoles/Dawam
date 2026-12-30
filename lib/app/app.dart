@@ -243,9 +243,7 @@ class _DawamAppState extends State<DawamApp> with WidgetsBindingObserver {
         RepositoryProvider<AlertsRepository>.value(
           value: deps.alertsRepository,
         ),
-        RepositoryProvider<AuditRepository>.value(
-          value: deps.auditRepository,
-        ),
+        RepositoryProvider<AuditRepository>.value(value: deps.auditRepository),
         RepositoryProvider<ReviewRepository>.value(
           value: deps.reviewRepository,
         ),
