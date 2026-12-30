@@ -536,5 +536,6 @@
   "fieldRevision": "Revision",
   "fieldAction": "Action",
   "fieldOccurredAt": "Occurred at",
-  "fieldVoided": "Voided"
+  "fieldVoided": "Voided",
+  "fieldCredentialVersion": "Credential version"
 }
