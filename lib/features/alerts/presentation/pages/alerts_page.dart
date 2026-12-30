@@ -60,7 +60,15 @@ class _AlertsPageState extends State<AlertsPage> {
             return SystemStateView(
               kind: SystemStateKind.error,
               title: l10n.errorTitle,
-              body: snapshot.error.toString(),
+              body: l10n.reconnectToContinue,
+              actionLabel: l10n.retry,
+              onAction: () {
+                setState(() {
+                  _future = context
+                      .read<AlertsRepository>()
+                      .list(widget.companyId);
+                });
+              },
             );
           }
           final alerts = snapshot.data ?? const [];
