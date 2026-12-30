@@ -232,7 +232,7 @@ RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
-AS $
+AS $$
 DECLARE
   uid uuid := private.require_owner(p_company_id);
   emp_id uuid;
@@ -323,7 +323,7 @@ RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
-AS $
+AS $$
 DECLARE
   uid uuid := (SELECT auth.uid());
   rv public.reviews%ROWTYPE;
@@ -365,7 +365,7 @@ RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
-AS $
+AS $$
 DECLARE
   uid uuid := (SELECT auth.uid());
   chk jsonb;
@@ -432,7 +432,7 @@ RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
-AS $
+AS $$
 DECLARE
   uid uuid := (SELECT auth.uid());
   cl public.closures%ROWTYPE;
@@ -478,7 +478,7 @@ RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
-AS $
+AS $$
 DECLARE
   uid uuid := private.require_owner(p_company_id);
   new_id uuid;
@@ -711,7 +711,7 @@ RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
-AS $
+AS $$
 DECLARE
   uid uuid := (SELECT auth.uid());
   p public.punches%ROWTYPE;
