@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import '../core/design/aurora_theme.dart';
 import '../core/l10n/app_localizations.dart';
 import '../features/alerts/domain/alerts_repository.dart';
+import '../features/activity_log/domain/audit_repository.dart';
 import '../features/attendance/domain/location_gateway.dart';
 import '../features/attendance/domain/punch_repository.dart';
 import '../features/attendance/presentation/bloc/punch_bloc.dart';
@@ -241,6 +242,9 @@ class _DawamAppState extends State<DawamApp> with WidgetsBindingObserver {
         ),
         RepositoryProvider<AlertsRepository>.value(
           value: deps.alertsRepository,
+        ),
+        RepositoryProvider<AuditRepository>.value(
+          value: deps.auditRepository,
         ),
         RepositoryProvider<ReviewRepository>.value(
           value: deps.reviewRepository,

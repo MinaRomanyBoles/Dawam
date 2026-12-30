@@ -12,6 +12,9 @@ import 'package:dawam/core/network/connectivity_monitor.dart';
 import 'package:dawam/core/network/supabase_gateway.dart';
 import 'package:dawam/features/alerts/domain/alert_models.dart';
 import 'package:dawam/features/alerts/domain/alerts_repository.dart';
+import 'package:dawam/features/activity_log/domain/audit_event.dart';
+import 'package:dawam/features/activity_log/domain/audit_filters.dart';
+import 'package:dawam/features/activity_log/domain/audit_repository.dart';
 import 'package:dawam/features/attendance/domain/location_gateway.dart';
 import 'package:dawam/features/attendance/domain/punch_models.dart';
 import 'package:dawam/features/attendance/domain/punch_repository.dart';
@@ -448,6 +451,18 @@ class EmptyAlertsRepository implements AlertsRepository {
       const [];
 }
 
+class EmptyAuditRepository implements AuditRepository {
+  final List<AuditEvent> events = const [];
+
+  @override
+  Future<List<AuditEvent>> list({
+    required String companyId,
+    required AuditFilters filters,
+    AuditEvent? before,
+    int limit = 30,
+  }) async => events;
+}
+
 class EmptyReviewRepository implements ReviewRepository {
   @override
   Future<MonthSummary> monthSummary(
@@ -604,6 +619,7 @@ AppDependencies fakeDependencies({
   PeriodRepository? periodRepository,
   ScheduleRepository? scheduleRepository,
   DashboardRepository? dashboardRepository,
+  AuditRepository? auditRepository,
   CompanyFlowCoordinator? coordinator,
 }) {
   const config = AppConfig(supabaseUrl: '', supabaseAnonKey: '');
@@ -621,6 +637,7 @@ AppDependencies fakeDependencies({
     locationGateway: locationGateway ?? FakeLocationGateway(),
     dashboardRepository: dashboardRepository ?? EmptyDashboardRepository(),
     alertsRepository: EmptyAlertsRepository(),
+    auditRepository: auditRepository ?? EmptyAuditRepository(),
     reviewRepository: reviewRepository ?? EmptyReviewRepository(),
     reportRepository: reportRepository ?? EmptyReportRepository(),
     periodRepository: periodRepository ?? EmptyPeriodRepository(),

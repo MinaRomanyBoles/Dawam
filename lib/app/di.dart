@@ -3,6 +3,8 @@ import '../core/network/connectivity_monitor.dart';
 import '../core/network/supabase_gateway.dart';
 import '../features/alerts/data/supabase_alerts_repository.dart';
 import '../features/alerts/domain/alerts_repository.dart';
+import '../features/activity_log/data/supabase_audit_repository.dart';
+import '../features/activity_log/domain/audit_repository.dart';
 import '../features/attendance/data/device_location_gateway.dart';
 import '../features/attendance/data/supabase_punch_repository.dart';
 import '../features/attendance/domain/location_gateway.dart';
@@ -46,6 +48,7 @@ class AppDependencies {
     required this.locationGateway,
     required this.dashboardRepository,
     required this.alertsRepository,
+    required this.auditRepository,
     required this.reviewRepository,
     required this.reportRepository,
     required this.periodRepository,
@@ -66,6 +69,7 @@ class AppDependencies {
   final LocationGateway locationGateway;
   final DashboardRepository dashboardRepository;
   final AlertsRepository alertsRepository;
+  final AuditRepository auditRepository;
   final ReviewRepository reviewRepository;
   final ReportRepository reportRepository;
   final PeriodRepository periodRepository;
@@ -93,6 +97,7 @@ class AppDependencies {
       locationGateway: DeviceLocationGateway(),
       dashboardRepository: SupabaseDashboardRepository(gateway),
       alertsRepository: SupabaseAlertsRepository(gateway),
+      auditRepository: SupabaseAuditRepository(gateway),
       reviewRepository: SupabaseReviewRepository(gateway),
       reportRepository: SupabaseReportRepository(gateway),
       periodRepository: SupabasePeriodRepository(gateway),

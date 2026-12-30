@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../features/alerts/presentation/pages/alerts_page.dart';
+import '../features/activity_log/presentation/pages/activity_log_page.dart';
 import '../features/attendance/domain/punch_models.dart';
 import '../features/attendance/presentation/bloc/punch_bloc.dart';
 import '../features/attendance/presentation/pages/offline_page.dart';
@@ -280,6 +281,12 @@ GoRouter createRouter({
         builder: (context, state) => BranchQrPage(
           companyId: state.pathParameters['companyId']!,
           branchId: state.pathParameters['branchId']!,
+        ),
+      ),
+      GoRoute(
+        path: '/manager/:companyId/activity-log',
+        builder: (context, state) => ActivityLogPage(
+          companyId: state.pathParameters['companyId']!,
         ),
       ),
       GoRoute(
