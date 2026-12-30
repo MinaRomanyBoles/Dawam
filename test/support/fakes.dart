@@ -531,6 +531,7 @@ AppDependencies fakeDependencies({
   PeriodRepository? periodRepository,
   ScheduleRepository? scheduleRepository,
   DashboardRepository? dashboardRepository,
+  AlertsRepository? alertsRepository,
   CompanyFlowCoordinator? coordinator,
 }) {
   const config = AppConfig(supabaseUrl: '', supabaseAnonKey: '');
@@ -547,7 +548,7 @@ AppDependencies fakeDependencies({
     punchRepository: punchRepository ?? FakePunchRepository(),
     locationGateway: locationGateway ?? FakeLocationGateway(),
     dashboardRepository: dashboardRepository ?? EmptyDashboardRepository(),
-    alertsRepository: EmptyAlertsRepository(),
+    alertsRepository: alertsRepository ?? EmptyAlertsRepository(),
     reviewRepository: reviewRepository ?? EmptyReviewRepository(),
     reportRepository: reportRepository ?? EmptyReportRepository(),
     periodRepository: periodRepository ?? EmptyPeriodRepository(),
