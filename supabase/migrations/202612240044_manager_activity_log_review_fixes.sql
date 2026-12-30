@@ -193,9 +193,6 @@ $$;
 REVOKE ALL ON FUNCTION public.manage_organization(uuid, text, jsonb, integer) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.manage_organization(uuid, text, jsonb, integer) TO authenticated;
 
-REVOKE ALL ON FUNCTION public.manage_organization(uuid, text, jsonb, integer) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.manage_organization(uuid, text, jsonb, integer) TO authenticated;
-
 -- Preserve session validity in before/after snapshots.
 CREATE OR REPLACE FUNCTION private.audit_admin_row_change()
 RETURNS trigger
