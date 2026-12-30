@@ -327,25 +327,28 @@ AS $$
 DECLARE
   uid uuid := (SELECT auth.uid());
   rv public.reviews%ROWTYPE;
+  sh public.shift_instances%ROWTYPE;
   old_values jsonb;
   new_values jsonb;
 BEGIN
   IF uid IS NULL OR NOT private.owns_company(p_company_id) THEN
     RAISE EXCEPTION 'not_authorized' USING ERRCODE = '42501';
   END IF;
-  SELECT jsonb_build_object('status', status, 'decision', decision)
-  INTO old_values
-  FROM public.reviews
+  SELECT * INTO rv FROM public.reviews
   WHERE company_id = p_company_id AND id = p_review_id AND status = 'open'
   FOR UPDATE;
+  IF rv.id IS NULL THEN
+    RAISE EXCEPTION 'not_found';
+  END IF;
+  old_values := jsonb_build_object('status', rv.status, 'decision', rv.decision);
+  SELECT * INTO sh FROM public.shift_instances WHERE company_id = p_company_id AND id = rv.shift_id;
+  PERFORM private.lock_branch_month(p_company_id, sh.branch_id, sh.workday, NULL);
   UPDATE public.reviews
   SET status = 'decided', decision = p_decision, decided_by = uid, decided_at = now(), reason = p_reason
   WHERE company_id = p_company_id AND id = p_review_id AND status = 'open'
   RETURNING * INTO rv;
-  IF rv.id IS NULL THEN
-    RAISE EXCEPTION 'not_found';
-  END IF;
   PERFORM private.rebuild_shift(p_company_id, rv.shift_id);
+  PERFORM private.bump_period(p_company_id, sh.branch_id, sh.workday);
   new_values := jsonb_build_object('status', rv.status, 'decision', rv.decision);
   PERFORM private.append_audit(
     p_company_id, uid, 'review', p_review_id::text, 'resolve', p_reason,
