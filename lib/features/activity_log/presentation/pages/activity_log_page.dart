@@ -314,21 +314,21 @@ class _ActivityLogPageState extends State<ActivityLogPage> {
         child: Material(
           color: Colors.transparent,
           child: ExpansionTile(
-          tilePadding: EdgeInsets.zero,
-          childrenPadding: const EdgeInsets.only(top: 8),
-          title: Text(
-            '${_actionLabel(event.action, l10n)} · ${_entityLabel(event.entityType, l10n)}',
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-          subtitle: Text('${l10n.performedBy}: ${event.actorName}\n$date'),
-          children: [
-            _detailLine(l10n.affectedRecord, event.entityKey, ltr: true),
-            _detailLine(l10n.actorId, event.actorId ?? '—', ltr: true),
-            _detailLine(l10n.fullTimestamp, fullDate, ltr: true),
-            if (event.reason?.trim().isNotEmpty == true)
-              _detailLine(l10n.reason, event.reason!),
-            ..._changes(event, l10n),
-          ],
+            tilePadding: EdgeInsets.zero,
+            childrenPadding: const EdgeInsets.only(top: 8),
+            title: Text(
+              '${_actionLabel(event.action, l10n)} · ${_entityLabel(event.entityType, l10n)}',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            subtitle: Text('${l10n.performedBy}: ${event.actorName}\n$date'),
+            children: [
+              _detailLine(l10n.affectedRecord, event.entityKey, ltr: true),
+              _detailLine(l10n.actorId, event.actorId ?? '—', ltr: true),
+              _detailLine(l10n.fullTimestamp, fullDate, ltr: true),
+              if (event.reason?.trim().isNotEmpty == true)
+                _detailLine(l10n.reason, event.reason!),
+              ..._changes(event, l10n),
+            ],
           ),
         ),
       ),
