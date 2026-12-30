@@ -1,7 +1,6 @@
 import 'package:dawam/app/app.dart';
 import 'package:dawam/features/alerts/domain/alert_models.dart';
 import 'package:dawam/features/alerts/domain/alerts_repository.dart';
-import 'package:dawam/features/alerts/presentation/pages/alerts_page.dart';
 import 'package:dawam/features/auth/domain/session_models.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
