@@ -52,9 +52,9 @@ void main() {
       await tester.pumpAndSettle();
       await unlockRestoredManager(tester);
 
-      GoRouter.of(
-        tester.element(find.byType(Navigator)),
-      ).go('/manager/c1/alerts');
+      GoRouter.of(tester.element(find.byType(Navigator))).go(
+        '/manager/c1/alerts',
+      );
       await tester.pumpAndSettle();
 
       expect(repository.calls, 1);
