@@ -67,11 +67,35 @@ class OutsideRangePage extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(l10n.currentDistance),
-                      LtrText(distanceLabel),
+                      Semantics(
+                        container: true,
+                        label: l10n.currentDistance,
+                        value: distanceLabel,
+                        child: ExcludeSemantics(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(l10n.currentDistance),
+                              LtrText(distanceLabel),
+                            ],
+                          ),
+                        ),
+                      ),
                       const SizedBox(height: 8),
-                      Text(l10n.allowedRange),
-                      LtrText(radiusLabel),
+                      Semantics(
+                        container: true,
+                        label: l10n.allowedRange,
+                        value: radiusLabel,
+                        child: ExcludeSemantics(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(l10n.allowedRange),
+                              LtrText(radiusLabel),
+                            ],
+                          ),
+                        ),
+                      ),
                     ],
                   ),
                 ),
