@@ -305,15 +305,17 @@ The project uses PostgreSQL 17 and the following local service ports:
 
 <code>npx supabase start</code> and <code>npx supabase status</code> show the local API URL and client key. Use only the local anon/publishable client key in the app. Do not copy the <code>service_role</code> key into Flutter configuration.
 
-**Local client configuration:** The app reads values through <code>String.fromEnvironment</code>. Flutter's <code>--dart-define-from-file</code> option expects JSON. The current <code>.env.example</code> lists variable names in <code>KEY=VALUE</code> format; it is a reference, not a JSON file that can be passed directly to this option. Do not overwrite an existing local file. Create an untracked JSON file named <code>.env</code>; <code>.env</code> is ignored by Git:
+**Local client configuration:** The app reads values through <code>String.fromEnvironment</code>. Flutter 3.44.4 supports both a JSON object and a <code>KEY=VALUE</code> environment file with <code>--dart-define-from-file</code>. The checked-in <code>.env.example</code> is a <code>KEY=VALUE</code> template; copy it to an untracked local <code>.env</code>, then enter your real local values (the local Supabase URL and local anon/publishable client key). Never overwrite an existing <code>.env</code>: check whether it exists first, and if it does, edit it manually rather than copying over it. Git ignores <code>.env</code>. Alternatively, create an untracked JSON file if you prefer JSON:
 
-~~~json
-{
-  "SUPABASE_URL": "http://127.0.0.1:54321",
-  "SUPABASE_ANON_KEY": "paste-your-local-client-key-here",
-  "GOOGLE_AUTH_ENABLED": false
-}
+~~~powershell
+if (Test-Path .env) { throw 'Existing .env was not overwritten. Edit it manually.' }
+Copy-Item .env.example .env
+# Edit .env and replace the template values with your real local values.
 ~~~
+
+The copied template contains <code>SUPABASE_URL</code> and <code>SUPABASE_ANON_KEY</code>. Replace both placeholders with the values printed by your local Supabase instance before running the app. Do not put production secrets or a <code>service_role</code> key in this file.
+
+For JSON instead, create a separate untracked file such as <code>.env.json</code> with the same client keys:
 
 - <code>SUPABASE_URL</code>: the API URL for the local Supabase instance.
 - <code>SUPABASE_ANON_KEY</code>: the local public client key, not the <code>service_role</code> key.
@@ -358,7 +360,7 @@ Inside Android, <code>127.0.0.1</code> refers to the device itself, not the deve
 adb reverse tcp:54321 tcp:54321
 ~~~
 
-When using <code>adb reverse</code>, keep <code>SUPABASE_URL</code> in the local JSON file as <code>http://127.0.0.1:54321</code>, then run:
+When using <code>adb reverse</code>, keep <code>SUPABASE_URL</code> in the local <code>.env</code> or JSON file as <code>http://127.0.0.1:54321</code>, then run:
 
 ~~~powershell
 flutter run --dart-define-from-file=.env
@@ -424,7 +426,7 @@ The Debug-signing fallback is intentionally disabled for Release. A Release buil
 Never commit a keystore, passwords, or signing material. Build a signed release with:
 
 ~~~powershell
-flutter build apk --release --dart-define-from-file="<path-to-external-client-config>.json"
+flutter build apk --release --dart-define-from-file="<path-to-external-client-config>"
 ~~~
 
 The current <code>1.0.0+3</code> package is recorded as an unpublished private draft, not a public download.
@@ -449,7 +451,7 @@ The partial cases are not full passes. They include a live QR camera scan, sign-
 
 - **Docker or Supabase will not start:** make sure Docker is running and WSL integration is available when using WSL. Run <code>npx supabase status</code> after starting the stack.
 - **The device cannot reach the local API:** check <code>adb devices</code>, then run <code>adb reverse tcp:54321 tcp:54321</code>. Confirm <code>SUPABASE_URL</code> matches the connection method.
-- **Dart defines are not loaded:** ensure the file passed to <code>--dart-define-from-file</code> is JSON, not the <code>KEY=VALUE</code> format used by <code>.env.example</code>.
+- **Dart defines are not loaded:** ensure the file passed to <code>--dart-define-from-file</code> is either valid JSON or a <code>KEY=VALUE</code> environment file, and that it contains the required real local values. The checked-in <code>.env.example</code> is a template you can copy to <code>.env</code> after confirming no existing file would be overwritten, then replace its placeholders. Never put a <code>service_role</code> key or private server credential in client configuration.
 - **Generated files are stale:** run <code>flutter gen-l10n</code>, then <code>dart run build_runner build --delete-conflicting-outputs</code>.
 - **<code>backend_upgrade_required</code> appears when saving a branch:** confirm that the local Supabase environment has applied the required forward migrations, especially <code>031</code>, <code>032</code>, and <code>033</code>.
 - **Release build reports <code>Dawam release signing is not configured</code>:** this is an intentional safety guard. Configure Release signing outside Git; do not use a Debug signing fallback.
