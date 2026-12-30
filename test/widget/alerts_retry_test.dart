@@ -52,9 +52,8 @@ void main() {
       await tester.pumpAndSettle();
       await unlockRestoredManager(tester);
 
-      GoRouter.of(tester.element(find.byType(Navigator))).go(
-        '/manager/c1/alerts',
-      );
+      final navigatorContext = tester.element(find.byType(Navigator));
+      GoRouter.of(navigatorContext).go('/manager/c1/alerts');
       await tester.pumpAndSettle();
 
       expect(repository.calls, 1);
