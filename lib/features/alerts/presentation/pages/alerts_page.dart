@@ -64,9 +64,9 @@ class _AlertsPageState extends State<AlertsPage> {
               actionLabel: l10n.retry,
               onAction: () {
                 setState(() {
-                  _future = context
-                      .read<AlertsRepository>()
-                      .list(widget.companyId);
+                  _future = context.read<AlertsRepository>().list(
+                    widget.companyId,
+                  );
                 });
               },
             );
