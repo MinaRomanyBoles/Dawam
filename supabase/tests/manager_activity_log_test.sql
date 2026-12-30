@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(16);
+SELECT plan(19);
 
 INSERT INTO auth.users (
   instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -32,6 +32,24 @@ INSERT INTO public.branches (company_id, id, name) VALUES
 ('43bbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1', '43cccccc-cccc-cccc-cccc-ccccccccccc1', 'HQ');
 UPDATE public.branches SET name = 'HQ Updated' WHERE company_id = '43bbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1' AND id = '43cccccc-cccc-cccc-cccc-ccccccccccc1';
 
+DO $q$
+DECLARE
+  employee_id uuid;
+BEGIN
+  employee_id := (
+    public.save_employee(
+      '43bbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1',
+      '{"name":"Ahmed","employee_code":"AUDIT-EMP"}'::jsonb
+    )->>'id'
+  )::uuid;
+  PERFORM public.save_employee(
+    '43bbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1',
+    jsonb_build_object('id', employee_id, 'name', 'Mohamed'),
+    1
+  );
+END;
+$q$;
+
 SELECT is(
   has_table_privilege('authenticated', 'public.audit_events', 'SELECT'),
   false,
@@ -50,8 +68,8 @@ SELECT is(
   (SELECT count(*)::integer FROM public.list_audit_events(
     '43bbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1'
   )),
-  2,
-  'company owner sees own branch audit events'
+  4,
+  'company owner sees company audit events'
 );
 SELECT throws_ok(
   $q$SELECT * FROM public.list_audit_events('43bbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb2')$q$,
@@ -100,7 +118,7 @@ SELECT is(
     '43bbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1',
     p_actor_id => '43aaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa1'
   )),
-  2,
+  4,
   'actor filter is applied'
 );
 
@@ -110,8 +128,36 @@ SELECT is(
     p_from => now() - interval '1 minute',
     p_to => now() + interval '1 minute'
   )),
-  2,
+  4,
   'date range filter is applied'
+);
+SELECT is(
+  (SELECT old_values->>'name' FROM public.list_audit_events(
+    '43bbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1',
+    p_entity_type => 'employee',
+    p_action => 'update'
+  ) LIMIT 1),
+  'Ahmed',
+  'employee update event contains previous name'
+);
+SELECT is(
+  (SELECT new_values->>'name' FROM public.list_audit_events(
+    '43bbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1',
+    p_entity_type => 'employee',
+    p_action => 'update'
+  ) LIMIT 1),
+  'Mohamed',
+  'employee update event contains new name'
+);
+SELECT is(
+  (SELECT (new_values ? 'pin' OR new_values ? 'pin_hash')
+   FROM public.list_audit_events(
+     '43bbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1',
+     p_entity_type => 'employee',
+     p_action => 'update'
+   ) LIMIT 1),
+  false,
+  'employee audit values exclude PIN material'
 );
 SELECT is(
   (SELECT count(*)::integer FROM public.list_audit_events(
