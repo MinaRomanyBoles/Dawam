@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(25);
+SELECT plan(26);
 
 INSERT INTO auth.users (
   instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -69,6 +69,18 @@ SET state = 'stopped', stopped_at = now(), version = version + 1
 WHERE company_id = '43bbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1'
   AND id = '43dddddd-dddd-dddd-dddd-ddddddddddd1';
 
+-- Prove private.append_audit redacts at storage, not only in the RPC response.
+SELECT private.append_audit(
+  '43bbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1',
+  '43aaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa1',
+  'privacy_probe',
+  'privacy-probe',
+  'update',
+  NULL,
+  '{"name":"safe","latitude":30.1,"longitude":31.2}'::jsonb,
+  '{"name":"safe","latitude":30.2,"longitude":31.3}'::jsonb
+);
+
 SET LOCAL ROLE authenticated;
 
 DO $q$
@@ -99,10 +111,10 @@ SELECT is(
 );
 SELECT is(
   has_table_privilege('authenticated', 'public.audit_events', 'SELECT')
-  OR has_table_privilege('authenticated', 'public.audit_events', 'UPDATE')
-  OR has_table_privilege('authenticated', 'public.audit_events', 'DELETE'),
-  false,
-  'authenticated cannot read or mutate the raw audit table'
+  AND NOT has_table_privilege('authenticated', 'public.audit_events', 'UPDATE')
+  AND NOT has_table_privilege('authenticated', 'public.audit_events', 'DELETE'),
+  true,
+  'authenticated retains RLS-scoped read but cannot mutate the raw audit table'
 );
 SELECT is(
   has_function_privilege(
@@ -117,7 +129,7 @@ SELECT is(
   (SELECT count(*)::integer FROM public.list_audit_events(
     '43bbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1'
   )),
-  6,
+  7,
   'company owner sees the expected company audit events'
 );
 SELECT throws_ok(
@@ -208,7 +220,7 @@ SELECT is(
     '43bbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1',
     p_actor_id => '43aaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa1'
   )),
-  6,
+  7,
   'actor filter is applied'
 );
 SELECT is(
@@ -217,7 +229,7 @@ SELECT is(
     p_from => now() - interval '1 minute',
     p_to => now() + interval '1 minute'
   )),
-  6,
+  7,
   'date range filter is applied'
 );
 SELECT is(
@@ -255,6 +267,17 @@ SELECT is(
   )),
   1,
   'page size is bounded and applied'
+);
+SELECT is(
+  (SELECT old_values ? 'latitude'
+       OR old_values ? 'longitude'
+       OR new_values ? 'latitude'
+       OR new_values ? 'longitude'
+   FROM public.audit_events
+   WHERE company_id = '43bbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1'
+     AND entity_key = 'privacy-probe'),
+  false,
+  'direct RLS reads receive storage-redacted audit values'
 );
 
 RESET ROLE;
