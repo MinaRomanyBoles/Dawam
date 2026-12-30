@@ -303,5 +303,39 @@ BEGIN
 END;
 $$;
 
--- Force all client reads through the company-authorized redacting RPC.
-REVOKE SELECT ON TABLE public.audit_events FROM PUBLIC, anon, authenticated;
+-- Preserve the existing company-scoped RLS SELECT contract. Redact at the
+-- storage boundary so direct RLS reads cannot bypass the same field policy.
+CREATE OR REPLACE FUNCTION private.append_audit(
+  p_company_id uuid,
+  p_actor uuid,
+  p_entity_type text,
+  p_entity_key text,
+  p_action text,
+  p_reason text,
+  p_old jsonb,
+  p_new jsonb
+)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+BEGIN
+  INSERT INTO public.audit_events (
+    company_id, actor_id, entity_type, entity_key, action, reason, old_values, new_values
+  ) VALUES (
+    p_company_id, p_actor, p_entity_type, p_entity_key, p_action, p_reason,
+    private.audit_redact_jsonb(p_old), private.audit_redact_jsonb(p_new)
+  );
+END;
+$$;
+
+-- Historical audit rows may predate storage-time redaction. Temporarily disable
+-- only the append-only row guard while sanitizing those existing JSON snapshots.
+ALTER TABLE public.audit_events DISABLE TRIGGER audit_events_append_only;
+UPDATE public.audit_events
+SET old_values = private.audit_redact_jsonb(old_values),
+    new_values = private.audit_redact_jsonb(new_values)
+WHERE old_values IS DISTINCT FROM private.audit_redact_jsonb(old_values)
+   OR new_values IS DISTINCT FROM private.audit_redact_jsonb(new_values);
+ALTER TABLE public.audit_events ENABLE TRIGGER audit_events_append_only;
