@@ -307,6 +307,16 @@ npx supabase status
 
 **إعداد العميل المحلي:** يقرأ التطبيق القيم عبر <code>String.fromEnvironment</code>. يدعم Flutter 3.44.4 الخيار <code>--dart-define-from-file</code> بصيغتين: كائن JSON، أو ملف بيئة بصيغة <code>KEY=VALUE</code>. ملف <code>.env.example</code> الموجود قالب <code>KEY=VALUE</code>؛ انسخه إلى ملف محلي غير متتبع باسم <code>.env</code> ثم أدخل قيمك المحلية الحقيقية (عنوان Supabase المحلي ومفتاح anon/publishable المحلي). لا تستبدل أي ملف <code>.env</code> موجود: تحقّق أولًا من عدم وجوده، وإذا كان موجودًا فافتحه وعدّله يدويًا بدل نسخه فوقه. ملف <code>.env</code> مستثنى من Git عبر <code>.gitignore</code>. ويمكنك بدلًا من ذلك إنشاء ملف JSON محلي غير متتبع إذا فضّلت صيغة JSON:
 
+~~~powershell
+if (Test-Path .env) { throw 'يوجد ملف .env بالفعل؛ لم يتم استبداله. عدّله يدويًا.' }
+Copy-Item .env.example .env
+# افتح .env واستبدل القيم التجريبية بقيم Supabase المحلية الحقيقية.
+~~~
+
+يحتوي القالب المنسوخ على <code>SUPABASE_URL</code> و<code>SUPABASE_ANON_KEY</code>. استبدل القيمتين بعنوان API ومفتاح العميل العام اللذين يعرضهما Supabase المحلي قبل تشغيل التطبيق. لا تضع أسرار الإنتاج أو مفتاح <code>service_role</code> في هذا الملف.
+
+إذا فضّلت JSON، أنشئ ملفًا محليًا منفصلًا غير متتبع مثل <code>.env.json</code> بالمفاتيح نفسها:
+
 ~~~json
 {
   "SUPABASE_URL": "http://127.0.0.1:54321",
