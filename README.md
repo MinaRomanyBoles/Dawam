@@ -305,7 +305,7 @@ npx supabase status
 
 يعرض <code>npx supabase start</code> و<code>npx supabase status</code> عنوان API ومفتاح العميل المحلي. استخدم مفتاح العميل المحلي أو publishable/anon فقط داخل التطبيق. لا تنسخ مفتاح <code>service_role</code> إلى إعدادات Flutter.
 
-**إعداد العميل المحلي:** يقرأ التطبيق القيم عبر <code>String.fromEnvironment</code>. وأمر Flutter <code>--dart-define-from-file</code> يتطلب ملف JSON. ملف <code>.env.example</code> الحالي مرجع لأسماء المتغيرات بصيغة <code>KEY=VALUE</code>، وليس ملف JSON صالحًا لتمريره مباشرة إلى هذا الخيار. لا تستبدل ملفًا محليًا موجودًا. أنشئ ملف <code>.env</code> محليًا بصيغة JSON؛ وهو مستثنى من Git عبر <code>.gitignore</code>:
+**إعداد العميل المحلي:** يقرأ التطبيق القيم عبر <code>String.fromEnvironment</code>. يدعم Flutter 3.44.4 الخيار <code>--dart-define-from-file</code> بصيغتين: كائن JSON، أو ملف بيئة بصيغة <code>KEY=VALUE</code>. ملف <code>.env.example</code> الموجود قالب <code>KEY=VALUE</code>؛ انسخه إلى ملف محلي غير متتبع باسم <code>.env</code> ثم أدخل قيمك المحلية الحقيقية (عنوان Supabase المحلي ومفتاح anon/publishable المحلي). لا تستبدل أي ملف <code>.env</code> موجود: تحقّق أولًا من عدم وجوده، وإذا كان موجودًا فافتحه وعدّله يدويًا بدل نسخه فوقه. ملف <code>.env</code> مستثنى من Git عبر <code>.gitignore</code>. ويمكنك بدلًا من ذلك إنشاء ملف JSON محلي غير متتبع إذا فضّلت صيغة JSON:
 
 ~~~json
 {
@@ -358,7 +358,7 @@ adb devices
 adb reverse tcp:54321 tcp:54321
 ~~~
 
-اترك <code>SUPABASE_URL</code> في ملف JSON المحلي على <code>http://127.0.0.1:54321</code> عند استخدام <code>adb reverse</code>، ثم شغّل:
+عند استخدام <code>adb reverse</code>، اترك <code>SUPABASE_URL</code> في ملف <code>.env</code> أو ملف JSON المحلي على <code>http://127.0.0.1:54321</code>، ثم شغّل:
 
 ~~~powershell
 flutter run --dart-define-from-file=.env
@@ -424,7 +424,7 @@ flutter build apk --debug --dart-define-from-file=.env
 لا تضع ملف keystore أو كلمات المرور أو بيانات التوقيع في المستودع أو README. أمر البناء للإصدار الموقّع:
 
 ~~~powershell
-flutter build apk --release --dart-define-from-file="<مسار-ملف-إعداد-العميل-الخارجي>.json"
+flutter build apk --release --dart-define-from-file="<مسار-ملف-إعداد-العميل-الخارجي>"
 ~~~
 
 حزمة <code>1.0.0+3</code> الحالية موثقة كمسودة خاصة غير منشورة، وليست تنزيلًا عامًا.
@@ -449,7 +449,7 @@ flutter build apk --release --dart-define-from-file="<مسار-ملف-إعداد
 
 - **Docker أو Supabase لا يبدأ:** تأكد من تشغيل Docker ومن تكامل WSL إن كنت تستخدمه. شغّل <code>npx supabase status</code> بعد بدء الخدمات.
 - **الجهاز لا يصل إلى API المحلي:** تأكد من <code>adb devices</code>، ثم نفّذ <code>adb reverse tcp:54321 tcp:54321</code>. افحص أن <code>SUPABASE_URL</code> يطابق طريقة الاتصال.
-- **ملف dart-defines لا يُقرأ:** تأكد أن ملف <code>--dart-define-from-file</code> بصيغة JSON، لا صيغة <code>KEY=VALUE</code> الموجودة في <code>.env.example</code>.
+- **ملف dart-defines لا يُقرأ:** تأكد أن الملف الممرر إلى <code>--dart-define-from-file</code> إما JSON صالح أو ملف بيئة بصيغة <code>KEY=VALUE</code>، وأنه يحتوي القيم المحلية الفعلية المطلوبة. ملف <code>.env.example</code> قالب يمكن نسخه إلى <code>.env</code> بعد التأكد من عدم وجود ملف سابق، ثم استبدال القيم التجريبية. لا تضع مفتاح <code>service_role</code> أو أي اعتماد خادم خاص في إعدادات التطبيق.
 - **ملفات التوليد قديمة:** شغّل <code>flutter gen-l10n</code> ثم <code>dart run build_runner build --delete-conflicting-outputs</code>.
 - **تظهر <code>backend_upgrade_required</code> عند تحديث بيانات الفرع:** تحقق من أن بيئة Supabase المحلية طبقت الترحيلات الأمامية المطلوبة، خصوصًا <code>031</code> و<code>032</code> و<code>033</code>.
 - **يفشل بناء Release برسالة <code>Dawam release signing is not configured</code>:** هذا سلوك حماية مقصود؛ جهّز توقيع Release خارج Git بدل استخدام توقيع Debug.
