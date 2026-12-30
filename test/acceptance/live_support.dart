@@ -5,6 +5,7 @@ import 'package:dawam/app/company_flow_coordinator.dart';
 import 'package:dawam/app/di.dart';
 import 'package:dawam/core/config/app_config.dart';
 import 'package:dawam/core/network/supabase_gateway.dart';
+import 'package:dawam/features/activity_log/data/supabase_audit_repository.dart';
 import 'package:dawam/features/attendance/data/supabase_punch_repository.dart';
 import 'package:dawam/features/attendance/domain/location_gateway.dart';
 import 'package:dawam/features/attendance/domain/punch_models.dart';
@@ -175,6 +176,7 @@ Future<AppDependencies> liveDependencies({
     locationGateway: locationGateway,
     dashboardRepository: EmptyDashboardRepository(),
     alertsRepository: EmptyAlertsRepository(),
+    auditRepository: SupabaseAuditRepository(gateway),
     reviewRepository: SupabaseReviewRepository(gateway),
     reportRepository: EmptyReportRepository(),
     periodRepository: EmptyPeriodRepository(),
