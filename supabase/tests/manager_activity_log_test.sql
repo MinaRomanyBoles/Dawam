@@ -101,7 +101,7 @@ SELECT is(
 
 SELECT is(
   (SELECT old_values->>'name' FROM public.list_audit_events(
-    '43bbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1', p_action => 'update'
+    '43bbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1', p_entity_type => 'branch', p_action => 'update'
   ) LIMIT 1),
   'HQ',
   'update event contains the previous branch name'
