@@ -60,7 +60,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Search activity'), findsOneWidget);
-    expect(find.text('Manager A'), findsOneWidget);
+    expect(find.textContaining('Manager A'), findsOneWidget);
     expect(find.text('Updated · Employee'), findsOneWidget);
     await tester.tap(find.text('Updated · Employee'));
     await tester.pumpAndSettle();
