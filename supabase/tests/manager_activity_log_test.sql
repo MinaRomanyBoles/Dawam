@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(20);
+SELECT plan(25);
 
 INSERT INTO auth.users (
   instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -27,19 +27,47 @@ INSERT INTO public.companies (id, owner_id, name) VALUES
 SELECT set_config('request.jwt.claims', '{"sub":"43aaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa1","role":"authenticated"}', true);
 SELECT set_config('request.jwt.claim.sub', '43aaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa1', true);
 
--- Exercise trigger atomicity and coverage as the database owner while retaining
--- the manager JWT claim consumed by auth.uid().
 SAVEPOINT audit_atomicity;
 INSERT INTO public.branches (company_id, id, name) VALUES
 ('43bbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1', '43cccccc-cccc-cccc-cccc-ccccccccccc2', 'Rolled Back Branch');
 ROLLBACK TO SAVEPOINT audit_atomicity;
 
-INSERT INTO public.branches (company_id, id, name) VALUES
-('43bbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1', '43cccccc-cccc-cccc-cccc-ccccccccccc1', 'HQ');
-UPDATE public.branches
-SET name = 'HQ Updated'
+-- Exercise the actual manager RPC: explicit append_audit is the only branch
+-- audit source after migration 044 removes the duplicate generic trigger.
+DO $q$
+DECLARE
+  branch_id uuid;
+BEGIN
+  branch_id := (public.manage_organization(
+    '43bbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1',
+    'branch',
+    '{"name":"HQ"}'::jsonb
+  )->>'id')::uuid;
+
+  PERFORM public.manage_organization(
+    '43bbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1',
+    'branch',
+    jsonb_build_object('id', branch_id, 'name', 'HQ Updated'),
+    1
+  );
+END;
+$q$;
+
+INSERT INTO public.sessions (
+  company_id, id, branch_id, validity, state
+) VALUES (
+  '43bbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1',
+  '43dddddd-dddd-dddd-dddd-ddddddddddd1',
+  (SELECT id FROM public.branches
+   WHERE company_id = '43bbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1' AND name = 'HQ Updated'
+   LIMIT 1),
+  tstzrange('2026-12-30 08:00:00+00'::timestamptz, '2026-12-30 16:00:00+00'::timestamptz, '[)'),
+  'active'
+);
+UPDATE public.sessions
+SET state = 'stopped', stopped_at = now(), version = version + 1
 WHERE company_id = '43bbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1'
-  AND id = '43cccccc-cccc-cccc-cccc-ccccccccccc1';
+  AND id = '43dddddd-dddd-dddd-dddd-ddddddddddd1';
 
 SET LOCAL ROLE authenticated;
 
@@ -71,10 +99,10 @@ SELECT is(
 );
 SELECT is(
   has_table_privilege('authenticated', 'public.audit_events', 'SELECT')
-  AND NOT has_table_privilege('authenticated', 'public.audit_events', 'UPDATE')
-  AND NOT has_table_privilege('authenticated', 'public.audit_events', 'DELETE'),
-  true,
-  'audit read remains RLS-scoped and client writes are revoked'
+  OR has_table_privilege('authenticated', 'public.audit_events', 'UPDATE')
+  OR has_table_privilege('authenticated', 'public.audit_events', 'DELETE'),
+  false,
+  'authenticated cannot read or mutate the raw audit table'
 );
 SELECT is(
   has_function_privilege(
@@ -89,8 +117,8 @@ SELECT is(
   (SELECT count(*)::integer FROM public.list_audit_events(
     '43bbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1'
   )),
-  4,
-  'company owner sees company audit events'
+  6,
+  'company owner sees the expected company audit events'
 );
 SELECT throws_ok(
   $q$SELECT * FROM public.list_audit_events('43bbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb2')$q$,
@@ -120,6 +148,22 @@ SELECT is(
   'text search matches safe event values'
 );
 SELECT is(
+  (SELECT count(*)::integer FROM public.list_audit_events(
+    '43bbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1',
+    p_entity_type => 'branch', p_action => 'create'
+  )),
+  1,
+  'manage_organization branch creation produces exactly one audit event'
+);
+SELECT is(
+  (SELECT count(*)::integer FROM public.list_audit_events(
+    '43bbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1',
+    p_entity_type => 'branch', p_action => 'update'
+  )),
+  1,
+  'manage_organization branch update produces exactly one audit event'
+);
+SELECT is(
   (SELECT old_values->>'name' FROM public.list_audit_events(
     '43bbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1',
     p_entity_type => 'branch', p_action => 'update'
@@ -138,9 +182,33 @@ SELECT is(
 SELECT is(
   (SELECT count(*)::integer FROM public.list_audit_events(
     '43bbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1',
+    p_entity_type => 'session', p_action => 'update'
+  )),
+  1,
+  'session update is recorded'
+);
+SELECT is(
+  (SELECT old_values ? 'validity' FROM public.list_audit_events(
+    '43bbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1',
+    p_entity_type => 'session', p_action => 'update'
+  ) LIMIT 1),
+  true,
+  'session audit includes previous validity'
+);
+SELECT is(
+  (SELECT new_values ? 'validity' FROM public.list_audit_events(
+    '43bbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1',
+    p_entity_type => 'session', p_action => 'update'
+  ) LIMIT 1),
+  true,
+  'session audit includes new validity'
+);
+SELECT is(
+  (SELECT count(*)::integer FROM public.list_audit_events(
+    '43bbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1',
     p_actor_id => '43aaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa1'
   )),
-  4,
+  6,
   'actor filter is applied'
 );
 SELECT is(
@@ -149,7 +217,7 @@ SELECT is(
     p_from => now() - interval '1 minute',
     p_to => now() + interval '1 minute'
   )),
-  4,
+  6,
   'date range filter is applied'
 );
 SELECT is(
