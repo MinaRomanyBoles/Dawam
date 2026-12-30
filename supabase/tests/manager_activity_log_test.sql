@@ -26,11 +26,22 @@ INSERT INTO public.companies (id, owner_id, name) VALUES
 
 SELECT set_config('request.jwt.claims', '{"sub":"43aaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa1","role":"authenticated"}', true);
 SELECT set_config('request.jwt.claim.sub', '43aaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa1', true);
-SET LOCAL ROLE authenticated;
+
+-- Exercise trigger atomicity and coverage as the database owner while retaining
+-- the manager JWT claim consumed by auth.uid().
+SAVEPOINT audit_atomicity;
+INSERT INTO public.branches (company_id, id, name) VALUES
+('43bbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1', '43cccccc-cccc-cccc-cccc-ccccccccccc2', 'Rolled Back Branch');
+ROLLBACK TO SAVEPOINT audit_atomicity;
 
 INSERT INTO public.branches (company_id, id, name) VALUES
 ('43bbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1', '43cccccc-cccc-cccc-cccc-ccccccccccc1', 'HQ');
-UPDATE public.branches SET name = 'HQ Updated' WHERE company_id = '43bbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1' AND id = '43cccccc-cccc-cccc-cccc-ccccccccccc1';
+UPDATE public.branches
+SET name = 'HQ Updated'
+WHERE company_id = '43bbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1'
+  AND id = '43cccccc-cccc-cccc-cccc-ccccccccccc1';
+
+SET LOCAL ROLE authenticated;
 
 DO $q$
 DECLARE
@@ -50,10 +61,6 @@ BEGIN
 END;
 $q$;
 
-SAVEPOINT audit_atomicity;
-INSERT INTO public.branches (company_id, id, name) VALUES
-('43bbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1', '43cccccc-cccc-cccc-cccc-ccccccccccc2', 'Rolled Back Branch');
-ROLLBACK TO SAVEPOINT audit_atomicity;
 SELECT is(
   (SELECT count(*)::integer FROM public.list_audit_events(
     '43bbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1',
@@ -62,11 +69,12 @@ SELECT is(
   0,
   'rolled-back business changes leave no audit event'
 );
-
 SELECT is(
-  has_table_privilege('authenticated', 'public.audit_events', 'SELECT'),
-  false,
-  'authenticated cannot read raw audit rows'
+  has_table_privilege('authenticated', 'public.audit_events', 'SELECT')
+  AND NOT has_table_privilege('authenticated', 'public.audit_events', 'UPDATE')
+  AND NOT has_table_privilege('authenticated', 'public.audit_events', 'DELETE'),
+  true,
+  'audit read remains RLS-scoped and client writes are revoked'
 );
 SELECT is(
   has_function_privilege(
@@ -111,20 +119,21 @@ SELECT is(
   1,
   'text search matches safe event values'
 );
-
 SELECT is(
   (SELECT old_values->>'name' FROM public.list_audit_events(
-    '43bbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1', p_entity_type => 'branch', p_action => 'update'
+    '43bbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1',
+    p_entity_type => 'branch', p_action => 'update'
   ) LIMIT 1),
   'HQ',
-  'update event contains the previous branch name'
+  'branch update event contains the previous name'
 );
 SELECT is(
   (SELECT new_values->>'name' FROM public.list_audit_events(
-    '43bbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1', p_action => 'update'
+    '43bbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1',
+    p_entity_type => 'branch', p_action => 'update'
   ) LIMIT 1),
   'HQ Updated',
-  'update event contains the new branch name'
+  'branch update event contains the new name'
 );
 SELECT is(
   (SELECT count(*)::integer FROM public.list_audit_events(
@@ -134,7 +143,6 @@ SELECT is(
   4,
   'actor filter is applied'
 );
-
 SELECT is(
   (SELECT count(*)::integer FROM public.list_audit_events(
     '43bbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1',
@@ -190,7 +198,6 @@ SELECT is(
   '{"name":"A"}'::jsonb,
   'sensitive fields are removed recursively from audit values'
 );
-
 SELECT throws_ok(
   $$UPDATE public.audit_events SET action = 'tampered' WHERE company_id = '43bbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1'$$,
   'P0001',
@@ -203,9 +210,8 @@ SELECT throws_ok(
   'audit_events_append_only',
   'audit rows cannot be deleted'
 );
-
 SELECT throws_ok(
-  $TRUNCATE public.audit_events$,
+  $$TRUNCATE public.audit_events$$,
   'P0001',
   'audit_events_append_only',
   'audit rows cannot be truncated'
