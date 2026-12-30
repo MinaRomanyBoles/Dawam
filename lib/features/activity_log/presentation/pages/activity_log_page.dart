@@ -188,7 +188,7 @@ class _ActivityLogPageState extends State<ActivityLogPage> {
                       children: [
                         Expanded(
                           child: DropdownButtonFormField<String?>(
-                            value: _entityType,
+                            initialValue: _entityType,
                             isExpanded: true,
                             decoration: InputDecoration(
                               labelText: l10n.entityTypeFilter,
@@ -213,7 +213,7 @@ class _ActivityLogPageState extends State<ActivityLogPage> {
                         const SizedBox(width: 8),
                         Expanded(
                           child: DropdownButtonFormField<String?>(
-                            value: _action,
+                            initialValue: _action,
                             isExpanded: true,
                             decoration: InputDecoration(
                               labelText: l10n.actionFilter,
