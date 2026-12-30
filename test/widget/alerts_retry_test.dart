@@ -29,9 +29,9 @@ class _RetryAlertsRepository implements AlertsRepository {
 }
 
 void main() {
-  testWidgets('alerts retry sends a fresh request after a loading error', (
-    tester,
-  ) async {
+  testWidgets(
+    'alerts retry sends a fresh request after a loading error',
+    (tester) async {
     final repository = _RetryAlertsRepository();
     final auth = FakeAuthRepository()
       ..user = const ManagerIdentity(
@@ -52,9 +52,9 @@ void main() {
     await tester.pumpAndSettle();
     await unlockRestoredManager(tester);
 
-    GoRouter.of(tester.element(find.byType(Navigator))).go(
-      '/manager/c1/alerts',
-    );
+    GoRouter.of(
+      tester.element(find.byType(Navigator)),
+    ).go('/manager/c1/alerts');
     await tester.pumpAndSettle();
 
     expect(repository.calls, 1);
@@ -66,5 +66,6 @@ void main() {
 
     expect(repository.calls, 2);
     expect(find.text('Review required'), findsOneWidget);
-  });
+    },
+  );
 }
