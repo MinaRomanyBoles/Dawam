@@ -353,7 +353,7 @@ BEGIN
   );
   RETURN jsonb_build_object('id', rv.id, 'status', 'decided');
 END;
-$;
+$$;
 
 CREATE OR REPLACE FUNCTION public.close_month(
   p_company_id uuid,
@@ -420,7 +420,7 @@ BEGIN
   );
   RETURN jsonb_build_object('ok', true, 'closure_id', cid, 'revision', rev, 'source_version', per.source_version);
 END;
-$;
+$$;
 
 CREATE OR REPLACE FUNCTION public.reopen_month(
   p_company_id uuid,
@@ -467,7 +467,7 @@ BEGIN
   );
   RETURN jsonb_build_object('ok', true);
 END;
-$;
+$$;
 
 CREATE OR REPLACE FUNCTION public.save_schedule(
   p_company_id uuid,
@@ -685,7 +685,7 @@ BEGIN
   );
   RETURN jsonb_build_object('id', new_id, 'start_on', start_on, 'end_on', end_on);
 END;
-$;
+$$;
 
 
 REVOKE ALL ON FUNCTION public.resolve_review(uuid, uuid, jsonb, text) FROM PUBLIC, anon;
@@ -746,7 +746,7 @@ BEGIN
     ));
   RETURN jsonb_build_object('punch_id', p_punch_id, 'revision', rev, 'version', p.version + 1);
 END;
-$;
+$$;
 
 CREATE OR REPLACE FUNCTION public.list_audit_events(
   p_company_id uuid,
