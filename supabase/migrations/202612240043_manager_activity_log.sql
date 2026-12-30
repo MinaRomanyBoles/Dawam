@@ -729,6 +729,9 @@ BEGIN
     RAISE EXCEPTION 'not_authorized' USING ERRCODE = '42501';
   END IF;
   SELECT * INTO p FROM public.punches WHERE company_id = p_company_id AND id = p_punch_id FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'punch_not_found' USING ERRCODE = 'P0001';
+  END IF;
   SELECT pr.effective_action, pr.occurred_at, pr.voided
   INTO current_action, current_occurred_at, current_voided
   FROM public.punch_revisions pr
@@ -742,6 +745,7 @@ BEGIN
     RAISE EXCEPTION 'version_conflict' USING ERRCODE = 'P0001';
   END IF;
   SELECT * INTO sh FROM public.shift_instances WHERE company_id = p_company_id AND id = p.shift_id;
+  PERFORM private.assert_shift_correction(sh, coalesce(p_occurred_at, p.occurred_at));
   PERFORM private.bump_period(p_company_id, sh.branch_id, sh.workday);
   SELECT coalesce(max(revision), 0) + 1 INTO rev
   FROM public.punch_revisions WHERE company_id = p_company_id AND punch_id = p_punch_id;
@@ -753,7 +757,8 @@ BEGIN
   );
   UPDATE public.punches SET version = version + 1 WHERE company_id = p_company_id AND id = p_punch_id;
   PERFORM private.rebuild_shift(p_company_id, p.shift_id);
-  PERFORM private.append_audit(p_company_id, uid, 'punch', p_punch_id::text, 'amend', p_reason,
+  PERFORM private.append_audit(
+    p_company_id, uid, 'punch', p_punch_id::text, 'amend', p_reason,
     jsonb_build_object(
       'action', current_action,
       'occurred_at', current_occurred_at,
@@ -765,8 +770,15 @@ BEGIN
       'occurred_at', coalesce(p_occurred_at, p.occurred_at),
       'voided', coalesce(p_voided, false),
       'revision', rev
-    ));
-  RETURN jsonb_build_object('punch_id', p_punch_id, 'revision', rev, 'version', p.version + 1);
+    )
+  );
+  RETURN jsonb_build_object(
+    'punch_id', p_punch_id,
+    'revision', rev,
+    'version', p.version + 1,
+    'occurred_at', coalesce(p_occurred_at, p.occurred_at),
+    'workday', sh.workday
+  );
 END;
 $$;
 
