@@ -349,7 +349,8 @@ BEGIN
   new_values := jsonb_build_object('status', rv.status, 'decision', rv.decision);
   PERFORM private.append_audit(
     p_company_id, uid, 'review', p_review_id::text, 'resolve', p_reason,
-    old_values, new_values
+    private.audit_redact_jsonb(old_values),
+    private.audit_redact_jsonb(new_values)
   );
   RETURN jsonb_build_object('id', rv.id, 'status', 'decided');
 END;
