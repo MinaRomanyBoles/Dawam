@@ -81,25 +81,40 @@ class AuroraScaffold extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
     return Scaffold(
       backgroundColor: AuroraTokens.background,
-      bottomNavigationBar: bottomNavigationBar,
+      resizeToAvoidBottomInset: true,
+      bottomNavigationBar: keyboardOpen ? null : bottomNavigationBar,
       body: AuroraBackground(
         child: SafeArea(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(
+            padding: EdgeInsets.fromLTRB(
               AuroraTokens.pageMargin,
               12,
               AuroraTokens.pageMargin,
-              AuroraTokens.safeBottom,
+              keyboardOpen ? 8 : AuroraTokens.safeBottom,
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                ?header,
-                Expanded(child: body),
-                ?footer,
-              ],
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    ?header,
+                    Expanded(child: body),
+                    if (footer != null)
+                      ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxHeight: (constraints.maxHeight * 0.48).clamp(
+                            56.0,
+                            constraints.maxHeight,
+                          ),
+                        ),
+                        child: SingleChildScrollView(child: footer),
+                      ),
+                  ],
+                );
+              },
             ),
           ),
         ),
@@ -142,6 +157,8 @@ class AuroraHeader extends StatelessWidget {
             child: Text(
               title,
               textAlign: TextAlign.center,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
               style: Theme.of(context).textTheme.headlineSmall,
             ),
           ),
@@ -392,33 +409,37 @@ class SystemStateView extends StatelessWidget {
   Widget build(BuildContext context) {
     if (kind == SystemStateKind.loading) {
       return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const CircularProgressIndicator(),
-            const SizedBox(height: 16),
-            Text(title, style: Theme.of(context).textTheme.headlineSmall),
-            const SizedBox(height: 8),
-            Text(body, textAlign: TextAlign.center),
-          ],
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const CircularProgressIndicator(),
+              const SizedBox(height: 16),
+              Text(title, style: Theme.of(context).textTheme.headlineSmall),
+              const SizedBox(height: 8),
+              Text(body, textAlign: TextAlign.center),
+            ],
+          ),
         ),
       );
     }
     return Center(
-      child: GlassCard(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(_icon, size: 44, color: _color),
-            const SizedBox(height: 16),
-            Text(title, style: Theme.of(context).textTheme.headlineSmall),
-            const SizedBox(height: 8),
-            Text(body, textAlign: TextAlign.center),
-            if (actionLabel != null && onAction != null) ...[
-              const SizedBox(height: 20),
-              PrimaryButton(label: actionLabel!, onPressed: onAction),
+      child: SingleChildScrollView(
+        child: GlassCard(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(_icon, size: 44, color: _color),
+              const SizedBox(height: 16),
+              Text(title, style: Theme.of(context).textTheme.headlineSmall),
+              const SizedBox(height: 8),
+              Text(body, textAlign: TextAlign.center),
+              if (actionLabel != null && onAction != null) ...[
+                const SizedBox(height: 20),
+                PrimaryButton(label: actionLabel!, onPressed: onAction),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );
@@ -458,7 +479,7 @@ class LanguageToggle extends StatelessWidget {
     return TextButton.icon(
       onPressed: onPressed,
       icon: const Icon(Icons.language, size: 18),
-      label: Text(label),
+      label: Text(label, overflow: TextOverflow.ellipsis),
       style: TextButton.styleFrom(
         minimumSize: const Size(AuroraTokens.touchMin, AuroraTokens.touchMin),
         padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -493,8 +514,10 @@ class ManagerBottomNav extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
       child: GlassCard(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-        child: SizedBox(
-          height: AuroraTokens.navHeight - 16,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            minHeight: AuroraTokens.navHeight - 16,
+          ),
           child: Row(
             children: [
               for (var i = 0; i < labels.length; i++)
@@ -503,6 +526,7 @@ class ManagerBottomNav extends StatelessWidget {
                     onTap: () => onSelect(i),
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
+                      mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(
                           icons[i],
@@ -512,6 +536,9 @@ class ManagerBottomNav extends StatelessWidget {
                         ),
                         Text(
                           labels[i],
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
                           style: Theme.of(context).textTheme.labelSmall
                               ?.copyWith(
                                 color: i == index

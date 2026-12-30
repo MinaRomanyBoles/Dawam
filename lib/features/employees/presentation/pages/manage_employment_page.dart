@@ -2,13 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../app/company_flow_coordinator.dart';
 import '../../../../core/design/aurora_widgets.dart';
+import '../../../../core/l10n/failure_l10n.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/network/app_failure.dart';
-import '../../../organizations/domain/org_models.dart';
+import '../../../auth/domain/session_models.dart';
+import '../../../auth/presentation/bloc/session_bloc.dart';
 import '../../../organizations/domain/organization_repository.dart';
-import '../../domain/employee_models.dart';
 import '../../domain/employee_repository.dart';
+import '../bloc/employees_cubit.dart';
 
 class ManageEmploymentPage extends StatefulWidget {
   const ManageEmploymentPage({
@@ -24,41 +27,108 @@ class ManageEmploymentPage extends StatefulWidget {
   State<ManageEmploymentPage> createState() => _ManageEmploymentPageState();
 }
 
-class _ManageEmploymentPageState extends State<ManageEmploymentPage> {
-  late Future<EmployeeSummary> _future;
-  List<BranchSummary> _branches = const [];
+class _ManageEmploymentPageState extends State<ManageEmploymentPage>
+    with WidgetsBindingObserver {
+  EmployeesCubit? _cubit;
   String? _branchId;
   DateTime _effectiveOn = DateTime.now();
   String? _pinOnce;
   String? _error;
   bool _blocked = false;
+  bool _pinBusy = false;
+  int _pinSeq = 0;
+  bool _pinDiscarded = false;
 
   @override
   void initState() {
     super.initState();
-    _future = context.read<EmployeeRepository>().getById(
-      widget.companyId,
-      widget.employeeId,
-    );
-    context
-        .read<OrganizationRepository>()
-        .listBranches(widget.companyId)
-        .then((branches) {
-          if (!mounted) {
-            return;
-          }
-          setState(() {
-            _branches = branches;
-            if (branches.isNotEmpty) {
-              _branchId = branches.first.id;
-            }
-          });
-        })
-        .catchError((Object error) {
-          if (mounted) {
-            setState(() => _error = error.toString());
-          }
-        });
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_cubit != null) {
+      return;
+    }
+    _cubit = EmployeesCubit(
+      repository: context.read<EmployeeRepository>(),
+      organizationRepository: context.read<OrganizationRepository>(),
+      companyId: widget.companyId,
+    )..loadManage(widget.employeeId);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _pinSeq += 1;
+    _pinOnce = null;
+    _pinDiscarded = true;
+    _cubit?.close();
+    super.dispose();
+  }
+
+  void _discardPin() {
+    _pinSeq += 1;
+    _pinOnce = null;
+    _pinBusy = false;
+    _pinDiscarded = true;
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) {
+      _discardPin();
+    } else {
+      _pinDiscarded = false;
+    }
+  }
+
+  Future<void> _resetPin() async {
+    if (_pinBusy) {
+      return;
+    }
+    final coordinator = context.read<CompanyFlowCoordinator>();
+    final startedGen = coordinator.generation;
+    final seq = ++_pinSeq;
+    setState(() {
+      _pinOnce = null;
+      _pinBusy = true;
+      _pinDiscarded = false;
+      _error = null;
+    });
+    try {
+      final pin = await _cubit!.resetPin(widget.employeeId);
+      if (!mounted || seq != _pinSeq || _pinDiscarded) {
+        return;
+      }
+      if (coordinator.acceptIfCurrent(
+            companyId: widget.companyId,
+            startedGeneration: startedGen,
+            value: true,
+          ) ==
+          null) {
+        return;
+      }
+      setState(() => _pinOnce = pin);
+    } on AppFailure catch (failure) {
+      if (!mounted || seq != _pinSeq || _pinDiscarded) {
+        return;
+      }
+      setState(() => _error = localizeFailure(context, failure));
+    } catch (_) {
+      if (!mounted || seq != _pinSeq || _pinDiscarded) {
+        return;
+      }
+      setState(() => _error = context.l10n.pinSetupFailed);
+    } finally {
+      if (mounted && seq == _pinSeq) {
+        setState(() => _pinBusy = false);
+      }
+    }
   }
 
   Future<void> _pickDate() async {
@@ -73,9 +143,23 @@ class _ManageEmploymentPageState extends State<ManageEmploymentPage> {
     }
   }
 
+  String? get _selectedBranchId {
+    final branches = _cubit?.state.branches ?? const [];
+    return _branchId ?? (branches.isEmpty ? null : branches.first.id);
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final locked =
+        context.watch<SessionBloc>().state.status == AuthStatus.locked;
+    if (locked && (_pinOnce != null || _pinBusy)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          _discardPin();
+        }
+      });
+    }
     return AuroraScaffold(
       header: AuroraHeader(
         title: l10n.manageEmployment,
@@ -83,19 +167,20 @@ class _ManageEmploymentPageState extends State<ManageEmploymentPage> {
           '/manager/${widget.companyId}/employees/${widget.employeeId}',
         ),
       ),
-      body: FutureBuilder<EmployeeSummary>(
-        future: _future,
-        builder: (context, snapshot) {
-          if (!snapshot.hasData) {
+      body: BlocBuilder<EmployeesCubit, EmployeesState>(
+        bloc: _cubit,
+        builder: (context, state) {
+          if (state.loading || state.employee == null) {
             return SystemStateView(
-              kind: snapshot.hasError
+              kind: state.error != null
                   ? SystemStateKind.error
                   : SystemStateKind.loading,
-              title: snapshot.hasError ? l10n.errorTitle : l10n.loading,
-              body: snapshot.error?.toString() ?? l10n.manageEmployment,
+              title: state.error != null ? l10n.errorTitle : l10n.loading,
+              body: localizeFailure(context, state.error),
             );
           }
-          final employee = snapshot.data!;
+          final employee = state.employee!;
+          final selectedBranchId = _selectedBranchId;
           return ListView(
             children: [
               Text(employee.name),
@@ -103,10 +188,11 @@ class _ManageEmploymentPageState extends State<ManageEmploymentPage> {
               const SizedBox(height: 16),
               DropdownButtonFormField<String>(
                 // ignore: deprecated_member_use
-                value: _branchId,
+                value: selectedBranchId,
+                isExpanded: true,
                 decoration: InputDecoration(labelText: l10n.transferTarget),
                 items: [
-                  for (final branch in _branches)
+                  for (final branch in state.branches)
                     DropdownMenuItem(
                       value: branch.id,
                       child: Text(branch.name),
@@ -128,22 +214,19 @@ class _ManageEmploymentPageState extends State<ManageEmploymentPage> {
                 label: _blocked
                     ? l10n.confirmTransferBlocked
                     : l10n.confirmTransfer,
-                onPressed: _blocked || _branchId == null
+                onPressed: _blocked || selectedBranchId == null
                     ? null
                     : () async {
                         try {
-                          await context.read<EmployeeRepository>().transfer(
-                            companyId: widget.companyId,
+                          await _cubit!.transfer(
                             employeeId: widget.employeeId,
-                            branchId: _branchId!,
+                            branchId: selectedBranchId,
                             effectiveOn: _effectiveOn,
                           );
                         } on AppFailure catch (failure) {
                           setState(() {
-                            _blocked =
-                                failure.message.contains('open') ||
-                                failure.code == 'open_attendance';
-                            _error = failure.message;
+                            _blocked = failure.code == 'open_attendance';
+                            _error = localizeFailure(context, failure);
                           });
                         }
                       },
@@ -152,34 +235,23 @@ class _ManageEmploymentPageState extends State<ManageEmploymentPage> {
               Text(l10n.employmentActions),
               SecondaryButton(
                 label: l10n.resetPin,
-                onPressed: () async {
-                  final pin = await context.read<EmployeeRepository>().resetPin(
-                    widget.companyId,
-                    widget.employeeId,
-                  );
-                  setState(() => _pinOnce = pin);
-                },
+                onPressed: _pinBusy ? null : _resetPin,
               ),
               if (_pinOnce != null) ...[
+                Text(l10n.pinForEmployee(employee.name, employee.code)),
                 Text(l10n.pinShownOnce),
                 LtrText(_pinOnce!),
+                TextButton(onPressed: _discardPin, child: Text(l10n.done)),
               ],
               SecondaryButton(
                 label: l10n.terminateEmployment,
-                onPressed: () => context.read<EmployeeRepository>().terminate(
-                  widget.companyId,
-                  widget.employeeId,
-                ),
+                onPressed: () => _cubit!.terminate(widget.employeeId),
               ),
               SecondaryButton(
                 label: l10n.rehire,
-                onPressed: _branchId == null
+                onPressed: selectedBranchId == null
                     ? null
-                    : () => context.read<EmployeeRepository>().rehire(
-                        widget.companyId,
-                        widget.employeeId,
-                        _branchId!,
-                      ),
+                    : () => _cubit!.rehire(widget.employeeId, selectedBranchId),
               ),
               if (_error != null) Text(_error!),
             ],

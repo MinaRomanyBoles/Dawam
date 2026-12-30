@@ -24,6 +24,33 @@ class _UnknownOutcomePageState extends State<UnknownOutcomePage> {
     super.dispose();
   }
 
+  Future<void> _confirmExit() async {
+    final l10n = context.l10n;
+    final leave = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(l10n.unknownExitTitle),
+        content: Text(l10n.unknownExitBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(l10n.cancel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(l10n.unknownExitConfirm),
+          ),
+        ],
+      ),
+    );
+    if (leave == true && mounted) {
+      _code.clear();
+      _pin.clear();
+      context.read<PunchBloc>().add(PunchUnknownParked());
+      context.go('/');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -38,7 +65,7 @@ class _UnknownOutcomePageState extends State<UnknownOutcomePage> {
       child: AuroraScaffold(
         header: AuroraHeader(
           title: l10n.submissionStatus,
-          onBack: () => context.go('/punch/unknown'),
+          onBack: _confirmExit,
         ),
         body: ListView(
           children: [
@@ -95,10 +122,7 @@ class _UnknownOutcomePageState extends State<UnknownOutcomePage> {
                       ),
                     ),
             ),
-            TextButton(
-              onPressed: () => context.go('/punch/unknown'),
-              child: Text(l10n.backToHome),
-            ),
+            TextButton(onPressed: _confirmExit, child: Text(l10n.backToHome)),
           ],
         ),
       ),

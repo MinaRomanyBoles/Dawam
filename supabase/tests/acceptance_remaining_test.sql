@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(53);
+SELECT plan(57);
 
 INSERT INTO auth.users (
   instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -110,7 +110,8 @@ SET LOCAL ROLE authenticated;
 CREATE TEMP TABLE t06_preview AS
 SELECT public.preview_import(
   '34bbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1',
-  '[{"name":"","employee_code":"880001"},{"name":"Ok","employee_code":"889001"},{"name":"Dup","employee_code":"889001"}]'::jsonb
+  '[{"name":"","employee_code":"880001","branch_id":"34cccccc-cccc-cccc-cccc-ccccccccccc1"},{"name":"Ok","employee_code":"889001","branch_id":"34cccccc-cccc-cccc-cccc-ccccccccccc1"},{"name":"Dup","employee_code":"889001","branch_id":"34cccccc-cccc-cccc-cccc-ccccccccccc1"}]'::jsonb,
+  NULL
 ) AS body;
 
 SELECT is((SELECT (body->>'ok')::boolean FROM t06_preview), false, 'T06 preview rejects a mixed invalid batch');
@@ -130,7 +131,7 @@ SELECT ok(
 SELECT is(
   (public.commit_import(
     '34bbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1',
-    '[{"name":"","employee_code":"880001"},{"name":"Ok","employee_code":"889001"},{"name":"Dup","employee_code":"889001"}]'::jsonb,
+    '[{"name":"","employee_code":"880001","branch_id":"34cccccc-cccc-cccc-cccc-ccccccccccc1"},{"name":"Ok","employee_code":"889001","branch_id":"34cccccc-cccc-cccc-cccc-ccccccccccc1"},{"name":"Dup","employee_code":"889001","branch_id":"34cccccc-cccc-cccc-cccc-ccccccccccc1"}]'::jsonb,
     (SELECT body->>'preview_key' FROM t06_preview)
   )->>'ok')::boolean,
   false,
@@ -144,19 +145,56 @@ SELECT is(
   'T06 failed import inserts no employees'
 );
 
+SET LOCAL ROLE authenticated;
+CREATE TEMP TABLE t06_nobranch AS
+SELECT public.preview_import(
+  '34bbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1',
+  '[{"name":"No Branch","employee_code":"889123"}]'::jsonb
+) AS body;
+SELECT is((SELECT (body->>'ok')::boolean FROM t06_nobranch), false, 'T06 preview rejects a row without a resolvable branch');
+
+CREATE TEMP TABLE t06_ok AS
+SELECT public.preview_import(
+  '34bbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1',
+  '[{"name":"Zero Code","employee_code":"000123","branch_id":"34cccccc-cccc-cccc-cccc-ccccccccccc1"}]'::jsonb
+) AS body;
+SELECT is(
+  (public.commit_import(
+    '34bbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1',
+    '[{"name":"Zero Code","employee_code":"000123","branch_id":"34cccccc-cccc-cccc-cccc-ccccccccccc1"}]'::jsonb,
+    (SELECT body->>'preview_key' FROM t06_ok)
+  )->>'ok')::boolean,
+  true,
+  'T06 default branch commit imports a valid batch'
+);
+RESET ROLE;
+SELECT is(
+  (SELECT employee_code FROM public.employees WHERE company_id = '34bbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1' AND name = 'Zero Code'),
+  '000123',
+  'T06 import preserves a textual employee code with leading zeros'
+);
+SELECT is(
+  (SELECT count(*)::int FROM public.assignments a
+     JOIN public.employees e ON e.company_id = a.company_id AND e.id = a.employee_id
+    WHERE e.company_id = '34bbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1' AND e.employee_code = '000123'
+      AND a.branch_id = '34cccccc-cccc-cccc-cccc-ccccccccccc1'),
+  1,
+  'T06 imported employee receives exactly one branch assignment'
+);
+
 INSERT INTO public.employees (company_id, id, employee_code, name)
 SELECT
   '34bbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1',
   gen_random_uuid(),
   lpad((881000 + g)::text, 6, '0'),
   'Cap ' || g
-FROM generate_series(1, 95) AS g;
+FROM generate_series(1, 94) AS g;
 
 SET LOCAL ROLE authenticated;
 CREATE TEMP TABLE t06_cap AS
 SELECT public.preview_import(
   '34bbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1',
-  '[{"name":"Over Cap","employee_code":"881200"}]'::jsonb
+  '[{"name":"Over Cap","employee_code":"881200","branch_id":"34cccccc-cccc-cccc-cccc-ccccccccccc1"}]'::jsonb
 ) AS body;
 SELECT ok(
   (SELECT body->'errors' @> '[{"row":0,"error":"active_employee_cap"}]'::jsonb FROM t06_cap),
@@ -165,7 +203,7 @@ SELECT ok(
 SELECT is(
   (public.commit_import(
     '34bbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1',
-    '[{"name":"Over Cap","employee_code":"881200"}]'::jsonb,
+    '[{"name":"Over Cap","employee_code":"881200","branch_id":"34cccccc-cccc-cccc-cccc-ccccccccccc1"}]'::jsonb,
     (SELECT body->>'preview_key' FROM t06_cap)
   )->>'ok')::boolean,
   false,
@@ -177,9 +215,23 @@ SELECT is(
   100,
   'T06 capacity failure inserts no extra employee'
 );
+DELETE FROM public.assignments
+WHERE company_id = '34bbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1'
+  AND employee_id IN (
+    SELECT id FROM public.employees
+    WHERE company_id = '34bbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1'
+      AND employee_code = '000123'
+  );
+DELETE FROM public.employee_secrets
+WHERE company_id = '34bbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1'
+  AND employee_id IN (
+    SELECT id FROM public.employees
+    WHERE company_id = '34bbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1'
+      AND employee_code = '000123'
+  );
 DELETE FROM public.employees
 WHERE company_id = '34bbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1'
-  AND employee_code BETWEEN '881001' AND '881095';
+  AND (employee_code BETWEEN '881001' AND '881094' OR employee_code = '000123');
 
 CREATE TEMP TABLE t07_shift AS
 SELECT (private.ensure_shift('34bbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1', '34dddddd-dddd-dddd-dddd-ddddddddddd2', now())).id AS shift_id;

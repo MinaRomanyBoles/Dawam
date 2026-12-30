@@ -125,9 +125,9 @@ lib/
     ├── sessions/          # Branch sessions, QR issuance/rotation & QR/GPS policy toggles
     └── settings/          # Persisted AR/EN locale switcher, session info & sign-out
 supabase/
-├── migrations/            # 33 forward-only SQL migrations (202612240001 .. 202612240033)
+├── migrations/            # Production `001`–`033` · unmerged local candidate through `041`
 ├── functions/             # prepare-punch, record-punch & contract/privacy tests
-└── tests/                 # 28 pgTAP suites (504 database, RLS, and time-rule assertions)
+└── tests/                 # 32 pgTAP suites on the local candidate (551 assertions) · previously documented production 28/504
 site/                      # Static bilingual website & privacy policy (Cloudflare Pages: dawam-site)
 ```
 
@@ -178,12 +178,12 @@ npx supabase start
 
 | Check | Command | Verified Result |
 |---|---|---|
-| Formatting | `dart format --output=none --set-exit-if-changed lib test integration_test` | 0 diffs (`160` files) |
+| Formatting | `dart format --output=none --set-exit-if-changed lib test integration_test` | 0 diffs (`178` files) |
 | Static Analysis | `flutter analyze` | `No issues found` |
-| Flutter Tests | `flutter test` | **162/162 PASS** |
+| Flutter Tests | `flutter test` | **254/254 PASS** on the unmerged branch candidate |
 | Edge Function Tests | `node --test supabase/functions/punch_receipt.test.ts` | **8/8 PASS** |
-| Database Tests (pgTAP) | `npx supabase test db` | **28 files · 504/504 PASS** |
-| Migration Replay & Upgrades (`001..033`, `030/031/032 → 033`) | `bash scripts/verify_migrations_upgrade.sh` | **4 isolated DBs PASS** |
+| Database Tests (pgTAP) | `npx supabase test db` | **32 files · 551/551 PASS** on the local candidate |
+| Migration Replay & Upgrades (`001..041`, `030/031/032/033 → latest`) | `bash scripts/verify_migrations_upgrade.sh` | **5 isolated DBs PASS** · cloud remains `001`–`033` |
 
 ### 3. Signed Release APK Build
 
@@ -196,7 +196,7 @@ flutter build apk --release --dart-define-from-file="<path-outside-git>\dawam-pr
 ### 4. Troubleshooting
 - **`Dawam release signing is not configured`**: Provide `android/key.properties` outside Git; release tasks never fall back to debug signing.
 - **Emulator/device cannot reach local Supabase**: Run `adb reverse tcp:54321 tcp:54321`, and clear it with `adb reverse --remove-all` when testing against Cloud.
-- **`backend_upgrade_required` on branch save**: Apply migrations `031` → `032` → `033` before running the updated client.
+- **`backend_upgrade_required` on branch save**: Apply migrations `031` → `032` → `033` before running the updated client. The 01–17 candidate also needs forward migrations `034`–`041` after an authorized merge; they are not applied to cloud in this assignment.
 
 ---
 

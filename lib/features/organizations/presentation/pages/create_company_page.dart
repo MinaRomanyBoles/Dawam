@@ -5,10 +5,12 @@ import 'package:go_router/go_router.dart';
 import '../../../../app/company_flow_coordinator.dart';
 import '../../../../core/design/aurora_tokens.dart';
 import '../../../../core/design/aurora_widgets.dart';
+import '../../../../core/l10n/failure_l10n.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/network/app_failure.dart';
 import '../../domain/organization_repository.dart';
 import '../../domain/radius_validator.dart';
+import '../bloc/organization_cubit.dart';
 
 class CreateCompanyPage extends StatefulWidget {
   const CreateCompanyPage({super.key});
@@ -24,9 +26,18 @@ class _CreateCompanyPageState extends State<CreateCompanyPage> {
     text: '$kDefaultVerificationRadiusM',
   );
   final _department = TextEditingController();
+  OrganizationCubit? _cubit;
   bool _busy = false;
   String? _error;
   String? _radiusError;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _cubit ??= OrganizationCubit(
+      repository: context.read<OrganizationRepository>(),
+    );
+  }
 
   @override
   void dispose() {
@@ -34,6 +45,7 @@ class _CreateCompanyPageState extends State<CreateCompanyPage> {
     _branch.dispose();
     _branchRadius.dispose();
     _department.dispose();
+    _cubit?.close();
     super.dispose();
   }
 
@@ -75,16 +87,14 @@ class _CreateCompanyPageState extends State<CreateCompanyPage> {
       _radiusError = null;
     });
     try {
-      final company = await context
-          .read<OrganizationRepository>()
-          .createCompany(
-            name: _name.text.trim(),
-            firstBranch: firstBranch.isEmpty ? null : firstBranch,
-            firstBranchRadiusM: parsedBranchRadius,
-            department: _department.text.trim().isEmpty
-                ? null
-                : _department.text.trim(),
-          );
+      final company = await _cubit!.createCompany(
+        name: _name.text.trim(),
+        firstBranch: firstBranch.isEmpty ? null : firstBranch,
+        firstBranchRadiusM: parsedBranchRadius,
+        department: _department.text.trim().isEmpty
+            ? null
+            : _department.text.trim(),
+      );
       if (!mounted) return;
       context.read<CompanyFlowCoordinator>().selectCompany(company.id);
       context.go('/manager/${company.id}');
@@ -95,7 +105,7 @@ class _CreateCompanyPageState extends State<CreateCompanyPage> {
         } else if (failure.kind == FailureKind.config) {
           _error = context.l10n.configMissing;
         } else {
-          _error = failure.message;
+          _error = localizeFailure(context, failure);
         }
       });
     } finally {

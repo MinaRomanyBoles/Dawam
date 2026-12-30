@@ -4,9 +4,10 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/design/aurora_widgets.dart';
 import '../../../../core/design/manager_nav.dart';
+import '../../../../core/l10n/failure_l10n.dart';
 import '../../../../core/l10n/l10n.dart';
-import '../../domain/employee_models.dart';
 import '../../domain/employee_repository.dart';
+import '../bloc/employees_cubit.dart';
 
 class EmployeesPage extends StatefulWidget {
   const EmployeesPage({super.key, required this.companyId});
@@ -18,19 +19,24 @@ class EmployeesPage extends StatefulWidget {
 
 class _EmployeesPageState extends State<EmployeesPage> {
   String _query = '';
-  late Future<List<EmployeeSummary>> _future;
+  EmployeesCubit? _cubit;
 
   @override
-  void initState() {
-    super.initState();
-    _reload();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_cubit != null) {
+      return;
+    }
+    _cubit = EmployeesCubit(
+      repository: context.read<EmployeeRepository>(),
+      companyId: widget.companyId,
+    )..list();
   }
 
-  void _reload() {
-    _future = context.read<EmployeeRepository>().list(
-      widget.companyId,
-      query: _query,
-    );
+  @override
+  void dispose() {
+    _cubit?.close();
+    super.dispose();
   }
 
   @override
@@ -63,32 +69,30 @@ class _EmployeesPageState extends State<EmployeesPage> {
           AuroraField(
             label: l10n.searchEmployees,
             onChanged: (value) {
-              setState(() {
-                _query = value;
-                _reload();
-              });
+              setState(() => _query = value);
+              _cubit?.list(query: _query);
             },
           ),
           const SizedBox(height: 12),
           Expanded(
-            child: FutureBuilder<List<EmployeeSummary>>(
-              future: _future,
+            child: BlocBuilder<EmployeesCubit, EmployeesState>(
+              bloc: _cubit,
               builder: (context, snapshot) {
-                if (!snapshot.hasData && !snapshot.hasError) {
+                if (snapshot.loading && snapshot.employees.isEmpty) {
                   return SystemStateView(
                     kind: SystemStateKind.loading,
                     title: l10n.loading,
                     body: l10n.employees,
                   );
                 }
-                if (snapshot.hasError) {
+                if (snapshot.error != null) {
                   return SystemStateView(
                     kind: SystemStateKind.error,
                     title: l10n.errorTitle,
-                    body: snapshot.error.toString(),
+                    body: localizeFailure(context, snapshot.error),
                   );
                 }
-                final rows = snapshot.data ?? const [];
+                final rows = snapshot.employees;
                 if (rows.isEmpty) {
                   return SystemStateView(
                     kind: SystemStateKind.empty,

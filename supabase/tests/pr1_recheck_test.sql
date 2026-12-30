@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(26);
+SELECT plan(32);
 
 INSERT INTO auth.users (
   instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -111,6 +111,26 @@ SELECT is(
   0::bigint,
   'T25 mission punches of 09:00 only stay incomplete until an OUT exists'
 );
+SELECT is(
+  (SELECT partial FROM public.operational_days WHERE employee_id = '18dddddd-dddd-dddd-dddd-ddddddddddd2' AND workday = '2026-03-02'),
+  true,
+  'T25 a lone mission IN stays partial'
+);
+SELECT isnt(
+  (SELECT covered FROM public.operational_days WHERE employee_id = '18dddddd-dddd-dddd-dddd-ddddddddddd2' AND workday = '2026-03-02'),
+  28800000000::bigint,
+  'T25 a lone mission IN does not award eight covered hours'
+);
+SELECT ok(
+  EXISTS (
+    SELECT 1 FROM public.reviews r
+    JOIN public.shift_instances s ON s.id = r.shift_id
+    WHERE s.employee_id = '18dddddd-dddd-dddd-dddd-ddddddddddd2'
+      AND s.workday = '2026-03-02'
+      AND r.status = 'open'
+  ),
+  'T25 a lone mission IN opens a review'
+);
 
 INSERT INTO public.punches (company_id, employee_id, branch_id, assignment_id, shift_id, action, occurred_at, source, actor_id, reason)
 SELECT '18bbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1', '18dddddd-dddd-dddd-dddd-ddddddddddd2', '18cccccc-cccc-cccc-cccc-ccccccccccc1',
@@ -131,6 +151,21 @@ SELECT is(
   (SELECT shortfall FROM public.operational_days WHERE employee_id = '18dddddd-dddd-dddd-dddd-ddddddddddd2' AND workday = '2026-03-02'),
   21600000000::bigint,
   'T25 mission punches 09:00-11:00 keep a six hour shortfall'
+);
+SELECT is(
+  (SELECT covered FROM public.operational_days WHERE employee_id = '18dddddd-dddd-dddd-dddd-ddddddddddd2' AND workday = '2026-03-02'),
+  7200000000::bigint,
+  'T25 mission punches 09:00-11:00 cover only the two completed hours'
+);
+SELECT is(
+  (SELECT off_day FROM public.operational_days WHERE employee_id = '18dddddd-dddd-dddd-dddd-ddddddddddd2' AND workday = '2026-03-02'),
+  0::bigint,
+  'T25 mission punches 09:00-11:00 do not count as off-day work'
+);
+SELECT is(
+  (SELECT partial FROM public.operational_days WHERE employee_id = '18dddddd-dddd-dddd-dddd-ddddddddddd2' AND workday = '2026-03-02'),
+  false,
+  'T25 a complete mission pair is not partial'
 );
 
 SET LOCAL ROLE authenticated;

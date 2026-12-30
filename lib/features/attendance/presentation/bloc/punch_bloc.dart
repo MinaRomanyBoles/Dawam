@@ -50,6 +50,10 @@ class PunchRetryAfterRejection extends PunchEvent {}
 
 class PunchMarkUnknown extends PunchEvent {}
 
+class PunchUnknownParked extends PunchEvent {}
+
+class PunchResumeRecovery extends PunchEvent {}
+
 class PunchReset extends PunchEvent {}
 
 enum PunchPhase {
@@ -82,6 +86,10 @@ class PunchState {
     this.requiresQr = false,
     this.requiresLocation = false,
     this.branchLinkNonce = 0,
+    this.recoveryParked = false,
+    this.recoveryRequestId,
+    this.recoveryAction,
+    this.retryAfterSeconds,
   });
 
   final PunchPhase phase;
@@ -100,10 +108,14 @@ class PunchState {
   final bool requiresQr;
   final bool requiresLocation;
   final int branchLinkNonce;
+  final bool recoveryParked;
+  final String? recoveryRequestId;
+  final PunchAction? recoveryAction;
+  final int? retryAfterSeconds;
 
   bool get unresolved =>
       requestId != null &&
-      (phase == PunchPhase.unknown ||
+      ((phase == PunchPhase.unknown && !recoveryParked) ||
           phase == PunchPhase.verifying ||
           phase == PunchPhase.preparing);
 
@@ -124,10 +136,15 @@ class PunchState {
     bool? requiresQr,
     bool? requiresLocation,
     int? branchLinkNonce,
+    bool? recoveryParked,
+    String? recoveryRequestId,
+    PunchAction? recoveryAction,
+    int? retryAfterSeconds,
     bool clearReceipt = false,
     bool clearSecrets = false,
     bool clearChallenge = false,
     bool clearRadius = false,
+    bool clearRecovery = false,
   }) {
     return PunchState(
       phase: phase ?? this.phase,
@@ -135,7 +152,7 @@ class PunchState {
       requestId: requestId ?? this.requestId,
       employeeCode: clearSecrets ? '' : employeeCode ?? this.employeeCode,
       pin: clearSecrets ? '' : pin ?? this.pin,
-      branchToken: branchToken ?? this.branchToken,
+      branchToken: clearSecrets ? null : branchToken ?? this.branchToken,
       challenge: (clearSecrets || clearChallenge)
           ? null
           : challenge ?? this.challenge,
@@ -152,6 +169,14 @@ class PunchState {
       requiresQr: requiresQr ?? this.requiresQr,
       requiresLocation: requiresLocation ?? this.requiresLocation,
       branchLinkNonce: branchLinkNonce ?? this.branchLinkNonce,
+      recoveryParked: recoveryParked ?? this.recoveryParked,
+      recoveryRequestId: clearRecovery
+          ? null
+          : recoveryRequestId ?? this.recoveryRequestId,
+      recoveryAction: clearRecovery
+          ? null
+          : recoveryAction ?? this.recoveryAction,
+      retryAfterSeconds: retryAfterSeconds ?? this.retryAfterSeconds,
     );
   }
 }
@@ -180,6 +205,8 @@ class PunchBloc extends Bloc<PunchEvent, PunchState> {
     on<PunchRecoverRequested>(_onRecover);
     on<PunchRetryAfterRejection>(_onRetryAfterRejection);
     on<PunchMarkUnknown>(_onMarkUnknown);
+    on<PunchUnknownParked>(_onUnknownParked);
+    on<PunchResumeRecovery>(_onResumeRecovery);
     on<PunchReset>(_onReset);
   }
 
@@ -205,6 +232,9 @@ class PunchBloc extends Bloc<PunchEvent, PunchState> {
         branchToken: event.branchToken ?? state.branchToken,
         requestId: const Uuid().v4(),
         branchLinkNonce: state.branchLinkNonce,
+        recoveryRequestId: state.recoveryRequestId,
+        recoveryAction: state.recoveryAction,
+        recoveryParked: state.recoveryRequestId != null,
       ),
     );
   }
@@ -276,7 +306,15 @@ class PunchBloc extends Bloc<PunchEvent, PunchState> {
               ? PunchPhase.unknown
               : PunchPhase.error,
           message: failure.code ?? failure.message,
-          clearSecrets: failure.isUnknownOutcome,
+          retryAfterSeconds: failure.retryAfterSeconds,
+          clearSecrets: true,
+          recoveryRequestId: failure.isUnknownOutcome
+              ? state.requestId
+              : state.recoveryRequestId,
+          recoveryAction: failure.isUnknownOutcome
+              ? state.action
+              : state.recoveryAction,
+          recoveryParked: false,
         ),
       );
     }
@@ -451,6 +489,7 @@ class PunchBloc extends Bloc<PunchEvent, PunchState> {
           phase: PunchPhase.receipt,
           receipt: receipt,
           clearSecrets: true,
+          clearRecovery: true,
         ),
       );
     } on AppFailure catch (failure) {
@@ -463,6 +502,7 @@ class PunchBloc extends Bloc<PunchEvent, PunchState> {
             message: 'location_outside',
             distanceM: failure.distanceM,
             allowedRadiusM: failure.allowedRadiusM ?? state.allowedRadiusM,
+            clearSecrets: true,
           ),
         );
         return;
@@ -489,7 +529,11 @@ class PunchBloc extends Bloc<PunchEvent, PunchState> {
               ? PunchPhase.unknown
               : PunchPhase.error,
           message: failure.code ?? failure.message,
-          clearSecrets: failure.isUnknownOutcome,
+          retryAfterSeconds: failure.retryAfterSeconds,
+          clearSecrets: true,
+          recoveryRequestId: failure.isUnknownOutcome ? requestId : null,
+          recoveryAction: failure.isUnknownOutcome ? state.action : null,
+          recoveryParked: false,
         ),
       );
     }
@@ -499,27 +543,22 @@ class PunchBloc extends Bloc<PunchEvent, PunchState> {
     PunchRetryAfterRejection event,
     Emitter<PunchState> emit,
   ) async {
-    final action = state.action;
-    final code = state.employeeCode;
-    final pin = state.pin;
-    final token = state.branchToken;
     emit(
       PunchState(
-        action: action,
-        employeeCode: code,
-        pin: pin,
-        branchToken: token,
+        action: state.action,
         requestId: const Uuid().v4(),
+        recoveryRequestId: state.recoveryRequestId,
+        recoveryAction: state.recoveryAction,
+        recoveryParked: state.recoveryParked,
       ),
     );
-    await _onSubmit(PunchSubmitted(employeeCode: code, pin: pin), emit);
   }
 
   Future<void> _onRecover(
     PunchRecoverRequested event,
     Emitter<PunchState> emit,
   ) async {
-    final requestId = state.requestId;
+    final requestId = state.recoveryRequestId ?? state.requestId;
     if (requestId == null) {
       emit(
         state.copyWith(phase: PunchPhase.unknown, message: 'manager_review'),
@@ -559,6 +598,7 @@ class PunchBloc extends Bloc<PunchEvent, PunchState> {
             phase: PunchPhase.receipt,
             receipt: receipt,
             clearSecrets: true,
+            clearRecovery: true,
           ),
         );
         return;
@@ -574,6 +614,7 @@ class PunchBloc extends Bloc<PunchEvent, PunchState> {
             message: 'location_outside',
             distanceM: failure.distanceM,
             allowedRadiusM: failure.allowedRadiusM ?? state.allowedRadiusM,
+            clearSecrets: true,
           ),
         );
         return;
@@ -618,6 +659,7 @@ class PunchBloc extends Bloc<PunchEvent, PunchState> {
           phase: PunchPhase.receipt,
           receipt: prepared.existingReceipt,
           clearSecrets: true,
+          clearRecovery: true,
         ),
       );
       return;
@@ -634,6 +676,18 @@ class PunchBloc extends Bloc<PunchEvent, PunchState> {
                 .difference(location.measuredAt.toUtc())
                 .inSeconds;
       if (location == null || age > 60) {
+        final allowed = await _location.ensurePermission();
+        if (!allowed) {
+          emit(
+            state.copyWith(
+              busy: false,
+              phase: PunchPhase.unknown,
+              message: 'location_denied',
+              clearSecrets: true,
+            ),
+          );
+          return;
+        }
         location = await _location.readOnce();
       }
     }
@@ -660,6 +714,7 @@ class PunchBloc extends Bloc<PunchEvent, PunchState> {
         receipt: receipt,
         location: location,
         clearSecrets: true,
+        clearRecovery: true,
       ),
     );
   }
@@ -673,11 +728,52 @@ class PunchBloc extends Bloc<PunchEvent, PunchState> {
         busy: false,
         phase: PunchPhase.unknown,
         clearSecrets: true,
+        recoveryRequestId: state.requestId,
+        recoveryAction: state.action,
+        recoveryParked: false,
+      ),
+    );
+  }
+
+  void _onUnknownParked(PunchUnknownParked event, Emitter<PunchState> emit) {
+    if (state.phase != PunchPhase.unknown && state.recoveryRequestId == null) {
+      return;
+    }
+    emit(
+      state.copyWith(
+        recoveryParked: true,
+        recoveryRequestId: state.recoveryRequestId ?? state.requestId,
+        recoveryAction: state.recoveryAction ?? state.action,
+        clearSecrets: true,
+        busy: false,
+      ),
+    );
+  }
+
+  void _onResumeRecovery(PunchResumeRecovery event, Emitter<PunchState> emit) {
+    final requestId = state.recoveryRequestId;
+    if (requestId == null) {
+      return;
+    }
+    emit(
+      state.copyWith(
+        phase: PunchPhase.unknown,
+        requestId: requestId,
+        action: state.recoveryAction ?? state.action,
+        recoveryParked: false,
+        clearSecrets: true,
+        busy: false,
       ),
     );
   }
 
   void _onReset(PunchReset event, Emitter<PunchState> emit) {
-    emit(const PunchState());
+    emit(
+      PunchState(
+        recoveryRequestId: state.recoveryRequestId,
+        recoveryAction: state.recoveryAction,
+        recoveryParked: state.recoveryRequestId != null,
+      ),
+    );
   }
 }

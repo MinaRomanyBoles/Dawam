@@ -50,6 +50,7 @@ class _CountingEmployeeRepository extends EmptyEmployeeRepository {
     required String companyId,
     required String fileName,
     required List<int> bytes,
+    String? defaultBranchId,
   }) async {
     previewCalls += 1;
     return ImportPreview(

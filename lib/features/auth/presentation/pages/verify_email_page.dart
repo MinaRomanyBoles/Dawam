@@ -4,7 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/design/aurora_widgets.dart';
 import '../../../../core/l10n/l10n.dart';
-import '../../domain/auth_repository.dart';
+import '../../domain/session_models.dart';
 import '../bloc/session_bloc.dart';
 
 class VerifyEmailPage extends StatelessWidget {
@@ -13,50 +13,59 @@ class VerifyEmailPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final email = context.watch<SessionBloc>().state.pendingEmail ?? '';
-    return AuroraScaffold(
-      header: AuroraHeader(
-        title: l10n.verifyEmailTitle,
-        onBack: () => context.go('/auth/register'),
-      ),
-      body: Column(
-        children: [
-          const Icon(Icons.mark_email_unread_outlined, size: 64),
-          const SizedBox(height: 16),
-          Text(
-            l10n.checkYourEmail,
-            style: Theme.of(context).textTheme.headlineSmall,
+    return BlocBuilder<SessionBloc, SessionState>(
+      builder: (context, state) {
+        final email = state.pendingEmail ?? '';
+        return AuroraScaffold(
+          header: AuroraHeader(
+            title: l10n.verifyEmailTitle,
+            onBack: () => context.go('/auth/register'),
           ),
-          const SizedBox(height: 8),
-          Text(l10n.verifyEmailBody(email), textAlign: TextAlign.center),
-          LtrText(email),
-        ],
-      ),
-      footer: Column(
-        children: [
-          SecondaryButton(
-            label: l10n.resendLink,
-            onPressed: () =>
-                context.read<AuthRepository>().resendVerification(email),
+          body: SingleChildScrollView(
+            child: Column(
+              children: [
+                const Icon(Icons.mark_email_unread_outlined, size: 64),
+                const SizedBox(height: 16),
+                Text(
+                  l10n.checkYourEmail,
+                  style: Theme.of(context).textTheme.headlineSmall,
+                ),
+                const SizedBox(height: 8),
+                Text(l10n.verifyEmailBody(email), textAlign: TextAlign.center),
+                LtrText(email),
+              ],
+            ),
           ),
-          const SizedBox(height: 12),
-          PrimaryButton(
-            label: l10n.iveVerified,
-            onPressed: () async {
-              context.read<SessionBloc>().add(const SessionStarted());
-              final user = await context.read<AuthRepository>().currentUser();
-              if (!context.mounted) return;
-              if (user?.emailConfirmed == true) {
-                context.go('/auth/company');
-              }
-            },
+          footer: Column(
+            children: [
+              SecondaryButton(
+                label: l10n.resendLink,
+                onPressed: () =>
+                    context.read<SessionBloc>().requestResendVerification(),
+              ),
+              const SizedBox(height: 12),
+              PrimaryButton(
+                label: l10n.iveVerified,
+                busy: state.busy,
+                onPressed: () async {
+                  final bloc = context.read<SessionBloc>();
+                  final pending = bloc.settleCommand();
+                  bloc.requestUserRefresh();
+                  final next = await pending;
+                  if (!context.mounted) return;
+                  if (next.status == AuthStatus.authenticated) {
+                    context.go('/auth/company');
+                  }
+                },
+              ),
+              TextButton(
+                onPressed: () => context.go('/auth/sign-in'),
+                child: Text(l10n.backToSignIn),
+              ),
+            ],
           ),
-          TextButton(
-            onPressed: () => context.go('/auth/sign-in'),
-            child: Text(l10n.backToSignIn),
-          ),
-        ],
-      ),
+        );
+      },
     );
   }
 }

@@ -42,17 +42,39 @@ void main() {
     final fields = find.byType(TextField);
     await tester.enterText(fields.at(0), code);
     await tester.enterText(fields.at(1), liveSecret('ACC_EMPLOYEE_PIN'));
-    await tester.tap(
-      find.text(
-        action == PunchAction.out
-            ? (locale.languageCode == 'ar'
-                  ? 'تأكيد الانصراف'
-                  : 'Confirm check-out')
-            : (locale.languageCode == 'ar'
-                  ? 'تأكيد الحضور'
-                  : 'Confirm check-in'),
-      ),
+    final confirm = find
+        .text(
+          action == PunchAction.out
+              ? (locale.languageCode == 'ar'
+                    ? 'تأكيد الانصراف'
+                    : 'Confirm check-out')
+              : (locale.languageCode == 'ar'
+                    ? 'تأكيد الحضور'
+                    : 'Confirm check-in'),
+        )
+        .hitTestable();
+    await tester.tap(confirm);
+    final complete = find
+        .text(
+          action == PunchAction.out
+              ? (locale.languageCode == 'ar'
+                    ? 'إتمام الانصراف'
+                    : 'Complete check-out')
+              : (locale.languageCode == 'ar'
+                    ? 'إتمام التسجيل'
+                    : 'Complete check-in'),
+        )
+        .hitTestable();
+    await pumpUntil(
+      tester,
+      () =>
+          complete.evaluate().isNotEmpty ||
+          find.byType(OutsideRangePage).evaluate().isNotEmpty ||
+          find.byType(PunchReceiptPage).evaluate().isNotEmpty,
     );
+    if (complete.evaluate().isNotEmpty) {
+      await tester.tap(complete);
+    }
   }
 
   testWidgets('live T14 IN location_outside opens S03 once in English', (
@@ -211,31 +233,56 @@ void main() {
       }
       final ids = loadLiveIds();
       final location = CountingLocationGateway(outsideReading());
-      await submitPunch(
-        tester,
-        locale: const Locale('en'),
-        action: PunchAction.inn,
-        code: ids['empInCode'],
-        location: location,
-      );
-      await pumpUntil(
-        tester,
-        () => find.byType(OutsideRangePage).evaluate().isNotEmpty,
-      );
-      final bloc = tester
-          .element(find.byType(OutsideRangePage))
-          .read<PunchBloc>();
-      final firstId = bloc.state.requestId;
-      await tester.tap(find.text('Retry location'));
-      await pumpUntil(tester, () => location.reads >= 2);
-      expect(bloc.state.requestId, isNot(firstId));
-      await pumpUntil(
-        tester,
-        () => find.byType(OutsideRangePage).evaluate().isNotEmpty,
-      );
-      expect(location.reads, greaterThanOrEqualTo(2));
-      expect(bloc.state.requestId, isNot(firstId));
-      await finishLiveWidgetTest(tester);
+      try {
+        await submitPunch(
+          tester,
+          locale: const Locale('en'),
+          action: PunchAction.inn,
+          code: ids['empInCode'],
+          location: location,
+        );
+        await pumpUntil(
+          tester,
+          () => find.byType(OutsideRangePage).evaluate().isNotEmpty,
+        );
+        final bloc = tester
+            .element(find.byType(OutsideRangePage))
+            .read<PunchBloc>();
+        final firstId = bloc.state.requestId;
+        await tester.tap(find.text('Retry location'));
+        await pumpUntil(
+          tester,
+          () =>
+              find.byType(PunchPage).evaluate().length == 1 &&
+              find.byType(OutsideRangePage).evaluate().isEmpty,
+        );
+        expect(bloc.state.requestId, isNot(firstId));
+        expect(bloc.state.pin, isEmpty);
+        await tester.enterText(find.byType(TextField).at(0), ids['empInCode']);
+        await tester.enterText(
+          find.byType(TextField).at(1),
+          liveSecret('ACC_EMPLOYEE_PIN'),
+        );
+        await tester.tap(find.text('Confirm check-in').hitTestable());
+        await pumpUntil(
+          tester,
+          () => find
+              .text('Complete check-in')
+              .hitTestable()
+              .evaluate()
+              .isNotEmpty,
+        );
+        await tester.tap(find.text('Complete check-in').hitTestable());
+        await pumpUntil(tester, () => location.reads >= 2);
+        await pumpUntil(
+          tester,
+          () => find.byType(OutsideRangePage).evaluate().isNotEmpty,
+        );
+        expect(location.reads, greaterThanOrEqualTo(2));
+        expect(bloc.state.requestId, isNot(firstId));
+      } finally {
+        await finishLiveWidgetTest(tester);
+      }
     },
   );
 

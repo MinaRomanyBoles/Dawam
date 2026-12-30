@@ -7,7 +7,7 @@ Employees do not need an email account or password. You only need your **Employe
 2. Choose **Check in** or **Check out**.
 3. Enter your **Employee Code** and **PIN**, then tap confirm.
 4. If the branch session requires **QR**, scan the branch QR code when prompted.
-5. If the branch session requires **GPS**, allow one-time foreground location access during the attempt.
+5. If the branch session requires **GPS**, the app explains why location is needed, then you tap **Complete check-in** or **Complete check-out** to capture a fresh reading. Location is not requested when the branch has GPS checking disabled.
 6. Once accepted, Dawam displays your **Receipt** with the action, server time (Cairo), employee code, and branch name.
 
 ## 2. Handling Rejections & Connectivity Issues

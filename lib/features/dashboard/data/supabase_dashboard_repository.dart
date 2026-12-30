@@ -13,8 +13,11 @@ class SupabaseDashboardRepository implements DashboardRepository {
   final RpcClient _rpc;
 
   @override
-  Future<DashboardSnapshot> read(String companyId) async {
-    final data = await _rpc.rpc('read_dashboard', {'p_company_id': companyId});
+  Future<DashboardSnapshot> read(String companyId, {String? branchId}) async {
+    final data = await _rpc.rpc('read_dashboard', {
+      'p_company_id': companyId,
+      'p_branch_id': ?branchId,
+    });
     final row = _rpc.asMap(data);
     final user = _gateway.requireClient().auth.currentUser;
     final metadata = user?.userMetadata ?? const <String, dynamic>{};

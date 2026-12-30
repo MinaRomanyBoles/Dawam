@@ -10,10 +10,12 @@ import '../../../../app/company_flow_coordinator.dart';
 import '../../../../app/os_sheet_guard.dart';
 import '../../../../core/design/aurora_tokens.dart';
 import '../../../../core/design/aurora_widgets.dart';
+import '../../../../core/l10n/failure_l10n.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../auth/presentation/bloc/session_bloc.dart';
 import '../../domain/report_models.dart';
 import '../../domain/report_repository.dart';
+import '../bloc/reports_cubit.dart';
 
 class ReportResultsPage extends StatefulWidget {
   const ReportResultsPage({
@@ -48,6 +50,7 @@ class _ReportResultsPageState extends State<ReportResultsPage> {
   bool _exporting = false;
   String? _exportMessage;
   bool _exportFailed = false;
+  ReportsCubit? _cubit;
 
   ReportFilters get _filters => ReportFilters(
     kind: widget.kind,
@@ -75,19 +78,36 @@ class _ReportResultsPageState extends State<ReportResultsPage> {
   }
 
   @override
-  void initState() {
-    super.initState();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_cubit != null) {
+      return;
+    }
+    _cubit = ReportsCubit(
+      repository: context.read<ReportRepository>(),
+      coordinator: context.read<CompanyFlowCoordinator>(),
+      companyId: widget.companyId,
+    );
     _load();
+  }
+
+  @override
+  void dispose() {
+    _cubit?.close();
+    super.dispose();
   }
 
   Future<void> _load() async {
     final coordinator = context.read<CompanyFlowCoordinator>();
     final started = coordinator.generation;
     try {
-      final repo = context.read<ReportRepository>();
+      final cubit = _cubit;
+      if (cubit == null) {
+        return;
+      }
       final run = widget.runId == null
-          ? await repo.readLast(widget.companyId, _filters)
-          : await repo.readRun(widget.companyId, widget.runId!, _filters);
+          ? await cubit.loadLast(_filters)
+          : await cubit.readRun(widget.runId!, _filters);
       if (!mounted ||
           coordinator.acceptIfCurrent(
                 companyId: widget.companyId,
@@ -95,6 +115,10 @@ class _ReportResultsPageState extends State<ReportResultsPage> {
                 value: true,
               ) ==
               null) {
+        return;
+      }
+      if (cubit.state.error != null) {
+        setState(() => _error = cubit.state.error);
         return;
       }
       setState(() => _run = run);
@@ -129,11 +153,7 @@ class _ReportResultsPageState extends State<ReportResultsPage> {
     });
 
     try {
-      final csv = await context.read<ReportRepository>().exportCsv(
-        widget.companyId,
-        run.id,
-        filters: _exportFiltersFor(run),
-      );
+      final csv = await _cubit!.exportCsv(run.id, _exportFiltersFor(run));
       if (!mounted ||
           coordinator.acceptIfCurrent(
                 companyId: widget.companyId,
@@ -202,7 +222,7 @@ class _ReportResultsPageState extends State<ReportResultsPage> {
           ? SystemStateView(
               kind: SystemStateKind.error,
               title: l10n.errorTitle,
-              body: _error.toString(),
+              body: localizeFailure(context, _error),
             )
           : _run == null
           ? SystemStateView(
@@ -223,13 +243,24 @@ class _ReportResultsPageState extends State<ReportResultsPage> {
                         Text(row.employeeName),
                         LtrText(row.employeeCode),
                         if (row.action != null) ...[
-                          Text('${l10n.movements}: ${row.action}'),
+                          Text(
+                            '${l10n.movements}: ${row.action == 'IN'
+                                ? l10n.checkIn
+                                : row.action == 'OUT'
+                                ? l10n.checkOut
+                                : row.action}',
+                          ),
                           LtrText(row.recorded),
                           if (row.workday != null) LtrText(row.workday!),
                         ] else ...[
                           if (row.workday != null) LtrText(row.workday!),
-                          if (row.status != null) Text(row.status!),
+                          Text(_statusLabel(context, row.status)),
+                          if (row.partial.isNotEmpty) Text(l10n.partialState),
                           Text('${l10n.actual}: ${row.recorded}'),
+                          if (row.inside.isNotEmpty)
+                            Text('${l10n.insideShift}: ${row.inside}'),
+                          if (row.early.isNotEmpty)
+                            Text('${l10n.earlyExit}: ${row.early}'),
                           Text('${l10n.delay}: ${row.late}'),
                           Text('${l10n.gaps}: ${row.gaps}'),
                           Text('${l10n.shortfall}: ${row.shortfall}'),
@@ -258,5 +289,21 @@ class _ReportResultsPageState extends State<ReportResultsPage> {
         onPressed: _run == null || _exporting ? null : _export,
       ),
     );
+  }
+
+  String _statusLabel(BuildContext context, String? status) {
+    final l10n = context.l10n;
+    return switch (status) {
+      null || '' => l10n.notApplicable,
+      'present' => l10n.present,
+      'absent' => l10n.absent,
+      'partial' => l10n.partialState,
+      'leave' => l10n.personalLeave,
+      'mission' => l10n.mission,
+      'rest' => l10n.rest,
+      'holiday' => l10n.publicHoliday,
+      'pending' || 'pending_review' => l10n.pendingReview,
+      _ => status,
+    };
   }
 }

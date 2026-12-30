@@ -129,6 +129,27 @@ void main() {
                   : 'Confirm check-in'),
       ),
     );
+    final complete = find.text(
+      action == PunchAction.out
+          ? (locale.languageCode == 'ar'
+                ? 'إتمام الانصراف'
+                : 'Complete check-out')
+          : (locale.languageCode == 'ar'
+                ? 'إتمام التسجيل'
+                : 'Complete check-in'),
+    );
+    await pumpUntil(
+      tester,
+      () =>
+          complete.evaluate().isNotEmpty ||
+          find.byType(UnknownOutcomePage).evaluate().isNotEmpty ||
+          find.byType(PunchReceiptPage).evaluate().isNotEmpty ||
+          find.byType(OfflinePage).evaluate().isNotEmpty,
+    );
+    final visibleComplete = complete.hitTestable();
+    if (visibleComplete.evaluate().isNotEmpty) {
+      await tester.tap(visibleComplete);
+    }
   }
 
   Future<void> recoverAndAssert(

@@ -54,6 +54,9 @@ class ReportRow {
     this.occurredAt,
     this.workday,
     this.status,
+    this.partial = '',
+    this.inside = '',
+    this.early = '',
   });
 
   final String employeeName;
@@ -70,4 +73,7 @@ class ReportRow {
   final String? occurredAt;
   final String? workday;
   final String? status;
+  final String partial;
+  final String inside;
+  final String early;
 }

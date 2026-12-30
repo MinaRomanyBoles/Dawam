@@ -7,6 +7,8 @@ import 'package:excel/excel.dart';
 import '../../../core/network/app_failure.dart';
 import '../../../core/network/rpc_client.dart';
 import '../../../core/network/supabase_gateway.dart';
+import '../../../core/time/assignment_dates.dart';
+import '../../../core/time/cairo_time.dart';
 import '../domain/employee_models.dart';
 import '../domain/employee_repository.dart';
 
@@ -93,12 +95,17 @@ class SupabaseEmployeeRepository implements EmployeeRepository {
     required String companyId,
     required String fileName,
     required List<int> bytes,
+    String? defaultBranchId,
   }) async {
     _previews.removeWhere((key, _) => key.startsWith('$companyId:'));
-    final rows = _parseRows(fileName, bytes);
+    final rows = _withDefaultBranch(
+      _parseRows(fileName, bytes),
+      defaultBranchId,
+    );
     final data = await _rpc.rpc('preview_import', {
       'p_company_id': companyId,
       'p_rows': rows,
+      'p_default_branch_id': ?defaultBranchId,
     });
     final map = _rpc.asMap(data);
     final previewId = map['preview_key']?.toString() ?? '';
@@ -109,18 +116,24 @@ class SupabaseEmployeeRepository implements EmployeeRepository {
         message: row['error']?.toString() ?? row['message']?.toString() ?? '',
       );
     }).toList();
+    final invalidRows = errors
+        .map((item) => item.row)
+        .where((row) => row > 0)
+        .toSet()
+        .length;
     return ImportPreview(
       previewId: previewId,
       fileName: fileName,
-      validRows: rows.length - errors.where((item) => item.row > 0).length,
+      validRows: rows.length - invalidRows,
       errors: errors,
     );
   }
 
   @override
-  Future<void> commitImport({
+  Future<List<ImportedEmployee>> commitImport({
     required String companyId,
     required String previewId,
+    String? defaultBranchId,
   }) async {
     final key = '$companyId:$previewId';
     final rows = _previews[key];
@@ -131,6 +144,7 @@ class SupabaseEmployeeRepository implements EmployeeRepository {
       'p_company_id': companyId,
       'p_rows': rows,
       'p_preview_key': previewId,
+      'p_default_branch_id': ?defaultBranchId,
     });
     final map = _rpc.asMap(data);
     if (map['ok'] != true) {
@@ -140,6 +154,13 @@ class SupabaseEmployeeRepository implements EmployeeRepository {
       );
     }
     _previews.remove(key);
+    return _rpc.asList(map['created']).map((row) {
+      return ImportedEmployee(
+        id: row['id']?.toString() ?? '',
+        code: row['employee_code']?.toString() ?? '',
+        name: row['name']?.toString() ?? '',
+      );
+    }).toList();
   }
 
   @override
@@ -164,11 +185,7 @@ class SupabaseEmployeeRepository implements EmployeeRepository {
       'p_company_id': companyId,
       'p_employee_id': employeeId,
       'p_to_branch_id': null,
-      'p_effective_on': DateTime.now()
-          .toUtc()
-          .toIso8601String()
-          .split('T')
-          .first,
+      'p_effective_on': CairoTime.formatDate(DateTime.now().toUtc()),
       'p_kind': 'terminate',
     });
   }
@@ -183,11 +200,7 @@ class SupabaseEmployeeRepository implements EmployeeRepository {
       'p_company_id': companyId,
       'p_employee_id': employeeId,
       'p_to_branch_id': branchId,
-      'p_effective_on': DateTime.now()
-          .toUtc()
-          .toIso8601String()
-          .split('T')
-          .first,
+      'p_effective_on': CairoTime.formatDate(DateTime.now().toUtc()),
       'p_kind': 'rehire',
     });
   }
@@ -198,15 +211,20 @@ class SupabaseEmployeeRepository implements EmployeeRepository {
     List<Map<String, dynamic>> branches,
     List<Map<String, dynamic>> departments,
   ) {
+    final today = CairoTime.cairoDateOnly(DateTime.now().toUtc());
     Map<String, dynamic>? assignment;
     for (final item in assignments) {
-      if (item['employee_id'].toString() == row['id'].toString()) {
+      if (item['employee_id'].toString() == row['id'].toString() &&
+          assignmentActiveOn(item['active_dates'], today)) {
         assignment = item;
+        break;
       }
     }
     String branchName = '';
+    String? branchId;
     String? departmentName;
     if (assignment != null) {
+      branchId = assignment['branch_id']?.toString();
       for (final branch in branches) {
         if (branch['id'].toString() == assignment['branch_id'].toString()) {
           branchName = branch['name']?.toString() ?? '';
@@ -226,6 +244,7 @@ class SupabaseEmployeeRepository implements EmployeeRepository {
       code: row['employee_code']?.toString() ?? '',
       name: row['name']?.toString() ?? '',
       branchName: branchName,
+      branchId: branchId,
       departmentName: departmentName,
       status: row['archived_at'] == null ? 'active' : 'archived',
     );
@@ -278,19 +297,15 @@ class SupabaseEmployeeRepository implements EmployeeRepository {
         return const [];
       }
       final headers = sheet.rows.first
-          .map((cell) => cell?.value?.toString().trim().toLowerCase() ?? '')
+          .map((cell) => _excelCellText(cell?.value).toLowerCase())
           .toList();
       return sheet.rows
           .skip(1)
-          .where(
-            (line) => line.any(
-              (c) => c?.value != null && c!.value.toString().trim().isNotEmpty,
-            ),
-          )
+          .where((line) => line.any((c) => _excelCellText(c?.value).isNotEmpty))
           .map((line) {
             final row = <String, dynamic>{};
             for (var i = 0; i < headers.length && i < line.length; i++) {
-              row[headers[i]] = line[i]?.value?.toString().trim();
+              row[headers[i]] = _excelCellText(line[i]?.value);
             }
             return _normalizeImportRow(row);
           })
@@ -306,12 +321,43 @@ class SupabaseEmployeeRepository implements EmployeeRepository {
     }
   }
 
+  String _excelCellText(CellValue? value) {
+    if (value == null) {
+      return '';
+    }
+    if (value is TextCellValue) {
+      return value.value.toString().trim();
+    }
+    return value.toString().trim();
+  }
+
   Map<String, dynamic> _normalizeImportRow(Map<String, dynamic> row) {
     return {
       'name': row['name'] ?? row['employee_name'] ?? row['الاسم'],
       'employee_code': ?(row['employee_code'] ?? row['code'] ?? row['id']),
       'branch_id': ?row['branch_id'],
+      'branch_name': ?(row['branch_name'] ?? row['branch'] ?? row['الفرع']),
       'department_id': ?row['department_id'],
+      'department_name':
+          ?(row['department_name'] ?? row['department'] ?? row['القسم']),
     };
+  }
+
+  List<Map<String, dynamic>> _withDefaultBranch(
+    List<Map<String, dynamic>> rows,
+    String? defaultBranchId,
+  ) {
+    if (defaultBranchId == null || defaultBranchId.isEmpty) {
+      return rows;
+    }
+    return rows.map((row) {
+      final hasBranch =
+          (row['branch_id']?.toString().trim().isNotEmpty ?? false) ||
+          (row['branch_name']?.toString().trim().isNotEmpty ?? false);
+      if (hasBranch) {
+        return row;
+      }
+      return {...row, 'branch_id': defaultBranchId};
+    }).toList();
   }
 }

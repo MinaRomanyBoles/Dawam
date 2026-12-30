@@ -184,9 +184,10 @@ void main() {
       );
       expect(none, '0');
 
-      await tester.drag(find.byType(ListView), const Offset(0, -240));
+      final dstChoice = find.text('UTC+3 (daylight time)');
+      await tester.ensureVisible(dstChoice);
       await tester.pump();
-      await tester.tap(find.text('UTC+3 (daylight time)'));
+      await tester.tap(dstChoice);
       await tester.pump();
       final saveDst = find.widgetWithText(PrimaryButton, 'Save correction');
       await tester.ensureVisible(saveDst);

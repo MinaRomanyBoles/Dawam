@@ -7,6 +7,7 @@ import '../../../../core/l10n/l10n.dart';
 import '../../../../core/time/cairo_time.dart';
 import '../../domain/branch_session_repository.dart';
 import '../../domain/session_models.dart';
+import '../bloc/branch_session_cubit.dart';
 
 class BranchSessionPage extends StatefulWidget {
   const BranchSessionPage({
@@ -23,12 +24,16 @@ class BranchSessionPage extends StatefulWidget {
 }
 
 class _BranchSessionPageState extends State<BranchSessionPage> {
-  late Future<BranchSessionSnapshot> _future;
+  BranchSessionCubit? _cubit;
 
   @override
-  void initState() {
-    super.initState();
-    _reload();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _cubit ??= BranchSessionCubit(
+      repository: context.read<BranchSessionRepository>(),
+      companyId: widget.companyId,
+      branchId: widget.branchId,
+    )..load();
   }
 
   @override
@@ -36,23 +41,87 @@ class _BranchSessionPageState extends State<BranchSessionPage> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.companyId != widget.companyId ||
         oldWidget.branchId != widget.branchId) {
-      setState(_reload);
+      _cubit?.close();
+      _cubit = BranchSessionCubit(
+        repository: context.read<BranchSessionRepository>(),
+        companyId: widget.companyId,
+        branchId: widget.branchId,
+      )..load();
     }
   }
 
-  void _reload() {
-    _future = context.read<BranchSessionRepository>().load(
-      widget.companyId,
-      widget.branchId,
-    );
+  @override
+  void dispose() {
+    _cubit?.close();
+    super.dispose();
   }
 
   DateTime? _until(bool continuous) {
     if (continuous) {
       return null;
     }
-    final cairo = CairoTime.toCairo(DateTime.now().toUtc());
-    return DateTime.utc(cairo.year, cairo.month, cairo.day, 21, 59);
+    return _sessionEndUtc;
+  }
+
+  DateTime? _sessionEndUtc;
+
+  Future<bool> _pickSessionEnd() async {
+    final cairoNow = CairoTime.toCairo(DateTime.now().toUtc());
+    final date = await showDatePicker(
+      context: context,
+      initialDate: DateTime(cairoNow.year, cairoNow.month, cairoNow.day),
+      firstDate: DateTime(cairoNow.year, cairoNow.month, cairoNow.day),
+      lastDate: DateTime(cairoNow.year + 1, cairoNow.month, cairoNow.day),
+    );
+    if (date == null || !mounted) {
+      return false;
+    }
+    final time = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(hour: cairoNow.hour, minute: cairoNow.minute),
+    );
+    if (time == null || !mounted) {
+      return false;
+    }
+    final hm =
+        '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}';
+    try {
+      final utc = CairoTime.utcFromLocal(localDate: date, hm: hm);
+      if (!utc.isAfter(DateTime.now().toUtc())) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.l10n.sessionEndRequired)),
+        );
+        return false;
+      }
+      setState(() => _sessionEndUtc = utc);
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(context.l10n.sessionEnd),
+          content: LtrText(
+            '${CairoTime.formatDate(utc)} ${CairoTime.formatHm(utc)}',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: Text(context.l10n.cancel),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: Text(context.l10n.save),
+            ),
+          ],
+        ),
+      );
+      return confirmed == true;
+    } on CairoTimeException {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.l10n.sessionEndRequired)),
+        );
+      }
+      return false;
+    }
   }
 
   Future<void> _control(
@@ -62,16 +131,23 @@ class _BranchSessionPageState extends State<BranchSessionPage> {
     bool? requiresQr,
     bool? requiresLocation,
   }) async {
-    await context.read<BranchSessionRepository>().control(
-      companyId: widget.companyId,
-      branchId: widget.branchId,
+    final timedStart = action == 'start' && !(continuous ?? session.continuous);
+    if (timedStart) {
+      final picked = await _pickSessionEnd();
+      if (!picked) {
+        return;
+      }
+    }
+    if (!mounted) {
+      return;
+    }
+    await _cubit!.control(
       action: action,
       continuous: continuous ?? session.continuous,
       requiresQr: requiresQr ?? session.requiresQr,
       requiresLocation: requiresLocation ?? session.requiresLocation,
       until: _until(continuous ?? session.continuous),
     );
-    setState(_reload);
   }
 
   @override
@@ -82,24 +158,24 @@ class _BranchSessionPageState extends State<BranchSessionPage> {
         title: l10n.branchSession,
         onBack: () => context.go('/manager/${widget.companyId}/more'),
       ),
-      body: FutureBuilder<BranchSessionSnapshot>(
-        future: _future,
+      body: BlocBuilder<BranchSessionCubit, BranchSessionViewState>(
+        bloc: _cubit,
         builder: (context, snapshot) {
-          if (!snapshot.hasData && !snapshot.hasError) {
+          if (snapshot.loading && snapshot.snapshot == null) {
             return SystemStateView(
               kind: SystemStateKind.loading,
               title: l10n.loading,
               body: l10n.branchSession,
             );
           }
-          if (snapshot.hasError) {
+          if (snapshot.error != null || snapshot.snapshot == null) {
             return SystemStateView(
               kind: SystemStateKind.error,
               title: l10n.errorTitle,
-              body: snapshot.error.toString(),
+              body: context.l10n.errorTitle,
             );
           }
-          final session = snapshot.data!;
+          final session = snapshot.snapshot!;
           return ListView(
             children: [
               Text(
@@ -176,10 +252,10 @@ class _BranchSessionPageState extends State<BranchSessionPage> {
           );
         },
       ),
-      footer: FutureBuilder<BranchSessionSnapshot>(
-        future: _future,
+      footer: BlocBuilder<BranchSessionCubit, BranchSessionViewState>(
+        bloc: _cubit,
         builder: (context, snapshot) {
-          final session = snapshot.data;
+          final session = snapshot.snapshot;
           final paused = session?.state == BranchSessionState.paused;
           final inactive =
               session == null ||

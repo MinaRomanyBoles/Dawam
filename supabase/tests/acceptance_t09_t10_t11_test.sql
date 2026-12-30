@@ -75,11 +75,7 @@ SELECT is(
 );
 
 CREATE TEMP TABLE t10_clock AS
-SELECT CASE
-  WHEN private.cairo_date(now() - interval '20 hours') < private.cairo_date(now())
-    THEN now() - interval '20 hours'
-  ELSE now() - interval '23 hours 50 minutes'
-END AS started_at;
+SELECT now() - interval '30 minutes' AS started_at;
 
 INSERT INTO public.punches (
   company_id, employee_id, branch_id, assignment_id, shift_id, action, occurred_at, source, actor_id, reason

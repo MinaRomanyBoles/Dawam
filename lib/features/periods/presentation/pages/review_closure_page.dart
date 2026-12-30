@@ -3,10 +3,12 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/design/aurora_widgets.dart';
+import '../../../../core/l10n/failure_l10n.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/network/app_failure.dart';
 import '../../domain/period_models.dart';
 import '../../domain/period_repository.dart';
+import '../bloc/period_cubit.dart';
 import '../period_blocker_text.dart';
 
 class ReviewClosurePage extends StatefulWidget {
@@ -29,19 +31,32 @@ class _ReviewClosurePageState extends State<ReviewClosurePage> {
   bool _busy = false;
   String? _error;
   PeriodCheck? _check;
+  PeriodCubit? _cubit;
+  bool _started = false;
 
   @override
-  void initState() {
-    super.initState();
-    _load();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _cubit ??= PeriodCubit(
+      repository: context.read<PeriodRepository>(),
+      companyId: widget.companyId,
+    );
+    if (!_started) {
+      _started = true;
+      _load();
+    }
+  }
+
+  @override
+  void dispose() {
+    _cubit?.close();
+    super.dispose();
   }
 
   Future<void> _load({String? preserveError}) async {
     try {
-      final checks = await context.read<PeriodRepository>().check(
-        widget.companyId,
-        widget.month,
-      );
+      await _cubit!.check(widget.month);
+      final checks = _cubit!.state.checks;
       PeriodCheck? match;
       for (final item in checks) {
         if (item.branchId == widget.branchId) {
@@ -58,7 +73,7 @@ class _ReviewClosurePageState extends State<ReviewClosurePage> {
       });
     } on AppFailure catch (failure) {
       if (!mounted) return;
-      setState(() => _error = failure.message);
+      setState(() => _error = localizeFailure(context, failure));
     } catch (_) {
       if (!mounted) return;
       setState(() => _error = context.l10n.errorTitle);
@@ -77,8 +92,7 @@ class _ReviewClosurePageState extends State<ReviewClosurePage> {
       _error = null;
     });
     try {
-      await context.read<PeriodRepository>().close(
-        companyId: widget.companyId,
+      await _cubit!.closeMonth(
         branchId: widget.branchId,
         month: widget.month,
         previewVersion: previewVersion,

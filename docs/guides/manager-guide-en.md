@@ -13,26 +13,26 @@ Welcome to **Dawam** for Android attendance and check-out management.
 
 ## 3. Employees, PINs & Bulk Import
 - Add employees individually (up to 100 active employees per company) or import a batch from **CSV** or **Excel**.
-- Inspect the validation preview before confirming; imports commit atomically (all rows succeed or none are saved).
-- An employee's **PIN** is shown only once on creation or reset and cannot be retrieved afterward.
+- Inspect the validation preview before confirming; imports commit atomically (all rows succeed or none are saved). Every row must resolve to a valid branch in the active company; choose a default branch for rows that omit one.
+- An employee's **PIN** is shown only once on creation or reset and cannot be retrieved afterward. After import, use the per-employee setup action to hand over the PIN once.
 - Use dated assignment changes for branch transfers, end of service, and rehire so historical records remain accurate.
 
 ## 4. Schedules, Shifts & Exceptions
-- Define weekly schedules, including overnight shifts (attributed to the shift start workday in Cairo time).
-- Record leave, holidays, exemptions, and missions; overlapping conflicts and edits to closed months are blocked automatically.
+- Define weekly schedules, including overnight shifts (attributed to the shift start workday in Cairo time). Save company, branch, or employee scopes, rest days, and per-day hours, and show the inherited source.
+- Record leave, holidays, exemptions, and missions for one or more employees after confirming the summary; overlapping conflicts and edits to closed months are blocked automatically. Mission conflict consent is cleared if the employee, type, or dates change.
 
 ## 5. Branch Sessions, QR & Branch Links
-- Start a branch session specifying expiry time and whether **QR** and/or **GPS** verification is required.
+- Start a branch session and choose whether **QR** and/or **GPS** verification is required. For a timed session, pick a future Cairo date and time, then confirm the displayed end. Indefinite sessions remain available.
 - Display or share the branch QR code or deep link (`dawam://branch?token=...`). Rotate QR at any time to invalidate older tokens immediately.
 - Manual session stop is clearly distinguished from automatic session expiry.
 
 ## 6. Alerts, Reviews & Manual Corrections
 - The Dashboard and Alerts Center track missing check-ins/check-outs and pending lateness decisions automatically.
-- Every manual correction preserves the original record, Cairo timestamp, and mandatory reason in the audit trail, rejecting stale concurrent edits.
+- Open a completed movement from the employee profile or an alert, then add, correct, void, or reclassify it with a reason. Corrections keep the original record and Cairo time, and reject stale concurrent edits.
 
 ## 7. Reports, CSV Export & Monthly Closure
-- Reports (**Daily**, **Movements**, **Summary**) refresh only when you tap **Refresh**. If a refresh fails, the last successful result and timestamp stay visible.
-- **Export CSV** saves a UTF-8 file matching the displayed report run and active filters.
+- Reports (**Daily**, **Movements**, **Summary**) refresh only when you tap **Refresh**. Choose branch, department, and employee by name, then refresh. If a refresh fails, the last successful result and timestamp stay visible.
+- **Export CSV** saves a UTF-8 file matching the displayed report run and active filters, with durations as `HH:MM`.
 - Close months per branch once shifts have ended and all blockers are cleared. To adjust a closed month later, reopen the displayed closure revision with a documented reason.
 
 ## 8. Troubleshooting

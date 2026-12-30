@@ -60,6 +60,19 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    final complete = find.text(
+      action == PunchAction.out
+          ? (locale.languageCode == 'ar'
+                ? 'إتمام الانصراف'
+                : 'Complete check-out')
+          : (locale.languageCode == 'ar'
+                ? 'إتمام التسجيل'
+                : 'Complete check-in'),
+    );
+    if (complete.evaluate().isNotEmpty) {
+      await tester.tap(complete);
+      await tester.pumpAndSettle();
+    }
     return repo;
   }
 
@@ -118,8 +131,15 @@ void main() {
     repo.recordFailure = null;
     await tester.tap(find.text('Retry location'));
     await tester.pumpAndSettle();
+    expect(find.byType(PunchPage), findsOneWidget);
+    expect(find.text('Confirm check-in'), findsOneWidget);
+    expect(find.byType(OutsideRangePage), findsNothing);
+    expect(repo.preparedIds, hasLength(1));
+    await tester.enterText(find.byType(TextField).at(0), '000001');
+    await tester.enterText(find.byType(TextField).at(1), '123456');
+    await tester.tap(find.text('Confirm check-in'));
+    await tester.pumpAndSettle();
     expect(repo.preparedIds, hasLength(2));
     expect(repo.preparedIds.last, isNot(firstId));
-    expect(find.byType(OutsideRangePage), findsNothing);
   });
 }

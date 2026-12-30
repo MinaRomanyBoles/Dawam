@@ -7,8 +7,13 @@ import '../../../../core/design/aurora_widgets.dart';
 import '../../../../core/design/manager_nav.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/time/cairo_time.dart';
+import '../../../employees/domain/employee_models.dart';
+import '../../../employees/domain/employee_repository.dart';
+import '../../../organizations/domain/org_models.dart';
+import '../../../organizations/domain/organization_repository.dart';
 import '../../domain/report_models.dart';
 import '../../domain/report_repository.dart';
+import '../bloc/reports_cubit.dart';
 
 class ReportsPage extends StatefulWidget {
   const ReportsPage({super.key, required this.companyId});
@@ -29,26 +34,61 @@ class _ReportsPageState extends State<ReportsPage> {
   int _opSeq = 0;
   final _from = TextEditingController();
   final _to = TextEditingController();
-  final _status = TextEditingController();
-  final _branch = TextEditingController();
-  final _department = TextEditingController();
-  final _employee = TextEditingController();
+  String? _status;
+  String? _branchId;
+  String? _departmentId;
+  String? _employeeId;
+  List<BranchSummary> _branches = const [];
+  List<DepartmentSummary> _departments = const [];
+  List<EmployeeSummary> _employees = const [];
   String? _filterError;
+  ReportsCubit? _cubit;
 
   @override
   void initState() {
     super.initState();
-    _loadLast();
+    _loadScopes();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _cubit ??= ReportsCubit(
+      repository: context.read<ReportRepository>(),
+      coordinator: context.read<CompanyFlowCoordinator>(),
+      companyId: widget.companyId,
+      organizationRepository: context.read<OrganizationRepository>(),
+      employeeRepository: context.read<EmployeeRepository>(),
+    );
+    if (_branches.isEmpty && _employees.isEmpty) {
+      _loadScopes();
+    }
+    if (_loading && _last == null && _error == null) {
+      _loadLast();
+    }
+  }
+
+  Future<void> _loadScopes() async {
+    final cubit = _cubit;
+    if (cubit == null) {
+      return;
+    }
+    await cubit.loadScopes();
+    if (!mounted || cubit != _cubit) {
+      return;
+    }
+    setState(() {
+      _branches = cubit.state.branches;
+      _departments = cubit.state.departments;
+      _employees = cubit.state.employees;
+    });
   }
 
   @override
   void dispose() {
     _from.dispose();
     _to.dispose();
-    _status.dispose();
-    _branch.dispose();
-    _department.dispose();
-    _employee.dispose();
+    _cubit?.close();
     super.dispose();
   }
 
@@ -81,17 +121,19 @@ class _ReportsPageState extends State<ReportsPage> {
       setState(() => _filterError = context.l10n.invalidDate);
       return false;
     }
+    if (from.isNotEmpty && to.isNotEmpty && from.compareTo(to) > 0) {
+      setState(() => _filterError = context.l10n.invalidDate);
+      return false;
+    }
     _filterError = null;
     _filters = ReportFilters(
       kind: _filters.kind,
-      branchId: _branch.text.trim().isEmpty ? null : _branch.text.trim(),
-      departmentId: _department.text.trim().isEmpty
-          ? null
-          : _department.text.trim(),
-      employeeId: _employee.text.trim().isEmpty ? null : _employee.text.trim(),
+      branchId: _branchId,
+      departmentId: _departmentId,
+      employeeId: _employeeId,
       from: from.isEmpty ? null : from,
       to: to.isEmpty ? null : to,
-      status: _status.text.trim().isEmpty ? null : _status.text.trim(),
+      status: _status,
     );
     return true;
   }
@@ -102,54 +144,37 @@ class _ReportsPageState extends State<ReportsPage> {
     }
     _from.text = last.filters['from']?.toString() ?? '';
     _to.text = last.filters['to']?.toString() ?? '';
-    _status.text = last.filters['status']?.toString() ?? '';
-    _branch.text = last.filters['branch_id']?.toString() ?? '';
-    _department.text = last.filters['department_id']?.toString() ?? '';
-    _employee.text = last.filters['employee_id']?.toString() ?? '';
+    _status = last.filters['status']?.toString();
+    _branchId = last.filters['branch_id']?.toString();
+    _departmentId = last.filters['department_id']?.toString();
+    _employeeId = last.filters['employee_id']?.toString();
   }
 
   Future<void> _loadLast() async {
-    final coordinator = context.read<CompanyFlowCoordinator>();
-    final started = coordinator.generation;
+    final cubit = _cubit;
+    if (cubit == null) {
+      return;
+    }
     final op = ++_opSeq;
     final requested = _filters;
-    try {
-      final last = await context.read<ReportRepository>().readLast(
-        widget.companyId,
-        requested,
-      );
-      if (!mounted ||
-          op != _opSeq ||
-          coordinator.acceptIfCurrent(
-                companyId: widget.companyId,
-                startedGeneration: started,
-                value: true,
-              ) ==
-              null) {
-        return;
-      }
-      _restoreSavedFilters(last);
-      setState(() {
-        _last = last;
-        _lastKind = requested.kind;
-        _error = null;
-        _loading = false;
-      });
-    } catch (error) {
-      if (!mounted || op != _opSeq) return;
-      if (coordinator.acceptIfCurrent(
-            companyId: widget.companyId,
-            startedGeneration: started,
-            value: true,
-          ) ==
-          null) {
-        return;
-      }
-      setState(() {
-        _error = error;
-        _loading = false;
-      });
+    final last = await cubit.loadLast(requested);
+    if (!mounted || op != _opSeq || cubit != _cubit) {
+      return;
     }
+    if (cubit.state.error != null) {
+      setState(() {
+        _error = cubit.state.error;
+        _loading = false;
+      });
+      return;
+    }
+    _restoreSavedFilters(last);
+    setState(() {
+      _last = last;
+      _lastKind = requested.kind;
+      _error = null;
+      _loading = false;
+    });
   }
 
   Future<void> _refresh() async {
@@ -157,48 +182,37 @@ class _ReportsPageState extends State<ReportsPage> {
     if (!_applyFieldFilters()) {
       return;
     }
-    final coordinator = context.read<CompanyFlowCoordinator>();
-    final started = coordinator.generation;
+    final cubit = _cubit;
+    if (cubit == null) {
+      return;
+    }
     final op = ++_opSeq;
     final requested = _filters;
     setState(() {
       _refreshing = true;
       _refreshError = null;
     });
-    try {
-      final run = await context.read<ReportRepository>().refresh(
-        widget.companyId,
-        requested,
-      );
-      final accepted = coordinator.acceptIfCurrent(
-        companyId: widget.companyId,
-        startedGeneration: started,
-        value: run,
-      );
-      if (!mounted || op != _opSeq || accepted == null) return;
-      setState(() {
-        _last = accepted;
-        _lastKind = requested.kind;
-      });
-      context.go(
-        '/manager/${widget.companyId}/reports/result?${_resultQuery(accepted, requested.kind)}',
-      );
-    } catch (_) {
-      if (!mounted || op != _opSeq) return;
-      if (coordinator.acceptIfCurrent(
-            companyId: widget.companyId,
-            startedGeneration: started,
-            value: true,
-          ) ==
-          null) {
-        return;
-      }
-      setState(() => _refreshError = context.l10n.refreshFailedKeepLast);
-    } finally {
-      if (mounted && op == _opSeq) {
-        setState(() => _refreshing = false);
-      }
+    final run = await cubit.refresh(requested);
+    if (!mounted || op != _opSeq || cubit != _cubit) {
+      return;
     }
+    if (run == null) {
+      setState(() {
+        _refreshing = false;
+        if (cubit.state.refreshError != null) {
+          _refreshError = context.l10n.refreshFailedKeepLast;
+        }
+      });
+      return;
+    }
+    setState(() {
+      _last = run;
+      _lastKind = requested.kind;
+      _refreshing = false;
+    });
+    context.go(
+      '/manager/${widget.companyId}/reports/result?${_resultQuery(run, requested.kind)}',
+    );
   }
 
   @override
@@ -217,7 +231,7 @@ class _ReportsPageState extends State<ReportsPage> {
           ? SystemStateView(
               kind: SystemStateKind.error,
               title: l10n.errorTitle,
-              body: _error.toString(),
+              body: l10n.errorTitle,
             )
           : ListView(
               children: [
@@ -260,28 +274,108 @@ class _ReportsPageState extends State<ReportsPage> {
                   ],
                 ),
                 const SizedBox(height: 12),
-                AuroraField(label: l10n.branch, controller: _branch, ltr: true),
-                const SizedBox(height: 8),
-                AuroraField(
-                  label: l10n.department,
-                  controller: _department,
-                  ltr: true,
+                DropdownButtonFormField<String?>(
+                  // ignore: deprecated_member_use
+                  value: _branchId,
+                  isExpanded: true,
+                  decoration: InputDecoration(labelText: l10n.branch),
+                  items: [
+                    DropdownMenuItem<String?>(
+                      value: null,
+                      child: Text(l10n.allBranches),
+                    ),
+                    for (final branch in _branches)
+                      DropdownMenuItem<String?>(
+                        value: branch.id,
+                        child: Text(branch.name),
+                      ),
+                  ],
+                  onChanged: (value) => setState(() => _branchId = value),
                 ),
                 const SizedBox(height: 8),
-                AuroraField(
-                  label: l10n.employeeFilter,
-                  controller: _employee,
-                  ltr: true,
+                DropdownButtonFormField<String?>(
+                  // ignore: deprecated_member_use
+                  value: _departmentId,
+                  isExpanded: true,
+                  decoration: InputDecoration(labelText: l10n.department),
+                  items: [
+                    DropdownMenuItem<String?>(
+                      value: null,
+                      child: Text(l10n.department),
+                    ),
+                    for (final department in _departments)
+                      if (_branchId == null || department.branchId == _branchId)
+                        DropdownMenuItem<String?>(
+                          value: department.id,
+                          child: Text(department.name),
+                        ),
+                  ],
+                  onChanged: (value) => setState(() => _departmentId = value),
+                ),
+                const SizedBox(height: 8),
+                DropdownButtonFormField<String?>(
+                  // ignore: deprecated_member_use
+                  value: _employeeId,
+                  isExpanded: true,
+                  decoration: InputDecoration(labelText: l10n.employeeFilter),
+                  items: [
+                    DropdownMenuItem<String?>(
+                      value: null,
+                      child: Text(l10n.chooseEmployee),
+                    ),
+                    for (final employee in _employees)
+                      if (_branchId == null ||
+                          _branches.any(
+                            (branch) =>
+                                branch.id == _branchId &&
+                                branch.name == employee.branchName,
+                          ))
+                        DropdownMenuItem<String?>(
+                          value: employee.id,
+                          child: Text('${employee.name} • ${employee.code}'),
+                        ),
+                  ],
+                  onChanged: (value) => setState(() => _employeeId = value),
                 ),
                 const SizedBox(height: 8),
                 AuroraField(label: l10n.fromDate, controller: _from, ltr: true),
                 const SizedBox(height: 8),
                 AuroraField(label: l10n.toDate, controller: _to, ltr: true),
                 const SizedBox(height: 8),
-                AuroraField(
-                  label: l10n.statusFilter,
-                  controller: _status,
-                  ltr: true,
+                DropdownButtonFormField<String?>(
+                  // ignore: deprecated_member_use
+                  value: _status,
+                  isExpanded: true,
+                  decoration: InputDecoration(labelText: l10n.statusFilter),
+                  items: [
+                    DropdownMenuItem<String?>(
+                      value: null,
+                      child: Text(l10n.statusFilter),
+                    ),
+                    for (final status in const [
+                      'present',
+                      'absent',
+                      'partial',
+                      'leave',
+                      'mission',
+                      'rest',
+                      'holiday',
+                    ])
+                      DropdownMenuItem<String?>(
+                        value: status,
+                        child: Text(switch (status) {
+                          'present' => l10n.present,
+                          'absent' => l10n.absent,
+                          'partial' => l10n.partialState,
+                          'leave' => l10n.personalLeave,
+                          'mission' => l10n.mission,
+                          'rest' => l10n.rest,
+                          'holiday' => l10n.publicHoliday,
+                          _ => status,
+                        }),
+                      ),
+                  ],
+                  onChanged: (value) => setState(() => _status = value),
                 ),
                 if (_filterError != null) Text(_filterError!),
                 const SizedBox(height: 12),
@@ -294,7 +388,9 @@ class _ReportsPageState extends State<ReportsPage> {
                 else ...[
                   if (_last!.stale) Text(l10n.staleReport),
                   Text(
-                    l10n.lastComputed(CairoTime.formatHm(_last!.calculatedAt)),
+                    l10n.lastComputed(
+                      '${CairoTime.formatDate(_last!.calculatedAt)} ${CairoTime.formatHm(_last!.calculatedAt)}',
+                    ),
                   ),
                   TextButton(
                     onPressed: () {

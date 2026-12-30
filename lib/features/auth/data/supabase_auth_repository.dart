@@ -89,6 +89,17 @@ class SupabaseAuthRepository with FailClosed implements AuthRepository {
   }
 
   @override
+  Future<void> linkGoogle() {
+    return closedAsync(() async {
+      await gateway.requireClient().auth.linkIdentity(
+        OAuthProvider.google,
+        redirectTo: 'dawam://auth/callback',
+        authScreenLaunchMode: LaunchMode.externalApplication,
+      );
+    });
+  }
+
+  @override
   Future<void> handleAuthCallback(Uri uri) {
     return closedAsync(() async {
       await gateway.requireClient().auth.getSessionFromUrl(uri);

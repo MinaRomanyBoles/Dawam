@@ -168,6 +168,13 @@ class SupabaseReportRepository implements ReportRepository {
           occurredAt: payload['occurred_at']?.toString(),
           workday: payload['workday']?.toString(),
           status: payload['status']?.toString(),
+          partial: punch
+              ? ''
+              : payload['partial'] == true
+              ? 'partial'
+              : '',
+          inside: punch ? '' : _duration(payload['inside'] ?? 0),
+          early: punch ? '' : _duration(payload['early'] ?? 0),
         );
       }).toList(),
     );

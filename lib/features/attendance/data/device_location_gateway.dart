@@ -49,6 +49,10 @@ class DeviceLocationGateway implements LocationGateway {
         accuracyM: position.accuracy,
         measuredAt: position.timestamp.toUtc(),
       );
+      final age = DateTime.now().toUtc().difference(last.measuredAt).inSeconds;
+      if (age < 0 || age > 60) {
+        continue;
+      }
       if (position.accuracy <= weakAccuracyM) {
         return last;
       }
@@ -58,6 +62,14 @@ class DeviceLocationGateway implements LocationGateway {
         FailureKind.validation,
         'Location reading failed.',
         code: 'gps_failed',
+      );
+    }
+    final age = DateTime.now().toUtc().difference(last.measuredAt).inSeconds;
+    if (age < 0 || age > 60) {
+      throw const AppFailure(
+        FailureKind.validation,
+        'location_stale',
+        code: 'location_stale',
       );
     }
     throw AppFailure(

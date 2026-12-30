@@ -3,10 +3,12 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/design/aurora_widgets.dart';
+import '../../../../core/l10n/failure_l10n.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/network/app_failure.dart';
 import '../../domain/period_models.dart';
 import '../../domain/period_repository.dart';
+import '../bloc/period_cubit.dart';
 
 class ClosedMonthPage extends StatefulWidget {
   const ClosedMonthPage({
@@ -31,15 +33,25 @@ class _ClosedMonthPageState extends State<ClosedMonthPage> {
   bool _busy = false;
   String? _loadError;
   String? _error;
+  PeriodCubit? _cubit;
+  bool _started = false;
 
   @override
-  void initState() {
-    super.initState();
-    _load();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _cubit ??= PeriodCubit(
+      repository: context.read<PeriodRepository>(),
+      companyId: widget.companyId,
+    );
+    if (!_started) {
+      _started = true;
+      _load();
+    }
   }
 
   @override
   void dispose() {
+    _cubit?.close();
     _reason.dispose();
     super.dispose();
   }
@@ -51,11 +63,19 @@ class _ClosedMonthPageState extends State<ClosedMonthPage> {
       _error = preserveBanner;
     });
     try {
-      final record = await context.read<PeriodRepository>().closedRecord(
-        companyId: widget.companyId,
+      final record = await _cubit!.loadClosed(
         branchId: widget.branchId,
         month: widget.month,
       );
+      if (record == null) {
+        if (!mounted) return;
+        setState(() {
+          _record = null;
+          _loadError = localizeFailure(context, _cubit?.state.error);
+          _loading = false;
+        });
+        return;
+      }
       if (!mounted) return;
       setState(() {
         _record = record;
@@ -65,7 +85,7 @@ class _ClosedMonthPageState extends State<ClosedMonthPage> {
       if (!mounted) return;
       setState(() {
         _record = null;
-        _loadError = failure.message;
+        _loadError = localizeFailure(context, failure);
         _loading = false;
       });
     } catch (_) {
@@ -100,8 +120,7 @@ class _ClosedMonthPageState extends State<ClosedMonthPage> {
       _error = null;
     });
     try {
-      await context.read<PeriodRepository>().reopen(
-        companyId: widget.companyId,
+      await _cubit!.reopen(
         branchId: widget.branchId,
         month: widget.month,
         closureId: closureId,
@@ -119,7 +138,7 @@ class _ClosedMonthPageState extends State<ClosedMonthPage> {
         await _load(preserveBanner: context.l10n.closureStaleReload);
         return;
       }
-      setState(() => _error = failure.message);
+      setState(() => _error = localizeFailure(context, failure));
     } catch (_) {
       if (!mounted) return;
       setState(() => _error = context.l10n.errorTitle);

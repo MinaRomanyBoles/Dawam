@@ -60,6 +60,47 @@ class SettingsPage extends StatelessWidget {
             title: Text(l10n.activeSession),
             trailing: Text(l10n.secured),
           ),
+          ListTile(
+            title: Text(l10n.linkGoogle),
+            onTap: () => context.read<SessionBloc>().requestGoogleLink(),
+          ),
+          ListTile(
+            title: Text(l10n.setAccountPassword),
+            onTap: () async {
+              final password = TextEditingController();
+              final saved = await showDialog<bool>(
+                context: context,
+                builder: (context) {
+                  return AlertDialog(
+                    title: Text(l10n.setAccountPassword),
+                    content: AuroraField(
+                      label: l10n.password,
+                      controller: password,
+                      obscure: true,
+                    ),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(context, false),
+                        child: Text(l10n.cancel),
+                      ),
+                      TextButton(
+                        onPressed: () => Navigator.pop(context, true),
+                        child: Text(l10n.save),
+                      ),
+                    ],
+                  );
+                },
+              );
+              if (saved == true &&
+                  password.text.length >= 8 &&
+                  context.mounted) {
+                context.read<SessionBloc>().requestPasswordUpdate(
+                  password.text,
+                );
+              }
+              password.dispose();
+            },
+          ),
         ],
       ),
       footer: PrimaryButton(

@@ -86,6 +86,17 @@ class _PunchPageState extends State<PunchPage> {
           _code.clear();
           _pin.clear();
         }
+        if (state.employeeCode.isEmpty &&
+            state.pin.isEmpty &&
+            state.phase != PunchPhase.preparing &&
+            state.phase != PunchPhase.verifying) {
+          if (_code.text.isNotEmpty) {
+            _code.clear();
+          }
+          if (_pin.text.isNotEmpty) {
+            _pin.clear();
+          }
+        }
         if (state.message == 'offline') {
           context.go('/reconnect');
         } else if (state.phase == PunchPhase.needQr) {
@@ -187,6 +198,10 @@ class _PunchPageState extends State<PunchPage> {
                             ? l10n.locationConfigInvalid
                             : state.message == 'offline'
                             ? l10n.offlineTitle
+                            : (state.message == 'rate_limited' ||
+                                      state.message == 'cooldown') &&
+                                  state.retryAfterSeconds != null
+                            ? l10n.retryAfterSeconds(state.retryAfterSeconds!)
                             : l10n.genericPunchError,
                         style: const TextStyle(color: AuroraTokens.error),
                       ),

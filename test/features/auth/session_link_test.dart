@@ -1,10 +1,15 @@
 import 'package:dawam/features/auth/domain/session_models.dart';
 import 'package:dawam/features/auth/presentation/bloc/session_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../support/fakes.dart';
 
 void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
+
   Future<SessionBloc> started({ManagerIdentity? user}) async {
     final auth = FakeAuthRepository()..user = user;
     final bloc = SessionBloc(
@@ -60,6 +65,7 @@ void main() {
 
   test('callback code alone is not success when PKCE exchange fails', () async {
     final bloc = await started();
+    bloc.expectCallback();
     bloc.add(
       SessionLinkReceived(Uri.parse('dawam://auth/callback?code=expired')),
     );
@@ -69,8 +75,22 @@ void main() {
     await bloc.close();
   });
 
+  test('unrelated callback without a pending operation is rejected', () async {
+    final bloc = await started();
+    bloc.add(
+      SessionLinkReceived(Uri.parse('dawam://auth/callback?code=pkce-code')),
+    );
+    await bloc.stream.firstWhere(
+      (state) => state.errorMessage == 'invalid_auth_link',
+    );
+    expect(bloc.state.status, AuthStatus.unauthenticated);
+    expect(bloc.state.identity, isNull);
+    await bloc.close();
+  });
+
   test('successful PKCE callback authenticates the pending manager', () async {
     final bloc = await started();
+    bloc.expectCallback();
     bloc.add(
       SessionLinkReceived(Uri.parse('dawam://auth/callback?code=pkce-code')),
     );
@@ -88,6 +108,7 @@ void main() {
       biometricGateway: FakeBiometricGateway(),
     )..add(const SessionStarted());
     await bloc.stream.firstWhere((state) => !state.busy);
+    bloc.expectRecovery();
     final uri = Uri.parse('dawam://auth/recovery?code=pkce-code');
     bloc.add(SessionLinkReceived(uri));
     await bloc.stream.firstWhere(

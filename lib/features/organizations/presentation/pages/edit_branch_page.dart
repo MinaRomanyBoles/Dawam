@@ -4,11 +4,13 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/design/aurora_tokens.dart';
 import '../../../../core/design/aurora_widgets.dart';
+import '../../../../core/l10n/failure_l10n.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/network/app_failure.dart';
 import '../../domain/org_models.dart';
 import '../../domain/organization_repository.dart';
 import '../../domain/radius_validator.dart';
+import '../bloc/organization_cubit.dart';
 
 class EditBranchPage extends StatefulWidget {
   const EditBranchPage({
@@ -31,6 +33,7 @@ class _EditBranchPageState extends State<EditBranchPage> {
   final _radius = TextEditingController();
   final _dept = TextEditingController();
   final _departments = <String>[];
+  OrganizationCubit? _cubit;
   int? _loadedVersion;
   bool _loading = false;
   bool _loadFailed = false;
@@ -38,6 +41,18 @@ class _EditBranchPageState extends State<EditBranchPage> {
   int _loadSeq = 0;
   String? _error;
   String? _radiusError;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_cubit == null) {
+      _cubit = OrganizationCubit(
+        repository: context.read<OrganizationRepository>(),
+        companyId: widget.companyId,
+      );
+      _loadBranch();
+    }
+  }
 
   bool get _isNew => widget.branchId == 'new';
 
@@ -49,7 +64,6 @@ class _EditBranchPageState extends State<EditBranchPage> {
   void initState() {
     super.initState();
     _resetForCurrentTarget();
-    _loadBranch();
   }
 
   @override
@@ -57,6 +71,11 @@ class _EditBranchPageState extends State<EditBranchPage> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.companyId != widget.companyId ||
         oldWidget.branchId != widget.branchId) {
+      _cubit?.close();
+      _cubit = OrganizationCubit(
+        repository: context.read<OrganizationRepository>(),
+        companyId: widget.companyId,
+      );
       _resetForCurrentTarget();
       _loadBranch();
     }
@@ -108,9 +127,12 @@ class _EditBranchPageState extends State<EditBranchPage> {
     }
 
     try {
-      final branches = await context
-          .read<OrganizationRepository>()
-          .listBranches(targetCompanyId);
+      await _cubit!.loadBranch(targetBranchId);
+      final loaded = _cubit!.state;
+      if (loaded.error != null) {
+        throw loaded.error!;
+      }
+      final branches = loaded.branches;
       if (!mounted ||
           seq != _loadSeq ||
           widget.companyId != targetCompanyId ||
@@ -186,6 +208,7 @@ class _EditBranchPageState extends State<EditBranchPage> {
     _lng.dispose();
     _radius.dispose();
     _dept.dispose();
+    _cubit?.close();
     super.dispose();
   }
 
@@ -225,8 +248,7 @@ class _EditBranchPageState extends State<EditBranchPage> {
       _radiusError = null;
     });
     try {
-      await context.read<OrganizationRepository>().saveBranch(
-        companyId: widget.companyId,
+      await _cubit!.saveBranch(
         branchId: _isNew ? null : widget.branchId,
         name: _name.text.trim(),
         latitude: double.tryParse(normalizeArabicDigits(_lat.text.trim())),
@@ -251,7 +273,7 @@ class _EditBranchPageState extends State<EditBranchPage> {
       } else if (failure.code == 'location_required_without_coordinates') {
         setState(() => _error = l10n.locationConfigInvalid);
       } else {
-        setState(() => _error = failure.message);
+        setState(() => _error = localizeFailure(context, failure));
       }
     } finally {
       if (mounted) setState(() => _busy = false);

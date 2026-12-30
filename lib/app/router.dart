@@ -28,6 +28,7 @@ import '../features/employees/presentation/pages/employees_page.dart';
 import '../features/employees/presentation/pages/import_employees_page.dart';
 import '../features/employees/presentation/pages/manage_employment_page.dart';
 import '../features/organizations/presentation/pages/companies_branches_page.dart';
+import '../features/reviews/presentation/pages/add_movement_page.dart';
 import '../features/organizations/presentation/pages/company_picker_page.dart';
 import '../features/organizations/presentation/pages/create_company_page.dart';
 import '../features/organizations/presentation/pages/edit_branch_page.dart';
@@ -76,6 +77,7 @@ GoRouter createRouter({
       }
       if (online &&
           punchBloc.state.phase == PunchPhase.unknown &&
+          !punchBloc.state.recoveryParked &&
           path != '/punch/unknown') {
         return '/punch/unknown';
       }
@@ -230,6 +232,13 @@ GoRouter createRouter({
         ),
       ),
       GoRoute(
+        path: '/manager/:companyId/employees/:id/movements/new',
+        builder: (context, state) => AddMovementPage(
+          companyId: state.pathParameters['companyId']!,
+          employeeId: state.pathParameters['id']!,
+        ),
+      ),
+      GoRoute(
         path: '/manager/:companyId/employees/:id/manage',
         builder: (context, state) => ManageEmploymentPage(
           companyId: state.pathParameters['companyId']!,
@@ -283,6 +292,14 @@ GoRouter createRouter({
         builder: (context, state) => CorrectRecordPage(
           companyId: state.pathParameters['companyId']!,
           reviewId: state.pathParameters['id']!,
+        ),
+      ),
+      GoRoute(
+        path: '/manager/:companyId/punches/:id',
+        builder: (context, state) => CorrectRecordPage(
+          companyId: state.pathParameters['companyId']!,
+          reviewId: state.pathParameters['id']!,
+          punchId: state.pathParameters['id']!,
         ),
       ),
       GoRoute(

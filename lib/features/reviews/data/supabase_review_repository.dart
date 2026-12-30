@@ -77,6 +77,114 @@ class SupabaseReviewRepository implements ReviewRepository {
   }
 
   @override
+  Future<List<ReviewDetail>> listHistory(
+    String companyId,
+    String employeeId,
+  ) async {
+    final data = await _rpc.rpc('list_employee_punches', {
+      'p_company_id': companyId,
+      'p_employee_id': employeeId,
+    });
+    final rows = data is List
+        ? _rpc.asList(data)
+        : const <Map<String, dynamic>>[];
+    return [
+      for (final row in rows)
+        ReviewDetail(
+          id: row['id'].toString(),
+          employeeName: '',
+          employeeCode: '',
+          shiftLabel: row['workday']?.toString() ?? '',
+          checkInHm: row['action'] == 'IN'
+              ? CairoTime.formatHm(
+                  DateTime.parse(row['occurred_at'].toString()).toUtc(),
+                )
+              : '',
+          checkOutHm: row['action'] == 'OUT'
+              ? CairoTime.formatHm(
+                  DateTime.parse(row['occurred_at'].toString()).toUtc(),
+                )
+              : null,
+          version: (row['version'] as num?)?.toInt() ?? 1,
+          workday:
+              DateTime.tryParse(row['workday']?.toString() ?? '') ??
+              DateTime.utc(1970),
+          candidateLocalDates: [
+            DateTime.tryParse(row['workday']?.toString() ?? '') ??
+                DateTime.utc(1970),
+          ],
+          punchId: row['id']?.toString(),
+          shiftId: row['shift_id']?.toString(),
+          employeeId: employeeId,
+          kind: 'history',
+          targetAction: row['action']?.toString() ?? 'OUT',
+          occurredAtUtc: DateTime.tryParse(
+            row['occurred_at']?.toString() ?? '',
+          )?.toUtc(),
+        ),
+    ];
+  }
+
+  @override
+  Future<ReviewDetail> loadPunch(String companyId, String punchId) async {
+    final punch = await _effectivePunch(companyId, punchId);
+    if (punch == null) {
+      throw const AppFailure(FailureKind.server, 'Punch not found.');
+    }
+    final employees = await _rpc.selectEq('employees', {
+      'company_id': companyId,
+      'id': punch['employee_id'],
+    });
+    final employee = employees.isEmpty ? <String, dynamic>{} : employees.first;
+    final shifts = await _rpc.selectEq('shift_instances', {
+      'company_id': companyId,
+      'id': punch['shift_id'],
+    });
+    final shift = shifts.isEmpty ? <String, dynamic>{} : shifts.first;
+    final workday =
+        DateTime.tryParse(shift['workday']?.toString() ?? '') ??
+        DateTime.utc(1970);
+    final starts = DateTime.tryParse(
+      shift['starts_at']?.toString() ?? '',
+    )?.toUtc();
+    final ends = DateTime.tryParse(shift['ends_at']?.toString() ?? '')?.toUtc();
+    String hm(dynamic value) {
+      final parsed = DateTime.tryParse(value?.toString() ?? '');
+      if (parsed == null) {
+        return '';
+      }
+      return CairoTime.formatHm(parsed.toUtc());
+    }
+
+    final action = punch['action']?.toString() ?? 'OUT';
+    return ReviewDetail(
+      id: punchId,
+      employeeName: employee['name']?.toString() ?? '',
+      employeeCode: employee['employee_code']?.toString() ?? '',
+      shiftLabel: shift['workday']?.toString() ?? '',
+      checkInHm: action == 'IN' ? hm(punch['occurred_at']) : '',
+      checkOutHm: action == 'OUT' ? hm(punch['occurred_at']) : null,
+      version: (punch['version'] as num?)?.toInt() ?? 1,
+      workday: DateTime.utc(workday.year, workday.month, workday.day),
+      candidateLocalDates: CorrectionInstant.candidateLocalDates(
+        workday: workday,
+        startsAtUtc: starts,
+        endsAtUtc: ends,
+      ),
+      startsAtUtc: starts,
+      endsAtUtc: ends,
+      punchId: punchId,
+      shiftId: shift['id']?.toString(),
+      employeeId: punch['employee_id']?.toString(),
+      kind: 'history',
+      targetAction: action,
+      occurredAtUtc: DateTime.tryParse(
+        punch['occurred_at']?.toString() ?? '',
+      )?.toUtc(),
+    );
+  }
+
+  @override
   Future<ReviewDetail> load(String companyId, String reviewId) async {
     final reviews = await _rpc.selectEq('reviews', {
       'company_id': companyId,
@@ -254,6 +362,8 @@ class SupabaseReviewRepository implements ReviewRepository {
     required String reason,
     required int expectedVersion,
     required ReviewDetail preview,
+    bool voided = false,
+    String? action,
   }) async {
     if (preview.kind == 'missing_schedule') {
       throw const AppFailure(
@@ -293,9 +403,9 @@ class SupabaseReviewRepository implements ReviewRepository {
           'p_company_id': companyId,
           'p_punch_id': preview.punchId,
           'p_expected_version': expectedVersion,
-          'p_action': preview.targetAction,
+          'p_action': action ?? preview.targetAction,
           'p_occurred_at': resolved.utcIso,
-          'p_voided': false,
+          'p_voided': voided,
           'p_reason': reason,
         });
       }
@@ -317,7 +427,9 @@ class SupabaseReviewRepository implements ReviewRepository {
       }
       rethrow;
     }
-    final saved = await load(companyId, reviewId);
+    final saved = preview.kind == 'history' && preview.punchId != null
+        ? await loadPunch(companyId, preview.punchId!)
+        : await load(companyId, reviewId);
     final savedUtc = saved.occurredAtUtc;
     if (savedUtc == null ||
         savedUtc.toUtc().millisecondsSinceEpoch !=
@@ -329,6 +441,33 @@ class SupabaseReviewRepository implements ReviewRepository {
       );
     }
     return resolved.utc;
+  }
+
+  @override
+  Future<void> addMovement({
+    required String companyId,
+    required String employeeId,
+    required String action,
+    required DateTime localDate,
+    required String hm,
+    Duration? chosenOffset,
+    required String reason,
+  }) async {
+    final resolved = CorrectionInstant.resolve(
+      workday: localDate,
+      localDate: localDate,
+      hm: hm,
+      chosenOffset: chosenOffset,
+    );
+    final requestId = const Uuid().v4();
+    await _rpc.rpc('manual_punch', {
+      'p_company_id': companyId,
+      'p_employee_id': employeeId,
+      'p_action': action,
+      'p_occurred_at': resolved.utcIso,
+      'p_reason': reason,
+      'p_request_id': requestId,
+    });
   }
 
   @override

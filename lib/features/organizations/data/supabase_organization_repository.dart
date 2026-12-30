@@ -1,6 +1,8 @@
 import '../../../core/network/app_failure.dart';
 import '../../../core/network/rpc_client.dart';
 import '../../../core/network/supabase_gateway.dart';
+import '../../../core/time/assignment_dates.dart';
+import '../../../core/time/cairo_time.dart';
 import '../domain/org_models.dart';
 import '../domain/organization_repository.dart';
 import '../domain/radius_validator.dart';
@@ -135,6 +137,7 @@ class SupabaseOrganizationRepository implements OrganizationRepository {
     final branches = await _rpc.select('branches', companyId: companyId);
     final departments = await _rpc.select('departments', companyId: companyId);
     final assignments = await _rpc.select('assignments', companyId: companyId);
+    final today = CairoTime.cairoDateOnly(DateTime.now().toUtc());
     return branches.where((row) => row['archived_at'] == null).map((row) {
       final id = row['id'].toString();
       if (!row.containsKey('verification_radius_m') ||
@@ -154,7 +157,13 @@ class SupabaseOrganizationRepository implements OrganizationRepository {
         verificationRadiusM: radius,
         version: (row['version'] as num?)?.toInt() ?? 1,
         employeeCount: assignments
-            .where((item) => item['branch_id'].toString() == id)
+            .where(
+              (item) =>
+                  item['branch_id'].toString() == id &&
+                  assignmentActiveOn(item['active_dates'], today),
+            )
+            .map((item) => item['employee_id'].toString())
+            .toSet()
             .length,
         departments: departments
             .where(

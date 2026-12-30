@@ -6,25 +6,32 @@ import '../../../../core/design/aurora_widgets.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/network/app_failure.dart';
 import '../../../../core/time/cairo_time.dart';
+import '../../../../core/l10n/failure_l10n.dart';
 import '../../domain/review_models.dart';
 import '../../domain/review_repository.dart';
+import '../bloc/review_cubit.dart';
 
 class CorrectRecordPage extends StatefulWidget {
   const CorrectRecordPage({
     super.key,
     required this.companyId,
     required this.reviewId,
+    this.punchId,
   });
 
   final String companyId;
   final String reviewId;
+  final String? punchId;
 
   @override
   State<CorrectRecordPage> createState() => _CorrectRecordPageState();
 }
 
 class _CorrectRecordPageState extends State<CorrectRecordPage> {
-  late Future<ReviewDetail> _future;
+  ReviewCubit? _cubit;
+  ReviewDetail? _detail;
+  Object? _loadError;
+  bool _loading = true;
   final _exit = TextEditingController();
   final _lateMinutes = TextEditingController();
   final _reason = TextEditingController();
@@ -32,14 +39,37 @@ class _CorrectRecordPageState extends State<CorrectRecordPage> {
   Duration? _offset;
   String? _error;
   String? _savedCairo;
+  bool _voided = false;
+  String? _action;
 
   @override
-  void initState() {
-    super.initState();
-    _future = context.read<ReviewRepository>().load(
-      widget.companyId,
-      widget.reviewId,
-    );
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_cubit != null) {
+      return;
+    }
+    _cubit = ReviewCubit(repository: context.read<ReviewRepository>());
+    _load();
+  }
+
+  Future<void> _load() async {
+    final cubit = _cubit;
+    if (cubit == null) {
+      return;
+    }
+    if (widget.punchId == null) {
+      await cubit.loadReview(widget.companyId, widget.reviewId);
+    } else {
+      await cubit.loadPunch(widget.companyId, widget.punchId!);
+    }
+    if (!mounted || cubit != _cubit) {
+      return;
+    }
+    setState(() {
+      _detail = cubit.state.detail;
+      _loadError = cubit.state.error;
+      _loading = cubit.state.loading;
+    });
   }
 
   @override
@@ -47,6 +77,7 @@ class _CorrectRecordPageState extends State<CorrectRecordPage> {
     _exit.dispose();
     _lateMinutes.dispose();
     _reason.dispose();
+    _cubit?.close();
     super.dispose();
   }
 
@@ -69,7 +100,7 @@ class _CorrectRecordPageState extends State<CorrectRecordPage> {
         return;
       }
       try {
-        await context.read<ReviewRepository>().resolve(
+        await _cubit!.resolve(
           companyId: widget.companyId,
           reviewId: widget.reviewId,
           decision: {'late_us': minutes * 60 * 1000000},
@@ -78,48 +109,56 @@ class _CorrectRecordPageState extends State<CorrectRecordPage> {
         if (!mounted) return;
         context.go('/manager/${widget.companyId}/alerts');
       } on AppFailure catch (failure) {
-        setState(() => _error = failure.message);
+        setState(() => _error = localizeFailure(context, failure));
       }
       return;
     }
-    if (_reason.text.trim().isEmpty || _exit.text.trim().isEmpty) {
+    if (_reason.text.trim().isEmpty) {
       setState(() => _error = l10n.requiredField);
       return;
     }
-    final localDate =
-        _localDate ??
-        (detail.candidateLocalDates.length == 1
-            ? detail.candidateLocalDates.first
-            : null);
+    final voiding = _voided && detail.punchId != null;
+    if (!voiding && _exit.text.trim().isEmpty) {
+      setState(() => _error = l10n.requiredField);
+      return;
+    }
+    final occurred = detail.occurredAtUtc;
+    final localDate = voiding && occurred != null
+        ? CairoTime.cairoDateOnly(occurred)
+        : _localDate ??
+              (detail.candidateLocalDates.length == 1
+                  ? detail.candidateLocalDates.first
+                  : null);
     if (localDate == null) {
       setState(() => _error = l10n.correctionDateRequired);
       return;
     }
+    final hm = voiding && occurred != null
+        ? CairoTime.formatHm(occurred)
+        : _exit.text.trim();
     try {
-      if (CairoTime.isNonexistentLocal(
-        localDate: localDate,
-        hm: _exit.text.trim(),
-      )) {
+      if (!voiding &&
+          CairoTime.isNonexistentLocal(localDate: localDate, hm: hm)) {
         setState(() => _error = l10n.nonexistentLocalTime);
         return;
       }
-      if (CairoTime.isRepeatedLocal(
-            localDate: localDate,
-            hm: _exit.text.trim(),
-          ) &&
+      if (!voiding &&
+          CairoTime.isRepeatedLocal(localDate: localDate, hm: hm) &&
           _offset == null) {
         setState(() => _error = l10n.repeatedLocalTime);
         return;
       }
-      final utc = await context.read<ReviewRepository>().amend(
+      final utc = await _cubit!.amend(
         companyId: widget.companyId,
         reviewId: widget.reviewId,
         localDate: localDate,
-        newExitHm: _exit.text.trim(),
+        newExitHm: hm,
         chosenOffset: _offset,
         reason: _reason.text.trim(),
         expectedVersion: detail.version,
         preview: detail,
+        voided: _voided,
+        action: _action ?? detail.targetAction,
       );
       if (!mounted) return;
       setState(() {
@@ -143,7 +182,7 @@ class _CorrectRecordPageState extends State<CorrectRecordPage> {
         } else if (failure.kind == FailureKind.conflict) {
           _error = l10n.versionConflict;
         } else {
-          _error = failure.message;
+          _error = localizeFailure(context, failure);
         }
       });
     }
@@ -157,49 +196,62 @@ class _CorrectRecordPageState extends State<CorrectRecordPage> {
         title: l10n.correctRecord,
         onBack: () => context.go('/manager/${widget.companyId}/alerts'),
       ),
-      body: FutureBuilder<ReviewDetail>(
-        future: _future,
-        builder: (context, snapshot) {
-          if (!snapshot.hasData) {
+      body: Builder(
+        builder: (context) {
+          if (_loading || (_detail == null && _loadError == null)) {
             return SystemStateView(
-              kind: snapshot.hasError
-                  ? SystemStateKind.error
-                  : SystemStateKind.loading,
-              title: snapshot.hasError ? l10n.errorTitle : l10n.loading,
-              body: snapshot.error?.toString() ?? l10n.correctRecord,
+              kind: SystemStateKind.loading,
+              title: l10n.loading,
+              body: l10n.correctRecord,
             );
           }
-          final detail = snapshot.data!;
+          if (_loadError != null || _detail == null) {
+            return SystemStateView(
+              kind: SystemStateKind.error,
+              title: l10n.errorTitle,
+              body: localizeFailure(context, _loadError),
+            );
+          }
+          final detail = _detail!;
           if (detail.kind == 'missing_schedule') {
-            return ListView(
-              children: [
-                Text(detail.employeeName),
-                LtrText(detail.employeeCode),
-                Text(l10n.missingScheduleTitle),
-                Text(l10n.missingScheduleBody),
-                LtrText(detail.shiftLabel),
-              ],
+            return SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(detail.employeeName),
+                  LtrText(detail.employeeCode),
+                  Text(l10n.missingScheduleTitle),
+                  Text(l10n.missingScheduleBody),
+                  LtrText(detail.shiftLabel),
+                ],
+              ),
             );
           }
           if (detail.kind == 'late_manual') {
-            return ListView(
-              children: [
-                Text(detail.employeeName),
-                LtrText(detail.employeeCode),
-                Text(l10n.scheduledShift),
-                LtrText(detail.shiftLabel),
-                const SizedBox(height: 12),
-                AuroraField(
-                  label: l10n.lateDecision,
-                  controller: _lateMinutes,
-                  keyboardType: TextInputType.number,
-                  ltr: true,
-                ),
-                const SizedBox(height: 12),
-                AuroraField(label: l10n.correctionReason, controller: _reason),
-                Text(l10n.auditHint),
-                if (_error != null) Text(_error!),
-              ],
+            return SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(detail.employeeName),
+                  LtrText(detail.employeeCode),
+                  Text(l10n.scheduledShift),
+                  LtrText(detail.shiftLabel),
+                  const SizedBox(height: 12),
+                  AuroraField(
+                    label: l10n.lateDecision,
+                    controller: _lateMinutes,
+                    keyboardType: TextInputType.number,
+                    ltr: true,
+                  ),
+                  const SizedBox(height: 12),
+                  AuroraField(
+                    label: l10n.correctionReason,
+                    controller: _reason,
+                  ),
+                  Text(l10n.auditHint),
+                  if (_error != null) Text(_error!),
+                ],
+              ),
             );
           }
           final dates = detail.candidateLocalDates;
@@ -210,92 +262,116 @@ class _CorrectRecordPageState extends State<CorrectRecordPage> {
               selected != null &&
               CairoTime.isCompleteHm(typedHm) &&
               CairoTime.isRepeatedLocal(localDate: selected, hm: typedHm);
-          return ListView(
-            children: [
-              Text(detail.employeeName),
-              LtrText(detail.employeeCode),
-              Text(l10n.scheduledShift),
-              LtrText(detail.shiftLabel),
-              Text(l10n.recordedCheckIn),
-              LtrText(detail.checkInHm),
-              Text(l10n.recordedCheckOut),
-              LtrText(detail.checkOutHm ?? l10n.missing),
-              const SizedBox(height: 12),
-              Text(l10n.correctionDate),
-              if (dates.length > 1)
-                DropdownButton<DateTime>(
-                  isExpanded: true,
-                  value: selected,
-                  hint: Text(l10n.correctionDateRequired),
-                  items: [
-                    for (final date in dates)
-                      DropdownMenuItem(
-                        value: date,
-                        child: LtrText(_dateLabel(date)),
-                      ),
+          return SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(detail.employeeName),
+                LtrText(detail.employeeCode),
+                Text(l10n.scheduledShift),
+                LtrText(detail.shiftLabel),
+                Text(l10n.recordedCheckIn),
+                LtrText(detail.checkInHm),
+                Text(l10n.recordedCheckOut),
+                LtrText(detail.checkOutHm ?? l10n.missing),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(l10n.voidMovement),
+                  value: _voided,
+                  onChanged: (value) => setState(() => _voided = value),
+                ),
+                Text(l10n.changeClassification),
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    ChoiceChip(
+                      label: Text(l10n.checkIn),
+                      selected: (_action ?? detail.targetAction) == 'IN',
+                      onSelected: (_) => setState(() => _action = 'IN'),
+                    ),
+                    ChoiceChip(
+                      label: Text(l10n.checkOut),
+                      selected: (_action ?? detail.targetAction) == 'OUT',
+                      onSelected: (_) => setState(() => _action = 'OUT'),
+                    ),
                   ],
-                  onChanged: (value) => setState(() {
-                    _localDate = value;
-                    _offset = null;
-                  }),
-                )
-              else if (selected != null)
-                LtrText(_dateLabel(selected)),
-              if (selected != null) ...[
-                const SizedBox(height: 8),
-                Text(l10n.effectiveLocalDate),
-                LtrText(_dateLabel(selected)),
-              ],
-              const SizedBox(height: 12),
-              AuroraField(
-                label: detail.kind == 'missing_in'
-                    ? l10n.newEntryTime
-                    : l10n.newExitTime,
-                controller: _exit,
-                ltr: true,
-                onChanged: (_) => setState(() => _offset = null),
-              ),
-              if (repeated) ...[
+                ),
                 const SizedBox(height: 12),
-                Text(l10n.repeatedLocalTime),
-                ListTile(
-                  title: Text(l10n.offsetDst),
-                  selected: _offset == CairoTime.dstOffset,
-                  leading: Icon(
-                    _offset == CairoTime.dstOffset
-                        ? Icons.radio_button_checked
-                        : Icons.radio_button_off,
-                  ),
-                  onTap: () => setState(() => _offset = CairoTime.dstOffset),
+                Text(l10n.correctionDate),
+                if (dates.length > 1)
+                  DropdownButton<DateTime>(
+                    isExpanded: true,
+                    value: selected,
+                    hint: Text(l10n.correctionDateRequired),
+                    items: [
+                      for (final date in dates)
+                        DropdownMenuItem(
+                          value: date,
+                          child: LtrText(_dateLabel(date)),
+                        ),
+                    ],
+                    onChanged: (value) => setState(() {
+                      _localDate = value;
+                      _offset = null;
+                    }),
+                  )
+                else if (selected != null)
+                  LtrText(_dateLabel(selected)),
+                if (selected != null) ...[
+                  const SizedBox(height: 8),
+                  Text(l10n.effectiveLocalDate),
+                  LtrText(_dateLabel(selected)),
+                ],
+                const SizedBox(height: 12),
+                AuroraField(
+                  label: detail.kind == 'missing_in'
+                      ? l10n.newEntryTime
+                      : l10n.newExitTime,
+                  controller: _exit,
+                  ltr: true,
+                  onChanged: (_) => setState(() => _offset = null),
                 ),
-                ListTile(
-                  title: Text(l10n.offsetStandard),
-                  selected: _offset == CairoTime.standardOffset,
-                  leading: Icon(
-                    _offset == CairoTime.standardOffset
-                        ? Icons.radio_button_checked
-                        : Icons.radio_button_off,
+                if (repeated) ...[
+                  const SizedBox(height: 12),
+                  Text(l10n.repeatedLocalTime),
+                  ListTile(
+                    title: Text(l10n.offsetDst),
+                    selected: _offset == CairoTime.dstOffset,
+                    leading: Icon(
+                      _offset == CairoTime.dstOffset
+                          ? Icons.radio_button_checked
+                          : Icons.radio_button_off,
+                    ),
+                    onTap: () => setState(() => _offset = CairoTime.dstOffset),
                   ),
-                  onTap: () =>
-                      setState(() => _offset = CairoTime.standardOffset),
-                ),
+                  ListTile(
+                    title: Text(l10n.offsetStandard),
+                    selected: _offset == CairoTime.standardOffset,
+                    leading: Icon(
+                      _offset == CairoTime.standardOffset
+                          ? Icons.radio_button_checked
+                          : Icons.radio_button_off,
+                    ),
+                    onTap: () =>
+                        setState(() => _offset = CairoTime.standardOffset),
+                  ),
+                ],
+                const SizedBox(height: 12),
+                AuroraField(label: l10n.correctionReason, controller: _reason),
+                Text(l10n.auditHint),
+                if (_savedCairo != null) LtrText(_savedCairo!),
               ],
-              const SizedBox(height: 12),
-              AuroraField(label: l10n.correctionReason, controller: _reason),
-              Text(l10n.auditHint),
-              if (_savedCairo != null) LtrText(_savedCairo!),
-              if (_error != null) Text(_error!),
-            ],
+            ),
           );
         },
       ),
-      footer: FutureBuilder<ReviewDetail>(
-        future: _future,
-        builder: (context, snapshot) {
-          if (!snapshot.hasData) {
+      footer: Builder(
+        builder: (context) {
+          final detail = _detail;
+          if (detail == null) {
             return const SizedBox.shrink();
           }
-          if (snapshot.data!.kind == 'missing_schedule') {
+          if (detail.kind == 'missing_schedule') {
             return PrimaryButton(
               label: l10n.settleSchedule,
               onPressed: () =>
@@ -306,10 +382,10 @@ class _CorrectRecordPageState extends State<CorrectRecordPage> {
             children: [
               if (_error != null) Text(_error!),
               PrimaryButton(
-                label: snapshot.data!.kind == 'late_manual'
+                label: detail.kind == 'late_manual'
                     ? l10n.saveLateDecision
                     : l10n.saveCorrection,
-                onPressed: () => _save(snapshot.data!),
+                onPressed: () => _save(detail),
               ),
             ],
           );

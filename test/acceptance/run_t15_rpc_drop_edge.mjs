@@ -237,7 +237,9 @@ async function closeOpenShift() {
     },
   });
   if (prepOut.status !== 200 || !prepOut.data?.challenge) {
-    throw new Error(`open-shift checkout prepare failed status=${prepOut.status}`);
+    throw new Error(
+      `open-shift checkout prepare failed status=${prepOut.status} error=${prepOut.data?.error ?? 'none'}`,
+    );
   }
   const recOut = await jsonFetch(`${API}/functions/v1/record-punch`, {
     method: 'POST',

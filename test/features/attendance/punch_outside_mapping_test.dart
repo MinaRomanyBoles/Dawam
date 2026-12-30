@@ -205,13 +205,18 @@ void main() {
     bloc.add(PunchLocationConfirmed());
     await bloc.stream.firstWhere((state) => state.phase == PunchPhase.outside);
     final firstId = bloc.state.requestId;
+    expect(bloc.state.pin, isEmpty);
+    expect(bloc.state.employeeCode, isEmpty);
     repo.recordFailure = null;
     bloc.add(PunchRetryAfterRejection());
+    await bloc.stream.firstWhere((state) => state.phase == PunchPhase.editing);
+    expect(bloc.state.action, PunchAction.out);
+    expect(bloc.state.requestId, isNot(firstId));
+    expect(bloc.state.pin, isEmpty);
+    bloc.add(PunchSubmitted(employeeCode: '000001', pin: '123456'));
     await bloc.stream.firstWhere(
       (state) => state.phase == PunchPhase.needLocation,
     );
-    expect(bloc.state.action, PunchAction.out);
-    expect(bloc.state.requestId, isNot(firstId));
     bloc.add(PunchLocationConfirmed());
     await bloc.stream.firstWhere((state) => state.phase == PunchPhase.receipt);
     expect(repo.recordedIds, hasLength(2));

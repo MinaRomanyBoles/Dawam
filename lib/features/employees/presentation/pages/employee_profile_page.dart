@@ -3,10 +3,11 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/design/aurora_widgets.dart';
+import '../../../../core/l10n/failure_l10n.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../reviews/domain/review_repository.dart';
-import '../../domain/employee_models.dart';
 import '../../domain/employee_repository.dart';
+import '../bloc/employees_cubit.dart';
 
 class EmployeeProfilePage extends StatefulWidget {
   const EmployeeProfilePage({
@@ -23,31 +24,25 @@ class EmployeeProfilePage extends StatefulWidget {
 }
 
 class _EmployeeProfilePageState extends State<EmployeeProfilePage> {
-  late Future<_ProfileData> _future;
+  EmployeesCubit? _cubit;
 
   @override
-  void initState() {
-    super.initState();
-    _future = _load();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_cubit != null) {
+      return;
+    }
+    _cubit = EmployeesCubit(
+      repository: context.read<EmployeeRepository>(),
+      companyId: widget.companyId,
+      reviewRepository: context.read<ReviewRepository>(),
+    )..loadProfile(widget.employeeId);
   }
 
-  Future<_ProfileData> _load() async {
-    final employees = context.read<EmployeeRepository>();
-    final reviews = context.read<ReviewRepository>();
-    final employee = await employees.getById(
-      widget.companyId,
-      widget.employeeId,
-    );
-    final summary = await reviews.monthSummary(
-      widget.companyId,
-      widget.employeeId,
-    );
-    return _ProfileData(
-      employee,
-      summary.recordedMinutes,
-      summary.presentDays,
-      summary.lateMinutes,
-    );
+  @override
+  void dispose() {
+    _cubit?.close();
+    super.dispose();
   }
 
   @override
@@ -58,32 +53,32 @@ class _EmployeeProfilePageState extends State<EmployeeProfilePage> {
         title: l10n.employeeProfile,
         onBack: () => context.go('/manager/${widget.companyId}/employees'),
       ),
-      body: FutureBuilder<_ProfileData>(
-        future: _future,
+      body: BlocBuilder<EmployeesCubit, EmployeesState>(
+        bloc: _cubit,
         builder: (context, snapshot) {
-          if (!snapshot.hasData && !snapshot.hasError) {
+          if (snapshot.loading && snapshot.employee == null) {
             return SystemStateView(
               kind: SystemStateKind.loading,
               title: l10n.loading,
               body: l10n.employeeProfile,
             );
           }
-          if (snapshot.hasError) {
+          if (snapshot.error != null || snapshot.employee == null) {
             return SystemStateView(
               kind: SystemStateKind.error,
               title: l10n.errorTitle,
-              body: snapshot.error.toString(),
+              body: localizeFailure(context, snapshot.error),
             );
           }
-          final data = snapshot.data!;
+          final employee = snapshot.employee!;
           return ListView(
             children: [
               Text(
-                data.employee.name,
+                employee.name,
                 style: Theme.of(context).textTheme.headlineSmall,
               ),
-              LtrText(data.employee.code),
-              Text(data.employee.branchName),
+              LtrText(employee.code),
+              Text(employee.branchName),
               const SizedBox(height: 16),
               GlassCard(
                 child: Column(
@@ -93,14 +88,14 @@ class _EmployeeProfilePageState extends State<EmployeeProfilePage> {
                     Text(l10n.recorded),
                     LtrText(
                       l10n.hoursMinutes(
-                        data.recordedMinutes ~/ 60,
-                        data.recordedMinutes % 60,
+                        snapshot.recordedMinutes ~/ 60,
+                        snapshot.recordedMinutes % 60,
                       ),
                     ),
                     Text(l10n.present),
-                    Text('${data.presentDays}'),
+                    Text('${snapshot.presentDays}'),
                     Text(l10n.late),
-                    LtrText(l10n.minutesOnly(data.lateMinutes)),
+                    LtrText(l10n.minutesOnly(snapshot.lateMinutes)),
                   ],
                 ),
               ),
@@ -111,6 +106,27 @@ class _EmployeeProfilePageState extends State<EmployeeProfilePage> {
                 onTap: () => context.go(
                   '/manager/${widget.companyId}/employees/${widget.employeeId}/manage',
                 ),
+              ),
+              Text(l10n.historyMovements),
+              for (final punch in snapshot.history)
+                ListTile(
+                  title: Text(punch.targetAction),
+                  subtitle: LtrText(
+                    '${punch.shiftLabel} ${punch.checkInHm}${punch.checkOutHm ?? ''}',
+                  ),
+                  onTap: () => context.go(
+                    '/manager/${widget.companyId}/punches/${punch.punchId}',
+                  ),
+                ),
+              ListTile(
+                title: Text(l10n.addMovement),
+                onTap: () => context.go(
+                  '/manager/${widget.companyId}/employees/${widget.employeeId}/movements/new',
+                ),
+              ),
+              ListTile(
+                title: Text(l10n.correctRecord),
+                onTap: () => context.go('/manager/${widget.companyId}/alerts'),
               ),
               ListTile(
                 title: Text(l10n.resetPin),
@@ -124,17 +140,4 @@ class _EmployeeProfilePageState extends State<EmployeeProfilePage> {
       ),
     );
   }
-}
-
-class _ProfileData {
-  _ProfileData(
-    this.employee,
-    this.recordedMinutes,
-    this.presentDays,
-    this.lateMinutes,
-  );
-  final EmployeeSummary employee;
-  final int recordedMinutes;
-  final int presentDays;
-  final int lateMinutes;
 }

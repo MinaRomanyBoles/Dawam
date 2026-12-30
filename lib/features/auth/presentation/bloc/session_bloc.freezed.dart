@@ -55,7 +55,7 @@ extension SessionEventPatterns on SessionEvent {
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( SessionStarted value)?  started,TResult Function( SessionSignedIn value)?  signedIn,TResult Function( SessionBackgrounded value)?  backgrounded,TResult Function( SessionUnlockRequested value)?  unlockRequested,TResult Function( SessionReauthRequested value)?  reauthRequested,TResult Function( SessionSignedOut value)?  signedOut,TResult Function( SessionLinkReceived value)?  linkReceived,TResult Function( SessionVerificationPending value)?  verificationPending,required TResult orElse(),}){
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( SessionStarted value)?  started,TResult Function( SessionSignedIn value)?  signedIn,TResult Function( SessionBackgrounded value)?  backgrounded,TResult Function( SessionUnlockRequested value)?  unlockRequested,TResult Function( SessionReauthRequested value)?  reauthRequested,TResult Function( SessionSignedOut value)?  signedOut,TResult Function( SessionLinkReceived value)?  linkReceived,TResult Function( SessionVerificationPending value)?  verificationPending,TResult Function( SessionSignInRequested value)?  signInRequested,TResult Function( SessionGoogleSignInRequested value)?  googleSignInRequested,TResult Function( SessionRegisterRequested value)?  registerRequested,TResult Function( SessionResendVerificationRequested value)?  resendVerificationRequested,TResult Function( SessionRecoveryRequested value)?  recoveryRequested,TResult Function( SessionPasswordUpdateRequested value)?  passwordUpdateRequested,TResult Function( SessionGoogleLinkRequested value)?  googleLinkRequested,TResult Function( SessionUserRefreshRequested value)?  userRefreshRequested,required TResult orElse(),}){
 final _that = this;
 switch (_that) {
 case SessionStarted() when started != null:
@@ -66,7 +66,15 @@ return unlockRequested(_that);case SessionReauthRequested() when reauthRequested
 return reauthRequested(_that);case SessionSignedOut() when signedOut != null:
 return signedOut(_that);case SessionLinkReceived() when linkReceived != null:
 return linkReceived(_that);case SessionVerificationPending() when verificationPending != null:
-return verificationPending(_that);case _:
+return verificationPending(_that);case SessionSignInRequested() when signInRequested != null:
+return signInRequested(_that);case SessionGoogleSignInRequested() when googleSignInRequested != null:
+return googleSignInRequested(_that);case SessionRegisterRequested() when registerRequested != null:
+return registerRequested(_that);case SessionResendVerificationRequested() when resendVerificationRequested != null:
+return resendVerificationRequested(_that);case SessionRecoveryRequested() when recoveryRequested != null:
+return recoveryRequested(_that);case SessionPasswordUpdateRequested() when passwordUpdateRequested != null:
+return passwordUpdateRequested(_that);case SessionGoogleLinkRequested() when googleLinkRequested != null:
+return googleLinkRequested(_that);case SessionUserRefreshRequested() when userRefreshRequested != null:
+return userRefreshRequested(_that);case _:
   return orElse();
 
 }
@@ -84,7 +92,7 @@ return verificationPending(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( SessionStarted value)  started,required TResult Function( SessionSignedIn value)  signedIn,required TResult Function( SessionBackgrounded value)  backgrounded,required TResult Function( SessionUnlockRequested value)  unlockRequested,required TResult Function( SessionReauthRequested value)  reauthRequested,required TResult Function( SessionSignedOut value)  signedOut,required TResult Function( SessionLinkReceived value)  linkReceived,required TResult Function( SessionVerificationPending value)  verificationPending,}){
+@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( SessionStarted value)  started,required TResult Function( SessionSignedIn value)  signedIn,required TResult Function( SessionBackgrounded value)  backgrounded,required TResult Function( SessionUnlockRequested value)  unlockRequested,required TResult Function( SessionReauthRequested value)  reauthRequested,required TResult Function( SessionSignedOut value)  signedOut,required TResult Function( SessionLinkReceived value)  linkReceived,required TResult Function( SessionVerificationPending value)  verificationPending,required TResult Function( SessionSignInRequested value)  signInRequested,required TResult Function( SessionGoogleSignInRequested value)  googleSignInRequested,required TResult Function( SessionRegisterRequested value)  registerRequested,required TResult Function( SessionResendVerificationRequested value)  resendVerificationRequested,required TResult Function( SessionRecoveryRequested value)  recoveryRequested,required TResult Function( SessionPasswordUpdateRequested value)  passwordUpdateRequested,required TResult Function( SessionGoogleLinkRequested value)  googleLinkRequested,required TResult Function( SessionUserRefreshRequested value)  userRefreshRequested,}){
 final _that = this;
 switch (_that) {
 case SessionStarted():
@@ -95,7 +103,15 @@ return unlockRequested(_that);case SessionReauthRequested():
 return reauthRequested(_that);case SessionSignedOut():
 return signedOut(_that);case SessionLinkReceived():
 return linkReceived(_that);case SessionVerificationPending():
-return verificationPending(_that);}
+return verificationPending(_that);case SessionSignInRequested():
+return signInRequested(_that);case SessionGoogleSignInRequested():
+return googleSignInRequested(_that);case SessionRegisterRequested():
+return registerRequested(_that);case SessionResendVerificationRequested():
+return resendVerificationRequested(_that);case SessionRecoveryRequested():
+return recoveryRequested(_that);case SessionPasswordUpdateRequested():
+return passwordUpdateRequested(_that);case SessionGoogleLinkRequested():
+return googleLinkRequested(_that);case SessionUserRefreshRequested():
+return userRefreshRequested(_that);}
 }
 /// A variant of `map` that fallback to returning `null`.
 ///
@@ -109,7 +125,7 @@ return verificationPending(_that);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( SessionStarted value)?  started,TResult? Function( SessionSignedIn value)?  signedIn,TResult? Function( SessionBackgrounded value)?  backgrounded,TResult? Function( SessionUnlockRequested value)?  unlockRequested,TResult? Function( SessionReauthRequested value)?  reauthRequested,TResult? Function( SessionSignedOut value)?  signedOut,TResult? Function( SessionLinkReceived value)?  linkReceived,TResult? Function( SessionVerificationPending value)?  verificationPending,}){
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( SessionStarted value)?  started,TResult? Function( SessionSignedIn value)?  signedIn,TResult? Function( SessionBackgrounded value)?  backgrounded,TResult? Function( SessionUnlockRequested value)?  unlockRequested,TResult? Function( SessionReauthRequested value)?  reauthRequested,TResult? Function( SessionSignedOut value)?  signedOut,TResult? Function( SessionLinkReceived value)?  linkReceived,TResult? Function( SessionVerificationPending value)?  verificationPending,TResult? Function( SessionSignInRequested value)?  signInRequested,TResult? Function( SessionGoogleSignInRequested value)?  googleSignInRequested,TResult? Function( SessionRegisterRequested value)?  registerRequested,TResult? Function( SessionResendVerificationRequested value)?  resendVerificationRequested,TResult? Function( SessionRecoveryRequested value)?  recoveryRequested,TResult? Function( SessionPasswordUpdateRequested value)?  passwordUpdateRequested,TResult? Function( SessionGoogleLinkRequested value)?  googleLinkRequested,TResult? Function( SessionUserRefreshRequested value)?  userRefreshRequested,}){
 final _that = this;
 switch (_that) {
 case SessionStarted() when started != null:
@@ -120,7 +136,15 @@ return unlockRequested(_that);case SessionReauthRequested() when reauthRequested
 return reauthRequested(_that);case SessionSignedOut() when signedOut != null:
 return signedOut(_that);case SessionLinkReceived() when linkReceived != null:
 return linkReceived(_that);case SessionVerificationPending() when verificationPending != null:
-return verificationPending(_that);case _:
+return verificationPending(_that);case SessionSignInRequested() when signInRequested != null:
+return signInRequested(_that);case SessionGoogleSignInRequested() when googleSignInRequested != null:
+return googleSignInRequested(_that);case SessionRegisterRequested() when registerRequested != null:
+return registerRequested(_that);case SessionResendVerificationRequested() when resendVerificationRequested != null:
+return resendVerificationRequested(_that);case SessionRecoveryRequested() when recoveryRequested != null:
+return recoveryRequested(_that);case SessionPasswordUpdateRequested() when passwordUpdateRequested != null:
+return passwordUpdateRequested(_that);case SessionGoogleLinkRequested() when googleLinkRequested != null:
+return googleLinkRequested(_that);case SessionUserRefreshRequested() when userRefreshRequested != null:
+return userRefreshRequested(_that);case _:
   return null;
 
 }
@@ -137,7 +161,7 @@ return verificationPending(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function()?  started,TResult Function( ManagerIdentity identity)?  signedIn,TResult Function()?  backgrounded,TResult Function()?  unlockRequested,TResult Function()?  reauthRequested,TResult Function()?  signedOut,TResult Function( Uri uri)?  linkReceived,TResult Function( String email)?  verificationPending,required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function()?  started,TResult Function( ManagerIdentity identity)?  signedIn,TResult Function()?  backgrounded,TResult Function()?  unlockRequested,TResult Function()?  reauthRequested,TResult Function()?  signedOut,TResult Function( Uri uri)?  linkReceived,TResult Function( String email)?  verificationPending,TResult Function()?  signInRequested,TResult Function()?  googleSignInRequested,TResult Function()?  registerRequested,TResult Function()?  resendVerificationRequested,TResult Function()?  recoveryRequested,TResult Function()?  passwordUpdateRequested,TResult Function()?  googleLinkRequested,TResult Function()?  userRefreshRequested,required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case SessionStarted() when started != null:
 return started();case SessionSignedIn() when signedIn != null:
@@ -147,7 +171,15 @@ return unlockRequested();case SessionReauthRequested() when reauthRequested != n
 return reauthRequested();case SessionSignedOut() when signedOut != null:
 return signedOut();case SessionLinkReceived() when linkReceived != null:
 return linkReceived(_that.uri);case SessionVerificationPending() when verificationPending != null:
-return verificationPending(_that.email);case _:
+return verificationPending(_that.email);case SessionSignInRequested() when signInRequested != null:
+return signInRequested();case SessionGoogleSignInRequested() when googleSignInRequested != null:
+return googleSignInRequested();case SessionRegisterRequested() when registerRequested != null:
+return registerRequested();case SessionResendVerificationRequested() when resendVerificationRequested != null:
+return resendVerificationRequested();case SessionRecoveryRequested() when recoveryRequested != null:
+return recoveryRequested();case SessionPasswordUpdateRequested() when passwordUpdateRequested != null:
+return passwordUpdateRequested();case SessionGoogleLinkRequested() when googleLinkRequested != null:
+return googleLinkRequested();case SessionUserRefreshRequested() when userRefreshRequested != null:
+return userRefreshRequested();case _:
   return orElse();
 
 }
@@ -165,7 +197,7 @@ return verificationPending(_that.email);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function()  started,required TResult Function( ManagerIdentity identity)  signedIn,required TResult Function()  backgrounded,required TResult Function()  unlockRequested,required TResult Function()  reauthRequested,required TResult Function()  signedOut,required TResult Function( Uri uri)  linkReceived,required TResult Function( String email)  verificationPending,}) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function()  started,required TResult Function( ManagerIdentity identity)  signedIn,required TResult Function()  backgrounded,required TResult Function()  unlockRequested,required TResult Function()  reauthRequested,required TResult Function()  signedOut,required TResult Function( Uri uri)  linkReceived,required TResult Function( String email)  verificationPending,required TResult Function()  signInRequested,required TResult Function()  googleSignInRequested,required TResult Function()  registerRequested,required TResult Function()  resendVerificationRequested,required TResult Function()  recoveryRequested,required TResult Function()  passwordUpdateRequested,required TResult Function()  googleLinkRequested,required TResult Function()  userRefreshRequested,}) {final _that = this;
 switch (_that) {
 case SessionStarted():
 return started();case SessionSignedIn():
@@ -175,7 +207,15 @@ return unlockRequested();case SessionReauthRequested():
 return reauthRequested();case SessionSignedOut():
 return signedOut();case SessionLinkReceived():
 return linkReceived(_that.uri);case SessionVerificationPending():
-return verificationPending(_that.email);}
+return verificationPending(_that.email);case SessionSignInRequested():
+return signInRequested();case SessionGoogleSignInRequested():
+return googleSignInRequested();case SessionRegisterRequested():
+return registerRequested();case SessionResendVerificationRequested():
+return resendVerificationRequested();case SessionRecoveryRequested():
+return recoveryRequested();case SessionPasswordUpdateRequested():
+return passwordUpdateRequested();case SessionGoogleLinkRequested():
+return googleLinkRequested();case SessionUserRefreshRequested():
+return userRefreshRequested();}
 }
 /// A variant of `when` that fallback to returning `null`
 ///
@@ -189,7 +229,7 @@ return verificationPending(_that.email);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function()?  started,TResult? Function( ManagerIdentity identity)?  signedIn,TResult? Function()?  backgrounded,TResult? Function()?  unlockRequested,TResult? Function()?  reauthRequested,TResult? Function()?  signedOut,TResult? Function( Uri uri)?  linkReceived,TResult? Function( String email)?  verificationPending,}) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function()?  started,TResult? Function( ManagerIdentity identity)?  signedIn,TResult? Function()?  backgrounded,TResult? Function()?  unlockRequested,TResult? Function()?  reauthRequested,TResult? Function()?  signedOut,TResult? Function( Uri uri)?  linkReceived,TResult? Function( String email)?  verificationPending,TResult? Function()?  signInRequested,TResult? Function()?  googleSignInRequested,TResult? Function()?  registerRequested,TResult? Function()?  resendVerificationRequested,TResult? Function()?  recoveryRequested,TResult? Function()?  passwordUpdateRequested,TResult? Function()?  googleLinkRequested,TResult? Function()?  userRefreshRequested,}) {final _that = this;
 switch (_that) {
 case SessionStarted() when started != null:
 return started();case SessionSignedIn() when signedIn != null:
@@ -199,7 +239,15 @@ return unlockRequested();case SessionReauthRequested() when reauthRequested != n
 return reauthRequested();case SessionSignedOut() when signedOut != null:
 return signedOut();case SessionLinkReceived() when linkReceived != null:
 return linkReceived(_that.uri);case SessionVerificationPending() when verificationPending != null:
-return verificationPending(_that.email);case _:
+return verificationPending(_that.email);case SessionSignInRequested() when signInRequested != null:
+return signInRequested();case SessionGoogleSignInRequested() when googleSignInRequested != null:
+return googleSignInRequested();case SessionRegisterRequested() when registerRequested != null:
+return registerRequested();case SessionResendVerificationRequested() when resendVerificationRequested != null:
+return resendVerificationRequested();case SessionRecoveryRequested() when recoveryRequested != null:
+return recoveryRequested();case SessionPasswordUpdateRequested() when passwordUpdateRequested != null:
+return passwordUpdateRequested();case SessionGoogleLinkRequested() when googleLinkRequested != null:
+return googleLinkRequested();case SessionUserRefreshRequested() when userRefreshRequested != null:
+return userRefreshRequested();case _:
   return null;
 
 }
@@ -564,6 +612,262 @@ as String,
 
 
 }
+
+/// @nodoc
+
+
+class SessionSignInRequested implements SessionEvent {
+  const SessionSignInRequested();
+  
+
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SessionSignInRequested);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+  return 'SessionEvent.signInRequested()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+
+
+class SessionGoogleSignInRequested implements SessionEvent {
+  const SessionGoogleSignInRequested();
+  
+
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SessionGoogleSignInRequested);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+  return 'SessionEvent.googleSignInRequested()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+
+
+class SessionRegisterRequested implements SessionEvent {
+  const SessionRegisterRequested();
+  
+
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SessionRegisterRequested);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+  return 'SessionEvent.registerRequested()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+
+
+class SessionResendVerificationRequested implements SessionEvent {
+  const SessionResendVerificationRequested();
+  
+
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SessionResendVerificationRequested);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+  return 'SessionEvent.resendVerificationRequested()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+
+
+class SessionRecoveryRequested implements SessionEvent {
+  const SessionRecoveryRequested();
+  
+
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SessionRecoveryRequested);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+  return 'SessionEvent.recoveryRequested()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+
+
+class SessionPasswordUpdateRequested implements SessionEvent {
+  const SessionPasswordUpdateRequested();
+  
+
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SessionPasswordUpdateRequested);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+  return 'SessionEvent.passwordUpdateRequested()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+
+
+class SessionGoogleLinkRequested implements SessionEvent {
+  const SessionGoogleLinkRequested();
+  
+
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SessionGoogleLinkRequested);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+  return 'SessionEvent.googleLinkRequested()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+
+
+class SessionUserRefreshRequested implements SessionEvent {
+  const SessionUserRefreshRequested();
+  
+
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SessionUserRefreshRequested);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+  return 'SessionEvent.userRefreshRequested()';
+}
+
+
+}
+
+
+
 
 /// @nodoc
 mixin _$SessionState {
