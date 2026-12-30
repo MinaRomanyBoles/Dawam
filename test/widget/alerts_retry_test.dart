@@ -58,9 +58,9 @@ void main() {
 
     expect(repository.calls, 1);
     expect(find.text('temporary network failure'), findsNothing);
-    expect(find.text('Retry'), findsOneWidget);
+    expect(find.text('Try again'), findsOneWidget);
 
-    await tester.tap(find.text('Retry'));
+    await tester.tap(find.text('Try again'));
     await tester.pumpAndSettle();
 
     expect(repository.calls, 2);
