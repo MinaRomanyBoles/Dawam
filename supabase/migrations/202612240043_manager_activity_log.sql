@@ -718,11 +718,23 @@ DECLARE
   p public.punches%ROWTYPE;
   sh public.shift_instances%ROWTYPE;
   rev integer;
+  current_action text;
+  current_occurred_at timestamptz;
+  current_voided boolean;
 BEGIN
   IF uid IS NULL OR NOT private.owns_company(p_company_id) THEN
     RAISE EXCEPTION 'not_authorized' USING ERRCODE = '42501';
   END IF;
   SELECT * INTO p FROM public.punches WHERE company_id = p_company_id AND id = p_punch_id FOR UPDATE;
+  SELECT pr.effective_action, pr.occurred_at, pr.voided
+  INTO current_action, current_occurred_at, current_voided
+  FROM public.punch_revisions pr
+  WHERE pr.company_id = p_company_id AND pr.punch_id = p_punch_id
+  ORDER BY pr.revision DESC
+  LIMIT 1;
+  current_action := coalesce(current_action, p.action);
+  current_occurred_at := coalesce(current_occurred_at, p.occurred_at);
+  current_voided := coalesce(current_voided, false);
   IF p.version IS DISTINCT FROM p_expected_version THEN
     RAISE EXCEPTION 'version_conflict' USING ERRCODE = 'P0001';
   END IF;
@@ -739,11 +751,17 @@ BEGIN
   UPDATE public.punches SET version = version + 1 WHERE company_id = p_company_id AND id = p_punch_id;
   PERFORM private.rebuild_shift(p_company_id, p.shift_id);
   PERFORM private.append_audit(p_company_id, uid, 'punch', p_punch_id::text, 'amend', p_reason,
-    jsonb_build_object('action', p.action, 'occurred_at', p.occurred_at),
+    jsonb_build_object(
+      'action', current_action,
+      'occurred_at', current_occurred_at,
+      'voided', current_voided,
+      'revision', rev - 1
+    ),
     jsonb_build_object(
       'action', coalesce(p_action, p.action),
       'occurred_at', coalesce(p_occurred_at, p.occurred_at),
-      'voided', coalesce(p_voided, false)
+      'voided', coalesce(p_voided, false),
+      'revision', rev
     ));
   RETURN jsonb_build_object('punch_id', p_punch_id, 'revision', rev, 'version', p.version + 1);
 END;
