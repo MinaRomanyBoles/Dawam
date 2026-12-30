@@ -49,8 +49,10 @@ class _MorePageState extends State<MorePage> {
           final selectedBranchId =
               _branchId ?? (branches.isEmpty ? null : branches.first.id);
           final sessionBranch = selectedBranchId ?? 'default';
-          return ListView(
-            children: [
+          return Material(
+            color: Colors.transparent,
+            child: ListView(
+              children: [
               Text(l10n.administration),
               ListTile(
                 leading: const Icon(Icons.history),
@@ -114,7 +116,8 @@ class _MorePageState extends State<MorePage> {
                   context.go('/');
                 },
               ),
-            ],
+              ],
+            ),
           );
         },
       ),
