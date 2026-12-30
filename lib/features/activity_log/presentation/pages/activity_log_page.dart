@@ -311,7 +311,9 @@ class _ActivityLogPageState extends State<ActivityLogPage> {
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: GlassCard(
-        child: ExpansionTile(
+        child: Material(
+          color: Colors.transparent,
+          child: ExpansionTile(
           tilePadding: EdgeInsets.zero,
           childrenPadding: const EdgeInsets.only(top: 8),
           title: Text(
@@ -327,6 +329,7 @@ class _ActivityLogPageState extends State<ActivityLogPage> {
               _detailLine(l10n.reason, event.reason!),
             ..._changes(event, l10n),
           ],
+          ),
         ),
       ),
     );
