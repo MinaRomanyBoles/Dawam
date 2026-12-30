@@ -70,7 +70,7 @@ WHERE company_id = '43bbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1'
   AND id = '43dddddd-dddd-dddd-dddd-ddddddddddd1';
 
 -- Prove private.append_audit redacts at storage, not only in the RPC response.
-PERFORM private.append_audit(
+SELECT private.append_audit(
   '43bbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1',
   '43aaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa1',
   'privacy_probe',
