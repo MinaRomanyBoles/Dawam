@@ -28,47 +28,58 @@ class PunchReceiptPage extends StatelessWidget {
     }
     final isOut = receipt.action == PunchAction.out;
     return AuroraScaffold(
-      body: ListView(
-        children: [
-          const SizedBox(height: 24),
-          Icon(
-            Icons.check_circle,
-            size: 72,
-            color: Theme.of(context).colorScheme.primary,
-          ),
-          const SizedBox(height: 16),
-          Text(
-            isOut ? l10n.checkedOut : l10n.checkedIn,
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.headlineLarge,
-          ),
-          Text(
-            isOut ? l10n.checkedOutBody : l10n.checkedInBody,
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 24),
-          GlassCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(l10n.recordedTime),
-                LtrText(
-                  CairoTime.formatHm(receipt.occurredAt),
-                  style: Theme.of(context).textTheme.headlineSmall,
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 560),
+          child: ListView(
+            children: [
+              const SizedBox(height: 24),
+              ExcludeSemantics(
+                child: Icon(
+                  Icons.check_circle,
+                  size: 72,
+                  color: Theme.of(context).colorScheme.primary,
                 ),
-                Text(l10n.cairoTime),
-                const SizedBox(height: 12),
-                Text(l10n.branch),
-                Text(receipt.branchName ?? '—'),
-                const SizedBox(height: 12),
-                Text(l10n.employeeId),
-                LtrText(receipt.employeeCode),
-              ],
-            ),
+              ),
+              const SizedBox(height: 16),
+              Semantics(
+                header: true,
+                liveRegion: true,
+                child: Text(
+                  isOut ? l10n.checkedOut : l10n.checkedIn,
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.headlineLarge,
+                ),
+              ),
+              Text(
+                isOut ? l10n.checkedOutBody : l10n.checkedInBody,
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 24),
+              GlassCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(l10n.recordedTime),
+                    LtrText(
+                      CairoTime.formatHm(receipt.occurredAt),
+                      style: Theme.of(context).textTheme.headlineSmall,
+                    ),
+                    Text(l10n.cairoTime),
+                    const SizedBox(height: 12),
+                    Text(l10n.branch),
+                    Text(receipt.branchName ?? '—'),
+                    const SizedBox(height: 12),
+                    Text(l10n.employeeId),
+                    LtrText(receipt.employeeCode),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+              Text(isOut ? l10n.sessionClears : l10n.waitFiveMinutes),
+            ],
           ),
-          const SizedBox(height: 16),
-          Text(isOut ? l10n.sessionClears : l10n.waitFiveMinutes),
-        ],
+        ),
       ),
       footer: PrimaryButton(
         label: l10n.done,

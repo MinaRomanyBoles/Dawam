@@ -114,9 +114,11 @@ void main() {
     },
   );
 
-  testWidgets(
-    'unknown-outcome recovery displays persisted branchName on PunchReceiptPage',
-    (tester) async {
+  testWidgets('unknown-outcome recovery displays accessible receipt details', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    try {
       final recovered = PunchReceipt(
         requestId: 'req-recover',
         punchId: 'punch-99',
@@ -154,6 +156,14 @@ void main() {
       expect(find.byType(PunchReceiptPage), findsOneWidget);
       expect(find.text('Alexandria Branch'), findsOneWidget);
       expect(find.text('000001'), findsOneWidget);
-    },
-  );
+
+      final titleSemantics = tester.getSemantics(find.text('Checked in'));
+      expect(titleSemantics.flagsCollection.isHeader, isTrue);
+      expect(titleSemantics.flagsCollection.isLiveRegion, isTrue);
+      final content = tester.getSize(find.byType(ListView));
+      expect(content.width, lessThanOrEqualTo(560));
+    } finally {
+      semantics.dispose();
+    }
+  });
 }
