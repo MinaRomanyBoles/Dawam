@@ -17,6 +17,7 @@ void main() {
     Locale locale, {
     PunchAction action = PunchAction.inn,
     double? distanceM = 50.01,
+    int? allowedRadiusM,
   }) async {
     final repo = ScriptedPunchRepository(
       recordFailure: AppFailure(
@@ -24,6 +25,7 @@ void main() {
         'location_outside',
         code: 'location_outside',
         distanceM: distanceM,
+        allowedRadiusM: allowedRadiusM,
       ),
     );
     await tester.pumpWidget(
@@ -61,6 +63,45 @@ void main() {
     );
     await tester.pumpAndSettle();
     return repo;
+  }
+
+  for (final language in ['en', 'ar']) {
+    final locale = Locale(language);
+    final ar = language == 'ar';
+    final distance = ar ? 'المسافة الحالية' : 'Current distance';
+    final range = ar ? 'النطاق المسموح' : 'Allowed range';
+
+    testWidgets('S03 accessible values ($language)', (tester) async {
+      final semantics = tester.ensureSemantics();
+      try {
+        await rejectThroughUi(tester, locale, allowedRadiusM: 37);
+        final measured = tester.getSemantics(find.bySemanticsLabel(distance));
+        final allowed = tester.getSemantics(find.bySemanticsLabel(range));
+        expect(measured.value, ar ? '50.01 م' : '50.01 m');
+        expect(allowed.value, ar ? '37 م' : '37 m');
+      } finally {
+        semantics.dispose();
+      }
+    });
+
+    testWidgets('S03 accessible fallbacks ($language)', (tester) async {
+      final semantics = tester.ensureSemantics();
+      try {
+        await rejectThroughUi(tester, locale, distanceM: null);
+        final measured = tester.getSemantics(find.bySemanticsLabel(distance));
+        final allowed = tester.getSemantics(find.bySemanticsLabel(range));
+        expect(
+          measured.value,
+          ar ? 'المسافة غير متاحة' : 'Distance unavailable',
+        );
+        expect(
+          allowed.value,
+          ar ? 'نطاق التحقق غير متاح' : 'Allowed radius unavailable',
+        );
+      } finally {
+        semantics.dispose();
+      }
+    });
   }
 
   testWidgets('IN location_outside opens S03 in English once', (tester) async {
